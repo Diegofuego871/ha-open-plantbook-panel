@@ -47,15 +47,22 @@ export async function openHub(ctx, tab = "people", onDone = () => {}) {
     const plant = first ? structuredClone(first.options) : { name: t("newPlant"), species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, sensors: {}, battery: [], limits: {}, show: SHOW, own: {}, tasks: [], detect: true, detect_points: 10, detect_confirm: 3 };
     return { plant: { ...plant, own: { ...plant.own, text: defaults.text, recipients: defaults.recipients } }, area_id: first?.area_id || null, ...(first && { plant_id: first.id }) };
   };
+  // Vier Themen, je eines auf einmal: untereinander waren es am Telefon fast fünf Bildschirme (Wunsch des Nutzers)
+  let topic = "recipients";
+  const TOPICS = {
+    recipients: ["group", "topicRecipients", () => recipientsEdit(ctx, choices, defaults.recipients, paint)],
+    rules: ["bell", "topicRules", () => rulesEdit(ctx, null, defaults.rules, paint)],
+    repeat: ["repeat", "topicRepeat", () => repeatEdit(ctx, defaults.repeat, paint)],
+    text: ["text", "topicText"],
+  };
+  const topics = () => h("div", { class: "pb-tabs pb-sub2" }, tabs(Object.entries(TOPICS).map(([id, [iconName, label]]) => ({ id: `basis:${id}`, iconName, label: t(label) })), `basis:${topic}`, (next) => { topic = next.slice(6); draw(); }));
   const basis = () => {
+    const lead = h("p", { class: "pb-sub pb-lead" }, t("basisText"));
+    if (topic !== "text") return h("div", {}, lead, block(t(`block_${topic}`), "", TOPICS[topic][2](), differs(topic)));
     let refresh = () => {};
     const note = notePreview(ctx, sample, () => refresh());
     note.update();
-    return withPreview(t("notePreview"), [h("p", { class: "pb-sub pb-lead" }, t("basisText")),
-      block(t("block_recipients"), "", recipientsEdit(ctx, choices, defaults.recipients, note.update), differs("recipients")),
-      block(t("block_rules"), "", rulesEdit(ctx, null, defaults.rules, paint), differs("rules")),
-      block(t("block_repeat"), "", repeatEdit(ctx, defaults.repeat, paint), differs("repeat")),
-      block(t("block_text"), "", textEdit(ctx, defaults.text, note.update, note, (fn) => { refresh = fn; }), differs("text"))], note.el);
+    return withPreview(t("notePreview"), [lead, block(t("block_text"), "", textEdit(ctx, defaults.text, note.update, note, (fn) => { refresh = fn; }), differs("text"))], note.el);
   };
 
   const clock = (value, label, key, set) => h("input", { type: "time", class: "pb-input", "aria-label": label, value, required: true, "data-key": key, onchange: (e) => { if (e.target.value) set(e.target.value); else e.target.value = value; } });
@@ -74,7 +81,10 @@ export async function openHub(ctx, tab = "people", onDone = () => {}) {
   ]);
 
   const panes = { people, basis, times: when };
-  const show = (now) => { pane.replaceChildren(panes[now]()); dialog.content.scrollTop = 0; };
+  let now = tab;
+  const draw = () => { pane.replaceChildren(panes[now]()); dialog.content.scrollTop = 0; };
+  const second = h("div");
+  const show = (next) => { now = next; second.replaceChildren(...(now === "basis" ? [topics()] : [])); draw(); };
   const save = button(t("save"), { iconName: "check", primary: true, "data-key": "save", onclick: () => ctx.busy(save, async () => {
     // Zweimal dieselbe Uhrzeit ist eine
     times.at = [...new Set(times.at)].sort();
@@ -91,7 +101,7 @@ export async function openHub(ctx, tab = "people", onDone = () => {}) {
     toast(root, t("saved"));
   }) });
   const dialog = openDialog(root, t, {
-    title: t("hub"), body: pane, bar: h("div", { class: "pb-tabs" }, tabs([["people", "group", "hubPeople"], ["basis", "bell", "hubBasis"], ["times", "clock", "hubTimes"]].map(([id, iconName, label]) => ({ id, iconName, label: t(label) })), tab, show)),
+    title: t("hub"), body: pane, bar: h("div", {}, h("div", { class: "pb-tabs" }, tabs([["people", "group", "hubPeople"], ["basis", "bell", "hubBasis"], ["times", "clock", "hubTimes"]].map(([id, iconName, label]) => ({ id, iconName, label: t(label) })), tab, show)), second),
     footer: [button(t("cancel"), { iconName: "close", onclick: () => dialog.ask() }), save], canClose: async () => same(house, before) || discard(ctx), onClose: () => onDone(),
   });
   show(tab);

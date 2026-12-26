@@ -38,18 +38,30 @@ for (const mobile of devices) {
 
   // Standardwerte
   await dialog.getByRole("tab", { name: "Standardwerte" }).click();
+  const topic = (name) => dialog.getByRole("tab", { name, exact: true }).last().click();
+  check("Vier Themen, nur das erste offen", (await dialog.locator("[data-tab^='basis:']").count()) === 4 && (await dialog.locator(".pb-blockcard").count()) === 1);
   await dialog.locator(`[data-id="group:${group.id}"]`).click();
+  await fits("Standard: Empfänger");
+  await shot("basis");
+  await topic("Text");
   await dialog.locator(".pb-note b", { hasText: "Monstera <b>EG</b>: Braucht Wasser" }).waitFor();
+  await fits("Standard: Text und Bild");
+  await shot("basis-text");
+  await topic("Wann");
   await dialog.locator('[data-rule="humidity"]').getByRole("button", { name: "Unter Minimum" }).click();
   await dialog.locator('[data-key="hours:humidity"]').fill("48");
   await dialog.locator('[data-key="hours:humidity"]').blur();
+  await fits("Standard: Wann melden");
+  await topic("Wiederholen");
   await dialog.locator('[data-key="repeat:times"]').fill("5");
   await dialog.locator('[data-key="repeat:times"]').blur();
-  await fits("Standardwerte");
-  await shot("basis");
+  await fits("Standard: Wiederholen");
+  await topic("Wann");
+  check("Beim Wechseln geht nichts verloren", (await dialog.locator('[data-key="hours:humidity"]').inputValue()) === "48");
 
   // Zeiten
   await dialog.getByRole("tab", { name: "Zeiten" }).click();
+  check("Die Themen gehören nur zu den Standardwerten", (await dialog.locator("[data-tab^='basis:']").count()) === 0);
   check("Jede Uhrzeit ein eigener Punkt", (await dialog.locator(".pb-at li").count()) === 2 && /Meldung um/.test(await dialog.locator(".pb-at li").first().textContent()));
   await dialog.locator('[data-key="addtime"]').click();
   check("Neue Uhrzeit, die es noch nicht gibt", (await dialog.locator('[data-key="at:2"]').inputValue()) === "12:00");

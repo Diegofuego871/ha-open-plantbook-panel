@@ -79,7 +79,7 @@ Then the reminder ends, the message disappears from the phones, the schedule sta
 
 ## Notifications
 
-The bell at the top of the panel opens what applies to the whole house: recipients, defaults and times. Each plant follows the default or has its own values. Every block shows which one applies; "Back to default" resets it.
+The bell at the top of the panel opens what applies to the whole house: recipients, defaults and times. The defaults are split into "Recipients", "When", "Repeat" and "Text". Each plant follows the default or has its own values. Every block shows which one applies; "Back to default" resets it.
 
 ### Recipients
 

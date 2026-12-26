@@ -488,6 +488,13 @@ div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-
   .pb-ring { width: 122px; height: 122px; }
   .pb-steps button { font-size: 12.5px; }
 }
+/* Zweite Leiste unter den Reitern: flacher, damit klar ist, was wozu gehört */
+.pb-tabs.pb-sub2 { padding-top: 0; }
+.pb-sub2 .pb-seg button { gap: 5px; }
+@media (max-width: 700px) {
+  .pb-sub2 .pb-seg button { min-height: 44px; }
+  .pb-sub2 .pb-seg button .pb-i { display: none; }
+}
 /* Panel */
 .pb-empty > .pb-pic { width: 160px; height: 160px; margin: 0 auto 20px; border-radius: 50%; }
 .pb-mid { text-align: center; }

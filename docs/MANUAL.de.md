@@ -79,7 +79,7 @@ Danach endet die Erinnerung, die Meldung verschwindet von den Telefonen, der Zei
 
 ## Mitteilungen
 
-Die Glocke oben im Panel öffnet, was fürs ganze Haus gilt: Empfänger, Standardwerte und Zeiten. Jede Pflanze übernimmt den Standard oder hat eigene Werte. An jedem Block steht, was gilt; "Auf Standard" setzt zurück.
+Die Glocke oben im Panel öffnet, was fürs ganze Haus gilt: Empfänger, Standardwerte und Zeiten. Die Standardwerte sind in "Empfänger", "Wann", "Wiederholen" und "Text" aufgeteilt. Jede Pflanze übernimmt den Standard oder hat eigene Werte. An jedem Block steht, was gilt; "Auf Standard" setzt zurück.
 
 ### Empfänger
 
