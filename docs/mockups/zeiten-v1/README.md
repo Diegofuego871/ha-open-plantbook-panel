@@ -6,12 +6,15 @@ Stand 2026-12-26, alle Daten erfunden. [mockup.html](mockup.html) ist eine einzi
 
 | Thema | Varianten | Empfehlung | Warum |
 |---|---|---|---|
+| Kompakte Kachel, Abstand zum Giessen | A Balken über die ganze Breite mit Grenzen und Abstand in Worten, B kleiner Balken unter dem Wert | A | Der Abstand ist auf einen Blick lesbar. B spart Höhe, der Balken wird aber zu kurz zum Abschätzen |
 | Zeiten pro Person | A Liste, Antippen öffnet die Zeiten, B alles auf einer Seite | A | Bleibt auch mit vielen Personen kurz. B wird mit jeder Person länger |
 | Was eine Pflanze meldet | A Schalter je Messwert, B Knöpfe zum Antippen | A | Bei jedem Schalter steht, wann er meldet. B ist schneller, trennt aber "ob" und "ab wann" |
 | Wo die Einstellung fürs Übersetzen steht | A vierter Reiter "Allgemein", das Zahnrad ersetzt die Glocke, B eigenes Fenster mit zweitem Knopf | A | Alles fürs Haus an einem Ort, kein weiterer Knopf im Kopf |
 
 | | Desktop | Telefon |
 |---|---|---|
+| kachel-a | [Bild](kachel-a-desktop.jpg) | [Bild](kachel-a-telefon.jpg) |
+| kachel-b | [Bild](kachel-b-desktop.jpg) | [Bild](kachel-b-telefon.jpg) |
 | zeiten-a | [Bild](zeiten-a-desktop.jpg) | [Bild](zeiten-a-telefon.jpg) |
 | zeiten-a-person | [Bild](zeiten-a-person-desktop.jpg) | [Bild](zeiten-a-person-telefon.jpg) |
 | zeiten-b | [Bild](zeiten-b-desktop.jpg) | [Bild](zeiten-b-telefon.jpg) |

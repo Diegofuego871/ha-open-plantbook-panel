@@ -1,5 +1,5 @@
 // Mockup: Zeiten pro Person und Meldungen pro Pflanze. Alle Daten sind erfunden, nichts wird gespeichert oder gesendet.
-const [{ h, icon, button, iconButton, badge, toggle, chips, stepper, tabs, openDialog, toast }, { STYLES }, { METRICS }, { translate }] = await Promise.all(["ui", "styles", "metrics", "strings"].map(__mod));
+const [{ h, icon, button, iconButton, badge, toggle, chips, stepper, tabs, openDialog, toast }, { STYLES }, { METRICS }, { translate }, { bar: gauge }, { DRAWING }] = await Promise.all(["ui", "styles", "metrics", "strings", "tiles", "pictures"].map(__mod));
 const t = (key, values) => { const own = { less: "weniger", more: "mehr", close: "Schliessen" }[key]; return own || translate("de", key, values); };
 const query = new URLSearchParams(location.search);
 if (query.get("theme")) document.documentElement.dataset.theme = query.get("theme");
@@ -22,6 +22,16 @@ const CSS = `
 .pb-origin { white-space: nowrap; }
 .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .inline .pb-input { width: 146px; } .inline .t { display: inline-flex; align-items: center; }
+.tiles { display: grid; gap: 14px; max-width: 460px; }
+.tiles .pb-tile { border: 1px solid color-mix(in srgb, var(--c) 35%, var(--pb-line)); border-radius: 22px; background: linear-gradient(100deg, color-mix(in srgb, var(--c) 20%, var(--pb-card)), var(--pb-card) 70%); }
+.lead { display: grid; gap: 7px; margin: 4px 0 2px; }
+.lead .pb-bar { height: 10px; } .lead .pb-bar b { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+.lead .ends { position: relative; height: 15px; color: var(--pb-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.lead .ends span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.lead .far { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.near .far, .near .side em { color: light-dark(#a16207, #fbbf24); } .dry .far, .dry .side em { color: var(--pb-dry); }
+.near .lead .pb-bar b, .near .side .pb-bar b { background: light-dark(#ca8a04, #fbbf24); }
+.side { display: grid; justify-items: stretch; gap: 6px; width: 118px; text-align: right; } .side em { font-style: normal; font-size: 12.5px; color: var(--pb-muted); }
 @media (max-width: 600px) { .detail { padding-left: 0; } .watch .pb-origin:not(.pb-own) { display: none; } }
 `;
 const host = document.createElement("pb-mock");
@@ -121,7 +131,7 @@ const detail = (k, redraw) => h("div", { class: "detail" },
 const watch = (k, redraw) => h("div", { class: "item" }, h("div", { class: `watch${rules[k].on ? "" : " off"}`, "data-watch": k }, badge(...look(k)), h("div", { class: "pb-tx" }, h("b", {}, NAME[k]), h("span", { class: "pb-sub" }, says(k))),
   origin(isOwn(k), isOwn(k) ? "Eigen" : "Standard"), LIMITS[k] && rules[k].on && iconButton("pen", `${NAME[k]}: Einzelheiten`, () => { opened = opened === k ? null : k; redraw(); }, { "data-key": `more:${k}`, "aria-expanded": String(opened === k) }),
   toggle(NAME[k], rules[k].on, (v) => { rules[k].on = v; redraw(); }, { "data-key": `on:${k}` })), LIMITS[k] && rules[k].on && opened === k && detail(k, redraw));
-const lead = () => h("p", { class: "pb-sub pb-lead" }, "Nur was hier an ist, kommt auf die Telefone. Im Panel bleibt ein Problem immer sichtbar.");
+const lead = () => h("p", { class: "pb-sub pb-lead" }, "Nur was hier an ist, wird gemeldet und zählt für \"Alles gut\". Im Panel bleibt jeder Wert ausserhalb des guten Bereichs farbig.");
 const [VALUES, OTHERS] = [Object.keys(LIMITS), Object.keys(LOOK)];
 const others = () => [block("Empfänger", "", line(badge("group"), "Familie", "iPhone Anna, Pixel Ben", origin(false, "Standard"))), block("Zeiten", "", line(badge("clock"), "Anna um 08:00 und 18:00, Ben um 09:00 und 18:00", "Einstellen unter Mitteilungen > Zeiten"))];
 const plantA = () => slot((redraw) => [lead(), block("Messwerte", "", VALUES.map((k) => watch(k, redraw))), block("Sensoren und Zeitplan", "", OTHERS.map((k) => watch(k, redraw))), others()]);
@@ -155,6 +165,26 @@ const care = () => slot((redraw) => [CARE.map(([sign, title, en, de]) => h("div"
   h("p", { class: "pb-sub pb-lead" }, `${original ? "Original aus OpenPlantbook." : "Aus OpenPlantbook, mit KI übersetzt."} Ohne Gewähr.`),
   h("div", { class: "pb-actions" }, button(original ? "Übersetzung anzeigen" : "Original anzeigen", { iconName: "text", "data-key": "original", onclick: () => { original = !original; redraw(); } }))]);
 
+/* ---------- Kompakte Kachel: Balken für den grossen Wert ---------- */
+const LOW = 20;
+const HIGH = 60;
+const circle = (value) => { const el = h("div", { class: `pb-ring${value < LOW ? " pb-out" : ""}` }); const p = (part) => { const a = part * 2 * Math.PI - Math.PI / 2; return `${68 + 62 * Math.cos(a)} ${68 + 62 * Math.sin(a)}`; }; el.innerHTML = `<svg viewBox="0 0 136 136"><circle class="pb-track" cx="68" cy="68" r="62"/><path class="pb-zone" d="M${p(0.2)}A62 62 0 0 1 ${p(0.6)}"/><path class="pb-arc" d="M${p(0)}A62 62 0 0 1 ${p(value / 100)}"/></svg>`; el.append(h("img", { class: "pb-pic", src: DRAWING, alt: "" })); return el; };
+const far = (value) => (value < LOW ? `${LOW - value}${N}% unter der Grenze` : `noch ${value - LOW}${N}% bis zum Giessen`);
+const compactTile = (kind, name, value, color, other) => {
+  const mood = value < LOW ? "dry" : value - LOW <= 4 ? "near" : "ok";
+  const r = { value, min: LOW, max: HIGH, is: value < LOW ? "low" : "ok" };
+  const meter = gauge("moisture", r);
+  const big = h("div", { class: "pb-big" }, String(value), h("span", { class: "pb-small-unit" }, "%"));
+  const state = h("span", { class: "pb-state" }, icon(mood === "dry" ? "water" : "check", 16), h("span", {}, mood === "dry" ? "Braucht Wasser" : "Alles gut"));
+  const zone = meter.querySelector("i").style;
+  const [from, to] = [parseFloat(zone.left), parseFloat(zone.left) + parseFloat(zone.width)];
+  return h("article", { class: `pb-tile pb-compact pb-s-${mood === "dry" ? "dry" : "ok"} ${mood}`, style: `--c:${color}` },
+    h("div", { class: "pb-tl" }, circle(value), h("div", { class: "pb-tx" }, h("h3", {}, name)), kind === "b" ? h("div", { class: "pb-cr side" }, big, meter, h("em", {}, value < LOW ? `${LOW - value}${N}% zu tief` : `noch ${value - LOW}${N}%`)) : h("div", { class: "pb-cr" }, big, state), iconButton("cog", "Einstellungen", () => {})),
+    kind === "a" && h("div", { class: "lead" }, h("div", { class: "far" }, icon("can", 17), far(value)), meter, h("div", { class: "ends" }, h("span", { style: `left:${from}%` }, `${LOW}${N}%`), h("span", { style: `left:${to}%` }, `${HIGH}${N}%`))),
+    h("div", { class: "pb-mini" }, h("span", {}, icon(other[0], 15), other[1]), h("span", {}, icon("can", 15), other[2])));
+};
+const tiles = (kind) => h("div", { class: "tiles" }, compactTile(kind, "Monstera", 28, "#3f8f4f", ["bolt", `402${N}μS/cm`, "Gegossen vor 4 Tagen"]), compactTile(kind, "Glücksklee", 23, "#0f766e", ["bolt", `510${N}μS/cm`, "Gegossen vor 6 Tagen"]), compactTile(kind, "Ufopflanze", 14, "#b45309", ["sun", `2400${N}lx`, "Gegossen vor 9 Tagen"]));
+
 /* ---------- Fenster und Auswahl ---------- */
 const bar = (items, value) => h("div", { class: "pb-tabs" }, tabs(items.map(([id, iconName, label]) => ({ id, iconName, label })), value, () => toast(root, "Im Mockup ist nur dieser Reiter gezeichnet")));
 const view = (title, body, items, value) => { const dialog = openDialog(root, t, { title, body: h("div", { class: "pb-pane" }, body), bar: bar(items, value), footer: [button("Abbrechen", { iconName: "close", onclick: () => dialog.close() }), button("Speichern", { iconName: "check", primary: true, onclick: () => { dialog.close(); toast(root, "Mockup: nichts gespeichert"); } })] }); };
@@ -163,6 +193,8 @@ const PLANT = [["look", "eye", "Anzeige"], ["sens", "soil", "Sensoren"], ["push"
 const ALL = [...HUB, ["general", "cog", "Allgemein"]];
 const DETAIL = [["now", "leaf", "Übersicht"], ["chart", "chart", "Verlauf"], ["log", "history", "Protokoll"], ["care", "info", "Pflege"]];
 const VIEWS = {
+  "tile-a": ["A Balken über die ganze Breite", "Mit Grenzen und Abstand in Worten. Empfehlung", () => { openDialog(root, t, { title: "Kompakte Kachel A", body: tiles("a") }); }],
+  "tile-b": ["B Kleiner Balken unter dem Wert", "Kachel bleibt gleich hoch, der Balken ist kurz und \"Alles gut\" entfällt", () => { openDialog(root, t, { title: "Kompakte Kachel B", body: tiles("b") }); }],
   "general-a": ["A Ein Fenster für alles", "Das Zahnrad ersetzt die Glocke, \"Allgemein\" ist der vierte Reiter. Empfehlung", () => view("Einstellungen", general(), ALL, "general")],
   "general-b": ["B Eigenes Fenster", "Zahnrad zusätzlich neben der Glocke", () => { const dialog = openDialog(root, t, { title: "Einstellungen", small: true, body: general(), footer: [button("Speichern", { iconName: "check", primary: true, onclick: () => dialog.close() })] }); }],
   care: ["Reiter Pflege", "So sieht der übersetzte Text aus", () => { openDialog(root, t, { title: "Monstera", look: { color: "#3f8f4f", symbol: "leaf", where: "Monstera deliciosa · Küche" }, bar: bar(DETAIL, "care"), body: h("div", { class: "pb-pane" }, care()) }); }],
@@ -173,6 +205,6 @@ const VIEWS = {
 };
 const pick = (key) => h("button", { type: "button", class: "pb-group2", "data-view": key, onclick: VIEWS[key][2] }, badge({ times: "clock", general: "cog" }[key.split("-")[0]] || "leaf"), h("span", { class: "pb-tx" }, h("b", {}, VIEWS[key][0]), h("span", { class: "pb-sub" }, VIEWS[key][1])), icon("next"));
 root.append(h("div", { class: "home" }, h("h1", {}, "Mockup: Zeiten, Meldungen, Übersetzen"), h("p", { class: "pb-sub" }, "Alle Daten sind erfunden. Es wird nichts gespeichert und nichts gesendet."),
-  h("h2", {}, "Zeiten pro Person"), ["times-a", "times-b"].map(pick), h("h2", {}, "Was eine Pflanze meldet"), ["plant-a", "plant-b"].map(pick), h("h2", {}, "Pflegetipps übersetzen"), ["general-a", "general-b", "care"].map(pick)));
+  h("h2", {}, "Kompakte Kachel: wie nah am Giessen?"), ["tile-a", "tile-b"].map(pick), h("h2", {}, "Zeiten pro Person"), ["times-a", "times-b"].map(pick), h("h2", {}, "Was eine Pflanze meldet"), ["plant-a", "plant-b"].map(pick), h("h2", {}, "Pflegetipps übersetzen"), ["general-a", "general-b", "care"].map(pick)));
 VIEWS[query.get("view")]?.[2]();
 document.body.dataset.ready = "";

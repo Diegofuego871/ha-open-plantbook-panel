@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const PANEL = "../../../../custom_components/open_plantbook_panel/panel";
 const wrap = (name) => {
-  let code = readFileSync(here(`${PANEL}/${name}.js`), "utf-8").replaceAll("import.meta.url", '"http://x/"').replace(/import\(`\.\/([\w-]+)\.js\$\{V\}`\)/g, '__mod("$1")');
+  let code = readFileSync(here(`${PANEL}/${name}.js`), "utf-8").replaceAll("import.meta.url", '"http://x/"').replace(/import\(`\.\/([\w-]+)\.js\$\{V\}`\)/g, '__mod("$1")').replaceAll("import(`./${name}.js${V}`)", "__mod(name)");
   const names = [...code.matchAll(/^export (?:async )?(?:function|const|class) (\w+)/gm)].map((m) => m[1]);
   code = code.replace(/^export /gm, "");
   return `__defs[${JSON.stringify(name)}] = async () => { ${code}\nreturn { ${names.join(", ")} }; };`;
@@ -17,7 +17,7 @@ writeFileSync(here("../mockup.html"), `<!DOCTYPE html><html lang="de-CH"><head><
 :root[data-theme="light"]{${colors(false)}}:root[data-theme="dark"]{${colors(true)}}
 html,body{margin:0;min-height:100%;background:var(--primary-background-color);font-family:Roboto,system-ui,sans-serif}pb-mock{display:block}</style></head><body><script type="module">
 const __defs = {}, __done = {}; const __mod = (name) => (__done[name] ||= __defs[name]());
-${["icons", "styles", "ui", "strings", "metrics"].map(wrap).join("\n")}
+${["icons", "styles", "ui", "strings", "metrics", "pictures", "tiles"].map(wrap).join("\n")}
 ${readFileSync(here("./app.js"), "utf-8")}
 </script></body></html>`);
 if (process.env.ONLY === "html") process.exit(0);

@@ -6,12 +6,15 @@ const browser = await chromium.launch();
 let bad = 0;
 const ok = (name, value) => { if (!value) bad += 1; console.log(value ? "ok  " : "FEHLER", name); };
 const run = async (viewport) => {
-  const page = await browser.newPage({ viewport });
+  const page = await browser.newPage({ viewport }).then((x) => { x.setDefaultTimeout(4000); return x; });
   page.on("pageerror", (e) => ok(e.message, false));
   await page.goto(`file://${fileURLToPath(new URL("../mockup.html", import.meta.url))}`);
   const text = (sel) => page.locator(sel).first().innerText();
   const click = (sel) => page.locator(sel).first().click();
   const close = () => page.locator("dialog").last().locator("header button").click();
+  await click('[data-view="tile-a"]');
+  ok("Kachel A: Abstand in Worten, auch darunter", (await page.locator(".far").allInnerTexts()).join("|").replaceAll("\u00a0", " ") === "noch 8 % bis zum Giessen|noch 3 % bis zum Giessen|6 % unter der Grenze");
+  await close();
   await click('[data-view="times-a"]');
   await click('[data-person="ben"]');
   await click('[data-id="own"]');
