@@ -5,7 +5,8 @@
 ## [0.1.0] - unreleased
 
 - Plants with freely chosen sensors, limits, status, reason and care tasks as entities.
-- Sidebar panel: tiles by area, sorting, guided setup for new plants, window with overview, chart, log and care.
+- Sidebar panel: tiles by area, sorting, guided setup for new plants, window with statistics, overview, log and care.
+- All users see the statistics and can enter "Watered"; only administrators change settings.
 - Freely configurable display per plant, own pictures, dashboard card with its own editor.
 - OpenPlantbook: search species, take over picture, limits and care tips; answers are kept, the request quota is respected. Works without an account too.
 - Guided connection to OpenPlantbook: the wizard explains every step and checks the sign-in.

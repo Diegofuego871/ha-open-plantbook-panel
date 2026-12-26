@@ -211,7 +211,7 @@ Hochladen, am Telefon aufnehmen oder Adresse angeben. Hochgeladenes wird im Hint
 | Text mit Bausteinen, Vorschau, Test | angepasst: Pflanze, Bereich, Messwert, Sollwert, letzte Bewässerung, Bild |
 | Erinnerung | angepasst: Zustand über Tage statt Zeitpunkt, Höchstzahl, Zeitplan, Sammelmeldung, Uhrzeiten |
 | Vorschau unter "Anzeige" | angepasst: am Desktop daneben, weil die Liste der Optionen länger ist (Variante B zeigt sie wie bisher unten) |
-| Protokoll | angepasst: Ereignisse statt Läufe, dazu Verlauf der Messwerte |
+| Protokoll | angepasst: Ereignisse statt Läufe, dazu eine Statistik (`stats.js`): Verlauf, Anteil im guten Bereich, Spannen, Tage zwischen dem Giessen. Sie öffnet sich beim Antippen der Pflanze (Entscheid 2026-12-26) |
 | Geräteverbindung, Suche im Netz, Trommel, Programmlauf, Live-Aktivität, Routinen, Töne, Easter Egg | weggelassen |
 
 ## Abgleich mit der heutigen Lösung

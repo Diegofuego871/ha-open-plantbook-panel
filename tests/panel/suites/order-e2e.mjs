@@ -50,12 +50,15 @@ for (const mobile of devices) {
   await page.mouse.move(spot.x + 20, 80, { steps: 4 });
   await page.mouse.up();
   await page.waitForFunction(() => window.__server.calls.filter((c) => c.type.endsWith("/save_areas")).length === 2);
+  // Erst wenn der Server geantwortet hat: der Fehler weiter unten träfe sonst diese Speicherung
+  await page.waitForFunction(() => window.__server.areaOrder[0] === "balkon");
   check("Bereich ganz nach oben gezogen", (await rooms()) === "Balkon <u>oben</u>|Wohnzimmer|Ohne Bereich", await rooms());
   check("Danach ist wieder alles da", (await frame.locator(".pb-tile:visible").count()) === 5);
   await page.evaluate(() => { window.__server.fail.save_areas = "unknown_area"; });
   await frame.locator('[data-key="movearea"]').first().focus();
   await page.keyboard.press("ArrowDown");
   await frame.locator(".pb-toast").waitFor();
+  await frame.locator(".pb-frame h2").first().filter({ hasText: "Balkon" }).waitFor({ timeout: 3000 }).catch(() => {});
   check("Bereich abgelehnt: die alte Reihenfolge kommt zurück", (await rooms()).startsWith("Balkon"));
   await page.evaluate(() => { window.__server.fail = {}; window.__server.areaOrder = []; window.__server.publish(); });
 

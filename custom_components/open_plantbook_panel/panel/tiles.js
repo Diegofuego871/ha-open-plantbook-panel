@@ -28,7 +28,7 @@ function distance(ctx, k, r) {
   const near = Math.abs(r.value - (low ? r.min : r.max)) <= (r.max - r.min) / 10;
   return { mood: near ? "near" : "fine", text: t(k === "moisture" ? "farWater" : low ? "farLow" : "farHigh", { value: gap(r.value, low ? r.min : r.max) }) };
 }
-function lead(ctx, k, r) {
+export function lead(ctx, k, r) {
   const { mood, text } = distance(ctx, k, r);
   const ends = [r.min, r.max].map((value) => h("span", {}, ctx.value(k, value)));
   return h("div", { class: `pb-lead2 pb-${mood}` }, h("span", { class: "pb-far" }, icon(k === "moisture" ? "can" : METRICS[k].icon, 17), text), bar(k, r), h("span", { class: "pb-ends" }, ends));

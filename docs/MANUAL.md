@@ -59,6 +59,19 @@ For each plant, with preview: full or compact, picture, Latin name, units, big v
 
 The button with the arrows at the top of the panel starts arranging. Use the handle to move plants within their area and whole areas, by finger, mouse or arrow keys. The areas of Home Assistant stay as they are.
 
+## Statistics
+
+Tapping a plant opens its statistics, for every user. Choose the reading or "Watering" at the top and the period below. The charts build up anew with every choice:
+
+- **History** with the good range. For soil moisture a drop shows when the plant was watered.
+- **In the good range:** share of time, measured by the current limits. It is left out for brightness, because nights are always dark.
+- **Lowest and highest value** per hour, day or month.
+- **Watering:** how many days lay in between, from the log.
+
+![Statistics of a plant](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/detail-en.jpg)
+
+Next to it are overview, log and care. Only the cog opens the settings.
+
 ## Watered
 
 The button is there for every user. If the sensor has not noticed any watering within the last 12 hours, it asks first. A notification cannot ask, there the tap counts at once.
@@ -159,7 +172,7 @@ Both integrations run side by side; this one changes nothing on other entities. 
 - **Rain** on the balcony counts as watering.
 - **After a start** the last known state applies for up to 10 minutes until the sensors report.
 - **Groups created in the interface** of Home Assistant only accept text and are not offered. Notify groups from the configuration file work.
-- **History** comes from the Home Assistant database and goes back as far as it does.
+- **Statistics of the readings** come from the Home Assistant database and go back as far as it does.
 
 ## Security
 

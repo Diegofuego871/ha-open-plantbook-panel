@@ -448,7 +448,7 @@ div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-
 .pb-read + .pb-read { border-top: 1px solid var(--pb-line); }
 .pb-read .pb-bar { grid-column: 2 / -1; }
 .pb-read .pb-i { color: var(--pb-muted); }
-.pb-chartbox { position: relative; margin-top: 14px; }
+.pb-chartbox { --c2: light-dark(var(--c), color-mix(in srgb, var(--c) 62%, #fff)); position: relative; margin-top: 14px; }
 .pb-chartbox svg { width: 100%; overflow: visible; touch-action: pan-y; }
 .pb-chartbox text { fill: var(--pb-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .pb-tip { position: absolute; top: 0; padding: 6px 10px; border-radius: 10px; background: var(--pb-text); color: var(--pb-card); font-size: 13px; pointer-events: none; white-space: nowrap; transform: translateX(-50%); }
@@ -501,8 +501,8 @@ div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-
 .pb-read .pb-tx > .pb-sub { overflow-wrap: anywhere; }
 button.pb-read { cursor: pointer; }
 .pb-goodzone { fill: var(--pb-good); opacity: .13; }
-.pb-curve { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.pb-end2 { fill: var(--c); stroke: var(--pb-card); stroke-width: 2; }
+.pb-curve { fill: none; stroke: var(--c2); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pb-end2 { fill: var(--c2); stroke: var(--pb-card); stroke-width: 2; }
 .pb-cross { stroke: var(--pb-muted); }
 .pb-tip b, .pb-tip span { display: block; }
 .pb-tablebox { max-height: 320px; overflow: auto; }
@@ -544,4 +544,43 @@ a.pb-btn { color: var(--pb-text); }
 .pb-near .pb-far { color: light-dark(#a16207, #fbbf24); }
 .pb-near .pb-bar b { background: light-dark(#ca8a04, #fbbf24); }
 .pb-dry .pb-far { color: var(--pb-dry); }
+/* Statistik */
+.pb-stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-height: 420px; align-content: start; }
+.pb-stats .pb-blockcard { margin-top: 0; }
+.pb-stats .pb-facts { margin: 14px 0 0; }
+.pb-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+.pb-now2 { display: grid; grid-template-columns: auto minmax(0, 420px); align-items: center; gap: 10px 32px; }
+.pb-now2 .pb-big small { font-size: 18px; color: var(--pb-muted); }
+.pb-keys { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; }
+.pb-keys span { display: inline-flex; align-items: center; gap: 6px; }
+.pb-keys .pb-i { color: light-dark(#2563eb, #7db0ff); }
+.pb-goodmark { width: 14px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--pb-good) 30%, transparent); }
+.pb-chartbox .pb-reveal { overflow: hidden; }
+.pb-drop { opacity: 0; transition: opacity .25s; fill: light-dark(#2563eb, #7db0ff); }
+.pb-drop.pb-in { opacity: 1; }
+.pb-drop line { stroke: light-dark(#2563eb, #7db0ff); stroke-dasharray: 2 4; opacity: .55; }
+.pb-col { fill: var(--c2); }
+.pb-softcol { opacity: .45; }
+.pb-col.pb-hit { fill: color-mix(in srgb, var(--c2) 65%, var(--pb-text)); }
+.pb-sharebox { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 26px; padding: 12px 0; }
+.pb-sharebox > div:last-child { flex: 1 1 170px; }
+.pb-donut { position: relative; width: 168px; height: 168px; }
+.pb-donut svg { width: 100%; height: 100%; }
+.pb-donut circle { fill: none; stroke-width: 14; }
+.pb-track2 { stroke: var(--pb-soft); }
+.pb-center { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; font-variant-numeric: tabular-nums; }
+.pb-share { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.pb-share b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.pb-share + .pb-share { border-top: 1px solid var(--pb-line); }
+.pb-is-good { --s: var(--pb-good); } .pb-is-low { --s: var(--pb-dry); } .pb-is-high { --s: var(--pb-wet); }
+.pb-seg2 { stroke: var(--s); }
+.pb-share .pb-i { color: var(--s); }
+.pb-swipe { position: relative; }
+@media (max-width: 640px) {
+  .pb-now2 { grid-template-columns: minmax(0, 1fr); }
+  .pb-swipe { overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
+  .pb-swipe::-webkit-scrollbar { display: none; }
+  .pb-swipe .pb-chips { flex-wrap: nowrap; width: max-content; }
+}
+@media (prefers-reduced-motion: reduce) { .pb-drop { transition: none; } }
 `;

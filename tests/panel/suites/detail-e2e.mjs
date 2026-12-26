@@ -1,4 +1,4 @@
-// Fenster einer Pflanze: Übersicht, Verlauf, Protokoll, Pflege; mit und ohne Administratorrechte
+// Fenster einer Pflanze: Statistik, Übersicht, Protokoll, Pflege; mit und ohne Administratorrechte
 import { calls, check, devices, done, launch, open, overflow, outDir, tooSmall } from "../lib.mjs";
 
 const browser = await launch();
@@ -9,6 +9,58 @@ for (const mobile of devices) {
   const id = await page.evaluate(() => window.ID.monstera);
   await frame.getByRole("button", { name: /Monstera.*öffnen/ }).click();
   await dialog.waitFor();
+  // Ein Tipp auf die Pflanze zeigt die Statistik, nicht die Einstellungen
+  check("Öffnet mit der Statistik", (await tab("Statistik").getAttribute("aria-selected")) === "true" && (await dialog.getByRole("radio", { name: "Bodenfeuchte" }).getAttribute("aria-checked")) === "true");
+  const reveal = dialog.locator(".pb-reveal");
+  await reveal.waitFor({ state: "attached" });
+  const wide = () => reveal.evaluate((el) => parseFloat(el.style.width));
+  const widths = [];
+  for (let i = 0; i < 8; i += 1) { widths.push(await wide()); await page.waitForTimeout(60); }
+  const full = await dialog.locator(".pb-chartbox").first().evaluate((el) => el.clientWidth);
+  check("Die Kurve zeichnet sich von links nach rechts", widths[0] < full * 0.9 && widths.every((x, i) => !i || x >= widths[i - 1]) && widths.at(-1) > widths[0], JSON.stringify([widths, full]));
+  await page.waitForTimeout(900);
+  check("Am Ende steht sie ganz da", (await wide()) === full);
+  check("Oben der jetzige Wert und der Abstand", /14\s*%/.test(await dialog.locator(".pb-now2 .pb-big").textContent()) && /unter der Grenze/.test(await dialog.locator(".pb-now2 .pb-far").textContent()));
+  await dialog.locator(".pb-donut").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1500);
+  const parts = (await dialog.locator(".pb-share b").allTextContents()).map((x) => parseInt(x, 10));
+  check("Anteile ergeben 100 und stehen in Worten da", parts.length === 3 && parts.reduce((a, b) => a + b) === 100 && (await dialog.locator(".pb-center").textContent()).startsWith(String(parts[0])), parts.join());
+  const column = dialog.locator(".pb-col");
+  await dialog.locator(".pb-pair .pb-chartbox").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(1200);
+  check("Eine Spanne je Tag", (await column.count()) === 8 && (await column.evaluateAll((all) => all.every((el) => Number(el.getAttribute("height")) >= 4))), String(await column.count()));
+  const last = await column.last().boundingBox();
+  await page.mouse.move(last.x + 2, last.y + 2);
+  check("Spanne mit Tag und Werten", /–.*%/.test(await dialog.locator(".pb-pair .pb-tip:visible").textContent()));
+  await page.screenshot({ path: `${outDir}stats-share-${mobile ? "mobile" : "desktop"}.png` });
+  check("Statistik ragt nicht hinaus", !(await overflow(frame)), await overflow(frame));
+  await tab("30 Tage").click();
+  await dialog.locator(".pb-drop.pb-in").first().waitFor({ state: "attached" });
+  check("Giessen aus dem Protokoll im Verlauf", (await dialog.locator(".pb-drop").count()) === 1);
+  await page.waitForTimeout(1000);
+  // Der laufende Abschnitt der Langzeitstatistik darf nicht hinter dem jetzigen Wert liegen
+  const ends = await dialog.locator(".pb-chartbox").first().evaluate((el) => { const pen = el.querySelector(".pb-curve").getAttribute("d").split(/[ML]/).at(-1).split(" ").map(Number); const dot = el.querySelector(".pb-end2"); return [pen, [Number(dot.getAttribute("cx")), Number(dot.getAttribute("cy"))]]; });
+  check("Der Endpunkt ist der jetzige Wert", Math.abs(ends[0][0] - ends[1][0]) < 1 && Math.abs(ends[0][1] - ends[1][1]) < 1, JSON.stringify(ends));
+  await page.screenshot({ path: `${outDir}stats-${mobile ? "mobile" : "desktop"}.png` });
+  await dialog.getByRole("radio", { name: "Helligkeit" }).click();
+  await dialog.locator(".pb-curve").waitFor({ state: "attached" });
+  check("Helligkeit ohne Anteil: nachts ist es immer dunkel", (await dialog.locator(".pb-donut").count()) === 0 && (await dialog.locator(".pb-col").count()) > 0);
+  await dialog.getByRole("radio", { name: "Giessen" }).click();
+  await dialog.getByText("Tage zwischen dem Giessen").waitFor();
+  await dialog.locator(".pb-facts").scrollIntoViewIfNeeded();
+  await dialog.locator(".pb-facts b", { hasText: /^9\sTage$/ }).waitFor();
+  check("Giessen: ein Mal, seither 9 Tage", (await dialog.locator(".pb-col").count()) === 1);
+  // Kommt ein Giessen dazu, zeichnet sich die Grafik neu
+  await page.evaluate((key) => { const at = (d) => new Date(Date.now() - d * 86400000).toISOString(); window.__server.logs[key].push(...[30, 24, 17].map((d, i) => ({ id: `w${i}`, at: at(d), kind: "watered", data: { how: "panel" } })), { id: "w9", at: at(2), kind: "watered", data: { how: "panel" } }); window.__server.done[key].watered = at(2); window.__server.publish(); }, id);
+  await page.waitForFunction(() => document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel").shadowRoot.querySelectorAll(".pb-col").length === 5);
+  check("Neues Giessen erscheint sofort", (await dialog.locator(".pb-softcol").count()) === 1);
+  await page.waitForTimeout(1100);
+  await page.screenshot({ path: `${outDir}stats-water-${mobile ? "mobile" : "desktop"}.png` });
+  check("Giessen ragt nicht hinaus", !(await overflow(frame)), await overflow(frame));
+  check("Statistik: alles gross genug", !(await tooSmall(frame)), await tooSmall(frame));
+  await page.evaluate((key) => { window.__server.logs[key] = window.__server.logs[key].filter((e) => !e.id.startsWith("w")); window.__server.done[key].watered = new Date(Date.now() - 9 * 86400000).toISOString(); window.__server.publish(); }, id);
+
+  await tab("Übersicht").click();
   check("Fünf Messwerte und zwei Akkus", (await dialog.locator("button.pb-read").count()) === 5 && (await dialog.locator("div.pb-read").count()) === 2);
   check("Woher ein Wert kommt", /Raumklima Temperatur/.test(await dialog.locator('[data-key="read:temperature"]').textContent()));
   check("Aufgabe mit Termin", /Düngen/.test(await dialog.textContent()) && /in 18 Tagen/.test(await dialog.textContent()));
@@ -35,13 +87,15 @@ for (const mobile of devices) {
   // Ein Tipp auf einen Messwert führt zu seinem Verlauf
   await dialog.locator('[data-key="read:temperature"]').click();
   await dialog.locator(".pb-curve").waitFor();
+  await tab("7 Tage").click();
+  await dialog.locator(".pb-curve").waitFor();
   check("Verlauf des angetippten Werts", (await dialog.getByRole("radio", { name: "Temperatur" }).getAttribute("aria-checked")) === "true");
   await dialog.getByRole("radio", { name: "Bodenfeuchte" }).click();
   await dialog.locator(".pb-curve").waitFor();
   check("Eine Lücke bleibt eine Lücke", ((await dialog.locator(".pb-curve").getAttribute("d")).match(/M/g) || []).length === 2);
-  const box = await dialog.locator(".pb-chartbox svg").boundingBox();
+  const box = await dialog.locator(".pb-chartbox").first().boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + 60);
-  check("Tooltip mit Wert und Zeit", /%/.test(await dialog.locator(".pb-tip").textContent()));
+  check("Tooltip mit Wert und Zeit", /%/.test(await dialog.locator(".pb-tip").first().textContent()));
   await dialog.getByRole("button", { name: "Als Tabelle zeigen" }).click();
   check("Tabelle, ein Tag je Zeile", (await dialog.locator(".pb-table tbody tr").count()) === 8);
   check("Verlauf ragt nicht hinaus", !(await overflow(frame)), await overflow(frame));
@@ -94,6 +148,9 @@ for (const mobile of devices) {
   await reader.frame.getByRole("button", { name: /Monstera.*öffnen/ }).click();
   const seen = reader.frame.getByRole("dialog");
   await seen.waitFor();
+  await seen.locator(".pb-reveal").waitFor({ state: "attached" });
+  check("Ohne Rechte: Statistik", true);
+  await seen.getByRole("tab", { name: "Übersicht" }).click();
   check("Ohne Rechte: im Fenster nur \"Gegossen\"", (await seen.locator('[data-key^="do:"], [data-key="earlier"], [data-key^="task:"]').count()) === 1 && (await seen.locator('[data-key="gear"]').isHidden()));
   await seen.locator('[data-key="do:water"]').click();
   await reader.frame.getByRole("dialog").last().getByRole("button", { name: "Ja, gegossen" }).click();
@@ -102,7 +159,7 @@ for (const mobile of devices) {
   await seen.getByRole("tab", { name: "Protokoll" }).click();
   await seen.locator(".pb-ev").first().waitFor();
   check("Ohne Rechte: Protokoll ohne Namen und ohne Zurücknehmen", !(await seen.textContent()).includes("Kim") && (await seen.getByRole("button", { name: "Zurücknehmen" }).count()) === 0);
-  check("Ohne Rechte: kein ändernder Befehl", (await reader.page.evaluate(() => window.__server.calls.map((c) => c.type).filter((x) => x.startsWith("open_plantbook_panel/")))).join() === "open_plantbook_panel/done,open_plantbook_panel/log");
+  check("Ohne Rechte: kein ändernder Befehl", (await reader.page.evaluate(() => window.__server.calls.map((c) => c.type).filter((x) => x.startsWith("open_plantbook_panel/") && !x.endsWith("/log")))).join() === "open_plantbook_panel/done");
   await reader.ctx.close();
 }
 await browser.close();

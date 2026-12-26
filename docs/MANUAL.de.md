@@ -59,6 +59,19 @@ Für jede Pflanze einstellbar, mit Vorschau: ausführlich oder kompakt, Bild, la
 
 Der Knopf mit den Pfeilen oben im Panel schaltet das Ordnen ein. Am Griff verschiebst du Pflanzen innerhalb ihres Bereichs und ganze Bereiche, mit dem Finger, der Maus oder den Pfeiltasten. Die Bereiche von Home Assistant bleiben, wie sie sind.
 
+## Statistik
+
+Antippen einer Pflanze öffnet ihre Statistik, für alle Benutzer. Oben wählst du den Messwert oder "Giessen", darunter den Zeitraum. Die Grafiken bauen sich bei jeder Auswahl neu auf:
+
+- **Verlauf** mit dem guten Bereich. Bei der Bodenfeuchte zeigt ein Tropfen, wann gegossen wurde.
+- **Im guten Bereich:** Anteil der Zeit, gemessen an den heutigen Grenzwerten. Bei der Helligkeit fehlt er, weil es nachts immer dunkel ist.
+- **Tiefster und höchster Wert** je Stunde, Tag oder Monat.
+- **Giessen:** wie viele Tage dazwischen lagen, aus dem Protokoll.
+
+![Statistik einer Pflanze](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/detail-de.jpg)
+
+Daneben stehen Übersicht, Protokoll und Pflege. Die Einstellungen öffnet nur das Zahnrad.
+
 ## Gegossen
 
 Der Knopf steht allen Benutzern zur Verfügung. Hat der Sensor in den letzten 12 Stunden kein Giessen erkannt, fragt er zuerst nach. In einer Mitteilung geht das nicht, dort gilt der Tipp sofort.
@@ -159,7 +172,7 @@ Beide Integrationen laufen nebeneinander, diese ändert nichts an fremden Entit�
 - **Regen** auf dem Balkon zählt als Giessen.
 - **Nach dem Start** gilt bis zu 10 Minuten der letzte bekannte Stand, bis die Sensoren sich melden.
 - **Gruppen aus der Oberfläche** von Home Assistant nehmen nur Text an und stehen nicht zur Wahl. Notify-Gruppen aus der Konfigurationsdatei gehen.
-- **Verlauf** kommt aus der Datenbank von Home Assistant und reicht so weit wie sie.
+- **Die Statistik der Messwerte** kommt aus der Datenbank von Home Assistant und reicht so weit wie sie.
 
 ## Sicherheit
 

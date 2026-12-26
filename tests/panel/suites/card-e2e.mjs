@@ -37,7 +37,8 @@ for (const mobile of devices) {
 
   await card.locator(".pb-open").click();
   const dialog = page.getByRole("dialog");
-  await dialog.locator(".pb-hero2").waitFor();
+  await dialog.locator(".pb-reveal").waitFor({ state: "attached" });
+  await dialog.getByRole("tab", { name: "Übersicht" }).click();
   check("Antippen öffnet das Fenster über dem Dashboard", (await dialog.locator(".pb-read").count()) === 7);
   await dialog.locator('[data-key="gear"]').click();
   await page.getByRole("dialog").last().locator(".pb-idcard").waitFor();
@@ -70,7 +71,8 @@ for (const mobile of devices) {
   await late.page.waitForFunction(() => window.__server.calls.length > 0);
   check("Ohne Rechte: Giessen über die Knopf-Entität, kein Befehl des Panels", (await late.page.evaluate(() => window.__server.calls.map((c) => c.type).join())) === "service");
   await tile.locator(".pb-open").click();
-  await late.page.locator(".pb-hero2").waitFor();
+  await late.page.locator(".pb-stats").waitFor();
+  await late.page.getByRole("tab", { name: "Übersicht" }).click();
   check("Ohne Rechte: im Fenster nur \"Gegossen\"", (await late.page.locator('[data-key^="do:"]').count()) === 1 && (await late.page.locator('[data-key="do:water"]').count()) === 1);
   check("Keine Fehler ohne Rechte", !late.errors.length, late.errors.join("; "));
   await late.ctx.close();

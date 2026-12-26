@@ -1,7 +1,7 @@
-// Fenster einer Pflanze zum Nachsehen: Übersicht, Verlauf, Protokoll, Pflege. Für alle Benutzer; ausser "Gegossen" sehen die Knöpfe nur Administratoren.
+// Fenster einer Pflanze zum Nachsehen: Statistik, Übersicht, Protokoll, Pflege. Für alle Benutzer; ausser "Gegossen" sehen die Knöpfe nur Administratoren.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, verdict }, { bar, batteryIcon, paintFace, reallyWatered }, { picture }, { PERIODS, chart, load }, { info, line }, { careRows, credit }] = await Promise.all(
-  ["ui", "metrics", "tiles", "pictures", "chart", "parts", "species"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, verdict }, { bar, batteryIcon, paintFace, reallyWatered }, { picture }, { statsPane }, { info, line }, { careRows, credit }] = await Promise.all(
+  ["ui", "metrics", "tiles", "pictures", "stats", "parts", "species"].map((name) => import(`./${name}.js${V}`)));
 
 const PAGE = 60;
 const GROUPS = { logCare: ["watered", "fertilized", "done", "added"], logProblems: ["start", "end"], logSent: ["sent"] };
@@ -59,20 +59,18 @@ function openEarlier(ctx, plant) {
     footer: [button(t("cancel"), { onclick: () => dialog.close() }), save] });
 }
 
-export async function openDetail(ctx, id, { tab = "now", onClose = () => {} } = {}) {
+export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } = {}) {
   const { t, root } = ctx;
   const live = () => ctx.data().plants.find((x) => x.id === id);
   if (!live()) { toast(root, t("err_unknown_plant"), true); return null; }
   const admin = () => ctx.data().admin;
   const pane = h("div", { class: "pb-pane" });
   let now = tab;
-  let metric = null;
-  let days = 7;
+  const choice = { metric: null, days: 7, long: 90 };
   let image;
   let part = "";
   let shown = PAGE;
   let entries = null;
-  let turn = 0; // eine späte Antwort gehört nicht mehr zum gewählten Verlauf
 
   const source = (entity) => ctx.hass().states[entity]?.attributes.friendly_name || entity;
   const panes = {
@@ -86,33 +84,16 @@ export async function openDetail(ctx, id, { tab = "now", onClose = () => {} } = 
         h("div", { class: "pb-lefty" }, image, plant.picture.from === "opb" && plant.picture.url === plant.species?.image && credit(plant.species), h("div", { class: "pb-verdict" }, icon(state.icon, 22), h("span", {}, state.text)), h("span", { class: "pb-sub" }, plant.watered ? t("lastWatered", { when: ctx.ago(plant.watered) }) : t("neverWatered")),
           h("div", { class: "pb-actions" }, mayDo(ctx, "water") && act("water"), admin() && [act("feed"), button(t("earlier"), { iconName: "calendar", "data-key": "earlier", onclick: () => openEarlier(ctx, live()) })])),
         h("div", {}, h("div", { class: "pb-reads" },
-          reads.map((k) => { const r = plant.readings[k]; return h("button", { type: "button", class: "pb-read", "data-key": `read:${k}`, onclick: () => { metric = k; bars.querySelector('[data-tab="chart"]').click(); } }, icon(METRICS[k].icon, 22), h("span", { class: "pb-tx" }, h("b", {}, ctx.metric(k)), h("span", { class: "pb-sub" }, `${t(`is_${r.is}`)} (${ctx.range(k, [r.min, r.max])})`), h("span", { class: "pb-sub" }, source(r.entity))), h("span", { class: `pb-now pb-${r.is}` }, ctx.value(k, r.value)), bar(k, r)); }),
+          reads.map((k) => { const r = plant.readings[k]; return h("button", { type: "button", class: "pb-read", "data-key": `read:${k}`, onclick: () => { choice.metric = k; bars.querySelector('[data-tab="stats"]').click(); } }, icon(METRICS[k].icon, 22), h("span", { class: "pb-tx" }, h("b", {}, ctx.metric(k)), h("span", { class: "pb-sub" }, `${t(`is_${r.is}`)} (${ctx.range(k, [r.min, r.max])})`), h("span", { class: "pb-sub" }, source(r.entity))), h("span", { class: `pb-now pb-${r.is}` }, ctx.value(k, r.value)), bar(k, r)); }),
           plant.battery.map((b) => h("div", { class: "pb-read" }, icon(batteryIcon(b.value), 22), h("span", { class: "pb-tx" }, h("b", {}, t("battery")), h("span", { class: "pb-sub" }, source(b.entity))), h("span", { class: "pb-now" }, b.value === null ? "–" : `${ctx.number(b.value, 0)}\u00a0%`)))),
         !reads.length && info(t("noReadings")),
         plant.tasks.length > 0 && [h("div", { class: "pb-grouphead" }, h("h3", {}, t("tasks"))), plant.tasks.map((task) => line(badge(TASKS[task.kind][0], TASKS[task.kind][1]), ctx.task(task), `${ctx.ahead(task.next)}, ${task.every === 1 ? t("everyDay") : t("everyShort", { count: task.every })}`,
           mayDo(ctx, task.kind) && button(t("done_own"), { iconName: "check", "data-key": `task:${task.id}`, onclick: (e) => markDone(ctx, plant, task.kind, task, e.currentTarget) })))]));
     },
-    chart: () => {
-      const plant = live();
-      const list = NAMES.filter((k) => plant.readings[k]);
-      if (!list.length) return info(t("chartNone"));
-      if (!list.includes(metric)) metric = list[0];
-      const spot = h("div");
-      const draw = async () => {
-        const mine = (turn += 1);
-        const r = plant.readings[metric];
-        spot.replaceChildren(h("div", { class: "pb-spin", role: "status", "aria-label": t("chartOf", { name: ctx.metric(metric) }) }));
-        try {
-          const points = await load(ctx, r.entity, metric, days);
-          if (mine === turn) spot.replaceChildren(points.some((p) => p.y !== null) ? chart(ctx, metric, points, [r.min, r.max], days) : info(t("chartEmpty")));
-        } catch (err) {
-          // Auch ohne Berechtigung für diese Entität oder ohne eingeschalteten Verlauf
-          if (mine === turn) spot.replaceChildren(info(t("chartEmpty")));
-        }
-      };
-      draw();
-      return h("div", { class: "pb-view" }, chips({ label: t("values"), value: metric, items: list.map((k) => ({ id: k, label: ctx.metric(k), iconName: METRICS[k].icon })), onChange: (v) => { metric = v; draw(); } }),
-        h("div", {}, tabs(PERIODS.map(([value, key]) => ({ id: value, label: t(key) })), days, (v) => { days = v; draw(); })), spot);
+    stats: () => {
+      const { el, refresh } = statsPane(ctx, { live, state: choice, alive: () => now === "stats" && pane.contains(el) });
+      queueMicrotask(() => { if (now === "stats") pane.refresh = refresh; });
+      return el;
     },
     log: () => {
       const list = h("div", { class: "pb-log" });
@@ -156,7 +137,6 @@ export async function openDetail(ctx, id, { tab = "now", onClose = () => {} } = 
   const show = (next) => {
     now = next;
     pane.refresh = null;
-    turn += 1;
     pane.replaceChildren(...[panes[now]()].flat(Infinity).filter(Boolean));
     dialog.content.scrollTop = 0;
   };
@@ -176,8 +156,8 @@ export async function openDetail(ctx, id, { tab = "now", onClose = () => {} } = 
     } else pane.refresh?.();
   });
   const gear = iconButton("cog", t("settingsOf", { name: live().name }), () => ctx.busy(gear, async () => (await import(`./settings-dialog.js${V}`)).openSettings(ctx, id)), { title: t("settings"), "data-key": "gear" });
-  const bars = tabs([["now", "leaf", "tabNow"], ["chart", "chart", "tabChart"], ["log", "history", "tabLog"], ["care", "info", "tabCare"]].map(([key, iconName, label]) => ({ id: key, iconName, label: t(label) })), tab, (next) => show(next));
-  const dialog = openDialog(root, t, { title: live().name, look: { color: live().show.color, symbol: "leaf", where: "" }, tools: gear, bar: h("div", { class: "pb-tabs" }, bars), body: pane, onClose: () => { stop(); turn += 1; onClose(); } });
+  const bars = tabs([["stats", "chart", "tabStats"], ["now", "leaf", "tabNow"], ["log", "history", "tabLog"], ["care", "info", "tabCare"]].map(([key, iconName, label]) => ({ id: key, iconName, label: t(label) })), tab, (next) => show(next));
+  const dialog = openDialog(root, t, { title: live().name, look: { color: live().show.color, symbol: "leaf", where: "" }, tools: gear, bar: h("div", { class: "pb-tabs" }, bars), body: pane, onClose: () => { stop(); onClose(); } });
   head();
   show(tab);
   return dialog;

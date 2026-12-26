@@ -22,7 +22,7 @@ const SHOTS = {
     for (const word of words) await (/^(plant|value|watered)$/.test(word) ? f.locator(`[data-add="${word}"]`).click() : text.pressSequentially(word));
     await text.scrollIntoViewIfNeeded();
   },
-  detail: async (f) => { await f.locator('[data-key="open"]').first().click(); },
+  detail: async (f) => { await f.locator('[data-key="open"]').first().click(); await f.locator('[data-tab="30"]').click(); await f.locator(".pb-reveal").waitFor({ state: "attached" }); await f.locator(".pb-stats").evaluate(() => new Promise((ok) => { setTimeout(ok, 1200); })); },
   recipients: async (f) => { await f.locator('[data-key="hub"]').click(); },
 };
 const PHONE = ["overview", "display", "detail", "message"];

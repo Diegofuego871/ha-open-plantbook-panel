@@ -86,7 +86,14 @@ export class House {
       { id: "l4", at: ago(3), kind: "start", data: { reason: "lost", metrics: ["moisture", "conductivity"] } }, { id: "l5", at: ago(2), kind: "end", data: { reason: "lost" } }, { id: "l6", at: ago(1), kind: "start", data: { reason: "moisture_low", value: 19, limit: 20 } },
       { id: "l7", at: ago(0.5), kind: "start", data: { reason: "battery", value: 11 } }, { id: "l8", at: ago(0.1), kind: "end", data: { reason: "battery", value: 78 } },
     ] };
+    // Bilder für die Doku: eine Pflanze, die austrocknet und gegossen wird
+    if (this.case === "demo") this.logs[ID.monstera].push(...[17, 26, 34].map((d) => ({ id: `d${d}`, at: ago(d), kind: "watered", data: { how: "sensor", from: 15, to: 50, count: 4 } })));
     this.rename();
+  }
+  dry(at) {
+    const days = (Date.now() - at) / DAY;
+    const last = [9, 17, 26, 34, 43].find((d) => d >= days);
+    return 52 - (last - days) * 4.2;
   }
 
   // Gefällige Beispiele für die Bilder in README und Handbuch (shots.mjs)
@@ -229,7 +236,7 @@ export class House {
       "history/history_during_period": () => this.history(msg.entity_ids[0], msg.start_time),
       "recorder/statistics_during_period": () => {
         const list = [];
-        for (let at = Date.parse(msg.start_time); at < Date.now(); at += msg.period === "day" ? DAY : 3600000) { const mean = 40 + 12 * Math.sin(at / 2e8); list.push({ start: at, end: at + 3600000, mean, min: mean - 3, max: mean + 3 }); }
+        for (let at = Date.parse(msg.start_time); at < Date.now(); at += msg.period === "day" ? DAY : 3600000) { const mean = this.case === "demo" && /feuchte/.test(msg.statistic_ids[0]) ? this.dry(at) : 40 + 12 * Math.sin(at / 2e8); list.push({ start: at, end: at + 3600000, mean, min: mean - 3, max: mean + 3 }); }
         return { [msg.statistic_ids[0]]: this.noStatistics ? [] : list };
       },
     };
