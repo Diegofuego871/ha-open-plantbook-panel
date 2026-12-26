@@ -1,0 +1,2175 @@
+<!DOCTYPE html><html lang="de-CH"><head><meta charset="utf-8"><title>Open Plantbook Panel: Zeiten pro Person</title><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+:root{--primary-background-color:#f4f6f9;--card-background-color:#fff;--primary-text-color:#1f2328;--secondary-text-color:#5d6572;--divider-color:rgba(15,23,42,.1);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--primary-background-color:#111;--card-background-color:#1c1c1c;--primary-text-color:#e6e6e6;--secondary-text-color:#9ba1a8;--divider-color:rgba(255,255,255,.1);color-scheme:dark}}
+:root[data-theme="light"]{--primary-background-color:#f4f6f9;--card-background-color:#fff;--primary-text-color:#1f2328;--secondary-text-color:#5d6572;--divider-color:rgba(15,23,42,.1);color-scheme:light}:root[data-theme="dark"]{--primary-background-color:#111;--card-background-color:#1c1c1c;--primary-text-color:#e6e6e6;--secondary-text-color:#9ba1a8;--divider-color:rgba(255,255,255,.1);color-scheme:dark}
+html,body{margin:0;min-height:100%;background:var(--primary-background-color);font-family:Roboto,system-ui,sans-serif}pb-mock{display:block}</style></head><body><script type="module">
+const __defs = {}, __done = {}; const __mod = (name) => (__done[name] ||= __defs[name]());
+__defs["icons"] = async () => { // Erzeugt mit docs/brand/make_icons.mjs aus Material Design Icons (pictogrammers.com, Apache 2.0). Nicht von Hand ändern.
+const ICONS = {
+  cog: "M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z",
+  sync: "M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z",
+  clock: "M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z",
+  leaf: "M17,8C8,10 5.9,16.17 3.82,21.34L5.71,22L6.66,19.7C7.14,19.87 7.64,20 8,20C19,20 22,3 22,3C21,5 14,5.25 9,6.25C4,7.25 2,11.5 2,13.5C2,15.5 3.75,17.25 3.75,17.25C7,8 17,8 17,8Z",
+  bell: "M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21",
+  phone: "M17,19H7V5H17M17,1H7C5.89,1 5,1.89 5,3V21A2,2 0 0,0 7,23H17A2,2 0 0,0 19,21V3C19,1.89 18.1,1 17,1Z",
+  repeat: "M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z",
+  moon: "M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95M17.33,17.97C14.5,17.81 11.7,16.64 9.53,14.5C7.36,12.31 6.2,9.5 6.04,6.68C3.23,9.82 3.34,14.64 6.35,17.66C9.37,20.67 14.19,20.78 17.33,17.97Z",
+  palette: "M17.5,12A1.5,1.5 0 0,1 16,10.5A1.5,1.5 0 0,1 17.5,9A1.5,1.5 0 0,1 19,10.5A1.5,1.5 0 0,1 17.5,12M14.5,8A1.5,1.5 0 0,1 13,6.5A1.5,1.5 0 0,1 14.5,5A1.5,1.5 0 0,1 16,6.5A1.5,1.5 0 0,1 14.5,8M9.5,8A1.5,1.5 0 0,1 8,6.5A1.5,1.5 0 0,1 9.5,5A1.5,1.5 0 0,1 11,6.5A1.5,1.5 0 0,1 9.5,8M6.5,12A1.5,1.5 0 0,1 5,10.5A1.5,1.5 0 0,1 6.5,9A1.5,1.5 0 0,1 8,10.5A1.5,1.5 0 0,1 6.5,12M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A1.5,1.5 0 0,0 13.5,19.5C13.5,19.11 13.35,18.76 13.11,18.5C12.88,18.23 12.73,17.88 12.73,17.5A1.5,1.5 0 0,1 14.23,16H16A5,5 0 0,0 21,11C21,6.58 16.97,3 12,3Z",
+  check: "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z",
+  close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
+  drag: "M9,3H11V5H9V3M13,3H15V5H13V3M9,7H11V9H9V7M13,7H15V9H13V7M9,11H11V13H9V11M13,11H15V13H13V11M9,15H11V17H9V15M13,15H15V17H13V15M9,19H11V21H9V19M13,19H15V21H13V19Z",
+  play: "M8,5.14V19.14L19,12.14L8,5.14Z",
+  pen: "M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z",
+  trash: "M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z",
+  plus: "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z",
+  minus: "M19,13H5V11H19V13Z",
+  alert: "M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z",
+  back: "M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z",
+  search: "M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z",
+  menu: "M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z",
+  order: "M13,6V11H18V7.75L22.25,12L18,16.25V13H13V18H16.25L12,22.25L7.75,18H11V13H6V16.25L1.75,12L6,7.75V11H11V6H7.75L12,1.75L16.25,6H13Z",
+  history: "M13.5,8H12V13L16.28,15.54L17,14.33L13.5,12.25V8M13,3A9,9 0 0,0 4,12H1L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3",
+  image: "M19,19H5V5H19M19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3M13.96,12.29L11.21,15.83L9.25,13.47L6.5,17H17.5L13.96,12.29Z",
+  water: "M12,20A6,6 0 0,1 6,14C6,10 12,3.25 12,3.25C12,3.25 18,10 18,14A6,6 0 0,1 12,20Z",
+  soil: "M12,3.25C12,3.25 6,10 6,14C6,17.32 8.69,20 12,20A6,6 0 0,0 18,14C18,10 12,3.25 12,3.25M14.47,9.97L15.53,11.03L9.53,17.03L8.47,15.97M9.75,10A1.25,1.25 0 0,1 11,11.25A1.25,1.25 0 0,1 9.75,12.5A1.25,1.25 0 0,1 8.5,11.25A1.25,1.25 0 0,1 9.75,10M14.25,14.5A1.25,1.25 0 0,1 15.5,15.75A1.25,1.25 0 0,1 14.25,17A1.25,1.25 0 0,1 13,15.75A1.25,1.25 0 0,1 14.25,14.5Z",
+  bolt: "M11 15H6L13 1V9H18L11 23V15Z",
+  temp: "M15 13V5A3 3 0 0 0 9 5V13A5 5 0 1 0 15 13M12 4A1 1 0 0 1 13 5V8H11V5A1 1 0 0 1 12 4Z",
+  soiltemp: "M15 13V5A3 3 0 0 0 9 5V13A5 5 0 1 0 15 13M12 4A1 1 0 0 1 13 5V12H11V5A1 1 0 0 1 12 4Z",
+  sun: "M3.55 19.09L4.96 20.5L6.76 18.71L5.34 17.29M12 6C8.69 6 6 8.69 6 12S8.69 18 12 18 18 15.31 18 12C18 8.68 15.31 6 12 6M20 13H23V11H20M17.24 18.71L19.04 20.5L20.45 19.09L18.66 17.29M20.45 5L19.04 3.6L17.24 5.39L18.66 6.81M13 1H11V4H13M6.76 5.39L4.96 3.6L3.55 5L5.34 6.81L6.76 5.39M1 13H4V11H1M13 20H11V23H13",
+  humid: "M3,15H13A1,1 0 0,1 14,16A1,1 0 0,1 13,17H3A1,1 0 0,1 2,16A1,1 0 0,1 3,15M16,15H21A1,1 0 0,1 22,16A1,1 0 0,1 21,17H16A1,1 0 0,1 15,16A1,1 0 0,1 16,15M1,12A5,5 0 0,1 6,7C7,4.65 9.3,3 12,3C15.43,3 18.24,5.66 18.5,9.03L19,9C21.19,9 22.97,10.76 23,13H21A2,2 0 0,0 19,11H17V10A5,5 0 0,0 12,5C9.5,5 7.45,6.82 7.06,9.19C6.73,9.07 6.37,9 6,9A3,3 0 0,0 3,12C3,12.35 3.06,12.69 3.17,13H1.1L1,12M3,19H5A1,1 0 0,1 6,20A1,1 0 0,1 5,21H3A1,1 0 0,1 2,20A1,1 0 0,1 3,19M8,19H21A1,1 0 0,1 22,20A1,1 0 0,1 21,21H8A1,1 0 0,1 7,20A1,1 0 0,1 8,19Z",
+  co2: "M5,7A2,2 0 0,0 3,9V15A2,2 0 0,0 5,17H8V15H5V9H8V7H5M11,7A2,2 0 0,0 9,9V15A2,2 0 0,0 11,17H13A2,2 0 0,0 15,15V9A2,2 0 0,0 13,7H11M11,9H13V15H11V9M16,10.5V12H19V13.5H17.5A1.5,1.5 0 0,0 16,15V18H20.5V16.5H17.5V15H19A1.5,1.5 0 0,0 20.5,13.5V12A1.5,1.5 0 0,0 19,10.5H16Z",
+  vpd: "M22 17V19H14V17H22M8 14C8 12.23 10 8.96 12 6.39C13.5 8.33 15 10.67 15.67 12.47C16.27 12.21 16.93 12.06 17.62 12C16.31 8.1 12 3.25 12 3.25S6 10 6 14C6 17.31 8.69 20 12 20C12.12 20 12.23 20 12.34 20C12.12 19.36 12 18.7 12 18C9.79 18 8 16.21 8 14Z",
+  battery: "M16.67,4H15V2H9V4H7.33A1.33,1.33 0 0,0 6,5.33V20.67C6,21.4 6.6,22 7.33,22H16.67A1.33,1.33 0 0,0 18,20.67V5.33C18,4.6 17.4,4 16.67,4Z",
+  battery50: "M16,13H8V6H16M16.67,4H15V2H9V4H7.33A1.33,1.33 0 0,0 6,5.33V20.67C6,21.4 6.6,22 7.33,22H16.67A1.33,1.33 0 0,0 18,20.67V5.33C18,4.6 17.4,4 16.67,4Z",
+  battery20: "M16,17H8V6H16M16.67,4H15V2H9V4H7.33A1.33,1.33 0 0,0 6,5.33V20.67C6,21.4 6.6,22 7.33,22H16.67A1.33,1.33 0 0,0 18,20.67V5.33C18,4.6 17.4,4 16.67,4Z",
+  batteryalert: "M14 20H6V6H14M14.67 4H13V2H7V4H5.33C4.6 4 4 4.6 4 5.33V20.67C4 21.4 4.6 22 5.33 22H14.67C15.4 22 16 21.4 16 20.67V5.33C16 4.6 15.4 4 14.67 4M21 7H19V13H21V8M21 15H19V17H21V15Z",
+  group: "M12,5.5A3.5,3.5 0 0,1 15.5,9A3.5,3.5 0 0,1 12,12.5A3.5,3.5 0 0,1 8.5,9A3.5,3.5 0 0,1 12,5.5M5,8C5.56,8 6.08,8.15 6.53,8.42C6.38,9.85 6.8,11.27 7.66,12.38C7.16,13.34 6.16,14 5,14A3,3 0 0,1 2,11A3,3 0 0,1 5,8M19,8A3,3 0 0,1 22,11A3,3 0 0,1 19,14C17.84,14 16.84,13.34 16.34,12.38C17.2,11.27 17.62,9.85 17.47,8.42C17.92,8.15 18.44,8 19,8M5.5,18.25C5.5,16.18 8.41,14.5 12,14.5C15.59,14.5 18.5,16.18 18.5,18.25V20H5.5V18.25M0,20V18.5C0,17.11 1.89,15.94 4.45,15.6C3.86,16.28 3.5,17.22 3.5,18.25V20H0M24,20H20.5V18.25C20.5,17.22 20.14,16.28 19.55,15.6C22.11,15.94 24,17.11 24,18.5V20Z",
+  sprout: "M2,22V20C2,20 7,18 12,18C17,18 22,20 22,20V22H2M11.3,9.1C10.1,5.2 4,6.1 4,6.1C4,6.1 4.2,13.9 9.9,12.7C9.5,9.8 8,9 8,9C10.8,9 11,12.4 11,12.4V17C11.3,17 11.7,17 12,17C12.3,17 12.7,17 13,17V12.8C13,12.8 13,8.9 16,7.9C16,7.9 14,10.9 14,12.9C21,13.6 21,4 21,4C21,4 12.1,3 11.3,9.1Z",
+  flower: "M3,13A9,9 0 0,0 12,22C12,17 7.97,13 3,13M12,5.5A2.5,2.5 0 0,1 14.5,8A2.5,2.5 0 0,1 12,10.5A2.5,2.5 0 0,1 9.5,8A2.5,2.5 0 0,1 12,5.5M5.6,10.25A2.5,2.5 0 0,0 8.1,12.75C8.63,12.75 9.12,12.58 9.5,12.31C9.5,12.37 9.5,12.43 9.5,12.5A2.5,2.5 0 0,0 12,15A2.5,2.5 0 0,0 14.5,12.5C14.5,12.43 14.5,12.37 14.5,12.31C14.88,12.58 15.37,12.75 15.9,12.75C17.28,12.75 18.4,11.63 18.4,10.25C18.4,9.25 17.81,8.4 16.97,8C17.81,7.6 18.4,6.74 18.4,5.75C18.4,4.37 17.28,3.25 15.9,3.25C15.37,3.25 14.88,3.41 14.5,3.69C14.5,3.63 14.5,3.56 14.5,3.5A2.5,2.5 0 0,0 12,1A2.5,2.5 0 0,0 9.5,3.5C9.5,3.56 9.5,3.63 9.5,3.69C9.12,3.41 8.63,3.25 8.1,3.25A2.5,2.5 0 0,0 5.6,5.75C5.6,6.74 6.19,7.6 7.03,8C6.19,8.4 5.6,9.25 5.6,10.25M12,22A9,9 0 0,0 21,13C16,13 12,17 12,22Z",
+  can: "M18.5 7.47C17.76 8.2 17.57 9.25 17.92 10.15L15 13.07V11C15 10.45 14.55 10 14 10H12.97C13 9.83 13 9.67 13 9.5C13 6.46 10.54 4 7.5 4S2 6.46 2 9.5C2 11.21 2.78 12.73 4 13.74V20C4 20.55 4.45 21 5 21H14C14.55 21 15 20.55 15 20V15.89L19.33 11.56C20.23 11.91 21.28 11.73 22 11L18.5 7.47M4.05 10C4.03 9.83 4 9.67 4 9.5C4 7.57 5.57 6 7.5 6S11 7.57 11 9.5C11 9.67 10.97 9.83 10.95 10H4.05Z",
+  shovel: "M15.1,1.81L12.27,4.64C11.5,5.42 11.5,6.69 12.27,7.47L13.68,8.88L9.13,13.43L6.31,10.6L4.89,12C-0.06,17 3.5,20.5 3.5,20.5C3.5,20.5 7,24 12,19.09L13.41,17.68L10.61,14.88L15.15,10.34L16.54,11.73C17.32,12.5 18.59,12.5 19.37,11.73L22.2,8.9L15.1,1.81M17.93,10.28L16.55,8.9L15.11,7.46L13.71,6.06L15.12,4.65L19.35,8.88L17.93,10.28Z",
+  cut: "M19,3L13,9L15,11L22,4V3M12,12.5A0.5,0.5 0 0,1 11.5,12A0.5,0.5 0 0,1 12,11.5A0.5,0.5 0 0,1 12.5,12A0.5,0.5 0 0,1 12,12.5M6,20A2,2 0 0,1 4,18C4,16.89 4.9,16 6,16A2,2 0 0,1 8,18C8,19.11 7.1,20 6,20M6,8A2,2 0 0,1 4,6C4,4.89 4.9,4 6,4A2,2 0 0,1 8,6C8,7.11 7.1,8 6,8M9.64,7.64C9.87,7.14 10,6.59 10,6A4,4 0 0,0 6,2A4,4 0 0,0 2,6A4,4 0 0,0 6,10C6.59,10 7.14,9.87 7.64,9.64L10,12L7.64,14.36C7.14,14.13 6.59,14 6,14A4,4 0 0,0 2,18A4,4 0 0,0 6,22A4,4 0 0,0 10,18C10,17.41 9.87,16.86 9.64,16.36L12,14L19,21H22V20L9.64,7.64Z",
+  feed: "M13 4H11L10 2H14L13 4M14 8V6H15V5H9V6H10V8C7.24 8 5 10.24 5 13V22H19V13C19 10.24 16.76 8 14 8M16 17H13V20H11V17H8V15H11V12H13V15H16V17Z",
+  next: "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z",
+  board: "M13,3V9H21V3M13,21H21V11H13M3,21H11V15H3M3,13H11V3H3V13Z",
+  camera: "M4,4H7L9,2H15L17,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4M12,7A5,5 0 0,0 7,12A5,5 0 0,0 12,17A5,5 0 0,0 17,12A5,5 0 0,0 12,7M12,9A3,3 0 0,1 15,12A3,3 0 0,1 12,15A3,3 0 0,1 9,12A3,3 0 0,1 12,9Z",
+  upload: "M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z",
+  link: "M10.59,13.41C11,13.8 11,14.44 10.59,14.83C10.2,15.22 9.56,15.22 9.17,14.83C7.22,12.88 7.22,9.71 9.17,7.76V7.76L12.71,4.22C14.66,2.27 17.83,2.27 19.78,4.22C21.73,6.17 21.73,9.34 19.78,11.29L18.29,12.78C18.3,11.96 18.17,11.14 17.89,10.36L18.36,9.88C19.54,8.71 19.54,6.81 18.36,5.64C17.19,4.46 15.29,4.46 14.12,5.64L10.59,9.17C9.41,10.34 9.41,12.24 10.59,13.41M13.41,9.17C13.8,8.78 14.44,8.78 14.83,9.17C16.78,11.12 16.78,14.29 14.83,16.24V16.24L11.29,19.78C9.34,21.73 6.17,21.73 4.22,19.78C2.27,17.83 2.27,14.66 4.22,12.71L5.71,11.22C5.7,12.04 5.83,12.86 6.11,13.65L5.64,14.12C4.46,15.29 4.46,17.19 5.64,18.36C6.81,19.54 8.71,19.54 9.88,18.36L13.41,14.83C14.59,13.66 14.59,11.76 13.41,10.59C13,10.2 13,9.56 13.41,9.17Z",
+  calendar: "M15,13H16.5V15.82L18.94,17.23L18.19,18.53L15,16.69V13M19,8H5V19H9.67C9.24,18.09 9,17.07 9,16A7,7 0 0,1 16,9C17.07,9 18.09,9.24 19,9.67V8M5,21C3.89,21 3,20.1 3,19V5C3,3.89 3.89,3 5,3H6V1H8V3H16V1H18V3H19A2,2 0 0,1 21,5V11.1C22.24,12.36 23,14.09 23,16A7,7 0 0,1 16,23C14.09,23 12.36,22.24 11.1,21H5M16,11.15A4.85,4.85 0 0,0 11.15,16C11.15,18.68 13.32,20.85 16,20.85A4.85,4.85 0 0,0 20.85,16C20.85,13.32 18.68,11.15 16,11.15Z",
+  help: "M11,18H13V16H11V18M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,6A4,4 0 0,0 8,10H10A2,2 0 0,1 12,8A2,2 0 0,1 14,10C14,12 11,11.75 11,15H13C13,12.75 16,12.5 16,10A4,4 0 0,0 12,6Z",
+  offline: "M2.28,3L1,4.27L2.47,5.74C2.04,6 1.61,6.29 1.2,6.6L3,9C3.53,8.6 4.08,8.25 4.66,7.93L6.89,10.16C6.15,10.5 5.44,10.91 4.8,11.4L6.6,13.8C7.38,13.22 8.26,12.77 9.2,12.47L11.75,15C10.5,15.07 9.34,15.5 8.4,16.2L12,21L14.46,17.73L17.74,21L19,19.72M12,3C9.85,3 7.8,3.38 5.9,4.07L8.29,6.47C9.5,6.16 10.72,6 12,6C15.38,6 18.5,7.11 21,9L22.8,6.6C19.79,4.34 16.06,3 12,3M12,9C11.62,9 11.25,9 10.88,9.05L14.07,12.25C15.29,12.53 16.43,13.07 17.4,13.8L19.2,11.4C17.2,9.89 14.7,9 12,9Z",
+  snooze: "M23,12H17V10L20.39,6H17V4H23V6L19.62,10H23V12M15,16H9V14L12.39,10H9V8H15V10L11.62,14H15V16M7,20H1V18L4.39,14H1V12H7V14L3.62,18H7V20Z",
+  restore: "M13,3A9,9 0 0,0 4,12H1L4.89,15.89L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3Z",
+  pot: "M14.6 9L18 3.1L19.7 4.1L16.9 9H14.6M14 10H3V12H5V19C5 20.1 5.9 21 7 21H17C18.1 21 19 20.1 19 19V12H21V10H14Z",
+  sofa: "M12.5 7C12.5 5.89 13.39 5 14.5 5H18C19.1 5 20 5.9 20 7V9.16C18.84 9.57 18 10.67 18 11.97V14H12.5V7M6 11.96V14H11.5V7C11.5 5.89 10.61 5 9.5 5H6C4.9 5 4 5.9 4 7V9.15C5.16 9.56 6 10.67 6 11.96M20.66 10.03C19.68 10.19 19 11.12 19 12.12V15H5V12C5 10.9 4.11 10 3 10S1 10.9 1 12V17C1 18.1 1.9 19 3 19V21H5V19H19V21H21V19C22.1 19 23 18.1 23 17V12C23 10.79 21.91 9.82 20.66 10.03Z",
+  chart: "M16,11.78L20.24,4.45L21.97,5.45L16.74,14.5L10.23,10.75L5.46,19H22V21H2V3H4V17.54L9.5,8L16,11.78Z",
+  open: "M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z",
+  info: "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z",
+  list: "M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z",
+  grid: "M3,11H11V3H3M3,21H11V13H3M13,21H21V13H13M13,3V11H21V3",
+  device: "M4.93,4.93C3.12,6.74 2,9.24 2,12C2,14.76 3.12,17.26 4.93,19.07L6.34,17.66C4.89,16.22 4,14.22 4,12C4,9.79 4.89,7.78 6.34,6.34L4.93,4.93M19.07,4.93L17.66,6.34C19.11,7.78 20,9.79 20,12C20,14.22 19.11,16.22 17.66,17.66L19.07,19.07C20.88,17.26 22,14.76 22,12C22,9.24 20.88,6.74 19.07,4.93M7.76,7.76C6.67,8.85 6,10.35 6,12C6,13.65 6.67,15.15 7.76,16.24L9.17,14.83C8.45,14.11 8,13.11 8,12C8,10.89 8.45,9.89 9.17,9.17L7.76,7.76M16.24,7.76L14.83,9.17C15.55,9.89 16,10.89 16,12C16,13.11 15.55,14.11 14.83,14.83L16.24,16.24C17.33,15.15 18,13.65 18,12C18,10.35 17.33,8.85 16.24,7.76M12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12A2,2 0 0,0 12,10Z",
+  home: "M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z",
+  star: "M12,1L9,9L1,12L9,15L12,23L15,15L23,12L15,9L12,1Z",
+  eye: "M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5Z",
+  lamp: "M20,11H23V13H20V11M1,11H4V13H1V11M13,1V4H11V1H13M4.92,3.5L7.05,5.64L5.63,7.05L3.5,4.93L4.92,3.5M16.95,5.63L19.07,3.5L20.5,4.93L18.37,7.05L16.95,5.63M12,6A6,6 0 0,1 18,12C18,14.22 16.79,16.16 15,17.2V19A1,1 0 0,1 14,20H10A1,1 0 0,1 9,19V17.2C7.21,16.16 6,14.22 6,12A6,6 0 0,1 12,6M14,21V22A1,1 0 0,1 13,23H11A1,1 0 0,1 10,22V21H14M11,18H13V15.87C14.73,15.43 16,13.86 16,12A4,4 0 0,0 12,8A4,4 0 0,0 8,12C8,13.86 9.27,15.43 11,15.87V18Z",
+  window: "M21 20V2H3V20H1V23H23V20M19 4V11H13V4M5 4H11V11H5M5 20V13H11V20M13 20V13H19V20Z",
+  text: "M5,3C3.89,3 3,3.89 3,5V19C3,20.11 3.89,21 5,21H19C20.11,21 21,20.11 21,19V5C21,3.89 20.11,3 19,3H5M5,5H19V19H5V5M7,7V9H17V7H7M7,11V13H17V11H7M7,15V17H14V15H7Z",
+  snow: "M20.79,13.95L18.46,14.57L16.46,13.44V10.56L18.46,9.43L20.79,10.05L21.31,8.12L19.54,7.65L20,5.88L18.07,5.36L17.45,7.69L15.45,8.82L13,7.38V5.12L14.71,3.41L13.29,2L12,3.29L10.71,2L9.29,3.41L11,5.12V7.38L8.5,8.82L6.5,7.69L5.92,5.36L4,5.88L4.47,7.65L2.7,8.12L3.22,10.05L5.55,9.43L7.55,10.56V13.45L5.55,14.58L3.22,13.96L2.7,15.89L4.47,16.36L4,18.12L5.93,18.64L6.55,16.31L8.55,15.18L11,16.62V18.88L9.29,20.59L10.71,22L12,20.71L13.29,22L14.7,20.59L13,18.88V16.62L15.5,15.17L17.5,16.3L18.12,18.63L20,18.12L19.53,16.35L21.3,15.88L20.79,13.95M9.5,10.56L12,9.11L14.5,10.56V13.44L12,14.89L9.5,13.44V10.56Z",
+};
+
+return { ICONS }; };
+__defs["styles"] = async () => { // Stile des Panels. Präfix der Klassen und Variablen: pb.
+const STYLES = `
+:host {
+  --pb-card: var(--card-background-color, #fff);
+  --pb-text: var(--primary-text-color, #1f2328);
+  --pb-muted: var(--secondary-text-color, #5d6572);
+  --pb-line: var(--divider-color, rgba(15, 23, 42, .1));
+  --pb-accent: light-dark(#0f766e, #2dd4bf);
+  --pb-on-accent: light-dark(#fff, #06251f);
+  --pb-red: light-dark(#c62828, #ff8a80);
+  /* Auf sehr breiten Bildschirmen höchstens 1680 px breit und mittig, wie Alarmageddon */
+  --pb-px: max(20px, calc((100vw - 1680px) / 2));
+  --pb-soft: color-mix(in srgb, var(--pb-text) 7%, var(--pb-card));
+  /* Runde Knöpfe: überall 44 px und dieser Abstand, Vorbild ist der Kopf des Protokolls (Wunsch des Nutzers) */
+  --pb-gap: 28px;
+  display: flex; flex-direction: column; box-sizing: border-box; color: var(--pb-text); font-size: 14px; line-height: 1.4;
+  font-family: var(--ha-font-family-body, Roboto, system-ui, sans-serif); -webkit-font-smoothing: antialiased;
+  /* handle_safe_area: Home Assistant schreibt die Abstände in dieses Dokument, das Panel hält sie selbst frei */
+  padding: var(--safe-area-inset-top, 0px) var(--safe-area-inset-right, 0px) 0 var(--safe-area-inset-left, 0px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:disabled { opacity: .5; cursor: default; }
+h1, h2, h3, p { margin: 0; }
+svg { display: block; }
+b { font-weight: 600; }
+:is(button, a, input, select):focus-visible { outline: 2px solid var(--pb-accent); outline-offset: 2px; }
+.pb-i { flex: none; display: block; }
+.pb-sub { color: var(--pb-muted); font-size: 13px; }
+.pb-tx { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pb-tx > b, .pb-tx > .pb-sub { display: block; }
+.pb-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 0 var(--pb-px); }
+.pb-head h1 { flex: 1; font-size: 22px; font-weight: 600; white-space: nowrap; }
+/* Tippfläche 44 px */
+.pb-logo { flex: none; display: flex; margin: -4px; padding: 4px; user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* Easter Egg: Tönung über dem ganzen Panel (die Unschärfe setzt egg.js), davor die Karte */
+.pb-headacts { display: flex; gap: var(--pb-gap); }
+.pb-menu { margin-left: -8px; background: none !important; }
+.pb-content { flex: 1; min-height: 0; overflow: auto; padding: 4px var(--pb-px) calc(24px + var(--safe-area-inset-bottom, 0px)); }
+.pb-ib { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--pb-soft); color: var(--pb-muted); transition: transform .12s; }
+.pb-ib:active, .pb-btn:active, .pb-chip:active { transform: scale(.96); }
+.pb-ib.pb-danger { color: var(--pb-red); }
+.pb-btn { min-height: 44px; padding: 0 18px; border: 1px solid var(--pb-line); border-radius: 22px; background: var(--pb-card); color: var(--pb-text); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; text-decoration: none; transition: transform .12s; }
+.pb-btn.pb-primary { background: var(--pb-accent); border-color: transparent; color: var(--pb-on-accent); }
+.pb-btn.pb-danger { background: var(--pb-red); border-color: transparent; color: light-dark(#fff, #2b0705); }
+.pb-btn[aria-pressed="true"] { border-color: #d97706; background: color-mix(in srgb, #d97706 14%, var(--pb-card)); }
+.pb-empty { max-width: 460px; margin: 10vh auto; padding: 0 12px; text-align: center; }
+.pb-empty h2 { margin-bottom: 8px; font-size: 20px; }
+.pb-empty p { margin-bottom: 18px; color: var(--pb-muted); line-height: 1.5; }
+/* Kacheln */
+.pb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 18px; }
+.pb-tile { --c: #0d9488; --ct: color-mix(in srgb, var(--c) 72%, var(--pb-text)); min-width: 0; padding: 16px; display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--pb-line); border-radius: 22px; background: var(--pb-card); overflow-wrap: anywhere; }
+.pb-tile { position: relative; }
+.pb-open { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 21px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .12s; }
+.pb-open:active { background: color-mix(in srgb, var(--pb-text) 6%, transparent); }
+.pb-open:disabled { opacity: 1; }
+.pb-ordering .pb-open { display: none; }
+.pb-tile > .pb-btn { position: relative; }
+.pb-tile > .pb-facerow { pointer-events: none; }
+.pb-tl { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.pb-tile h3 { font-size: 17px; font-weight: 600; }
+.pb-facerow { display: flex; align-items: center; gap: 16px; }
+.pb-info { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.pb-state { display: inline-flex; align-items: center; gap: 6px; color: var(--ct); font-size: 13px; font-weight: 600; }
+.pb-state i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pb-off .pb-state { color: var(--pb-muted); }
+/* Farbe und Symbol des Geräts: der Verlauf läuft von links nach rechts aus, wie bei den Aktionen in Alarmageddon */
+.pb-tile { border-color: color-mix(in srgb, var(--c) 30%, var(--pb-line)); background: linear-gradient(100deg, color-mix(in srgb, var(--c) 22%, var(--pb-card)) 0%, var(--pb-card) 70%); }
+.pb-sym { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; }
+/* Über der Tippfläche der Kachel (.pb-open) */
+.pb-tl .pb-ib { position: relative; }
+.pb-tl .pb-ib:not(.pb-move) ~ .pb-ib:not(.pb-move) { margin-left: calc(var(--pb-gap) - 8px); }
+.pb-pair { display: flex; flex-wrap: wrap; column-gap: 36px; }
+.pb-details { position: relative; display: grid; gap: 8px; }
+.pb-detail { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 12px; border: 1px solid var(--pb-line); border-radius: 14px; background: var(--pb-card); }
+.pb-detail .pb-tx { flex: 1; min-width: 0; }
+.pb-detail.pb-off > :is(.pb-tx, .pb-grip) { opacity: .55; }
+.pb-detail.pb-lift { position: relative; z-index: 3; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.pb-details.pb-sorting::before { border-radius: 14px; }
+.pb-note { display: flex; align-items: flex-start; gap: 12px; max-width: 460px; margin-top: 14px; padding: 14px; border-radius: 20px; background: color-mix(in srgb, var(--pb-text) 7%, var(--pb-card)); overflow-wrap: anywhere; }
+.pb-note .pb-tx > * { display: block; }
+/* Inhalt einer Meldung: Vorschau, Textfeld mit Bausteinen, Auswahl. --k ist die Farbe des Bausteins */
+.pb-note .pb-tx { min-width: 0; line-height: 1.4; }
+.pb-note .pb-tx > span { white-space: pre-line; }
+.pb-said { min-height: 112px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--pb-text) 30%, var(--pb-card)); border-radius: 14px; background: var(--pb-card); font-size: 16px; line-height: 2.1; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.pb-said:focus { outline: 2px solid var(--pb-accent); outline-offset: -1px; }
+.pb-tok { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 30px; margin: 0 1px; padding: 0 10px 0 8px; vertical-align: middle; border-radius: 10px; background: color-mix(in srgb, var(--k) 20%, var(--pb-card)); color: color-mix(in srgb, var(--k) 55%, var(--pb-text)); font-size: 14.5px; font-weight: 600; line-height: 30px; white-space: nowrap; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pb-tok.pb-on { box-shadow: 0 0 0 2px var(--k); }
+.pb-tok.pb-away { opacity: .35; }
+.pb-tok.pb-ghost { position: fixed; inset: 0 auto auto 0; margin: 0; border: 0; overflow: visible; cursor: grabbing; pointer-events: none; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.pb-saidbox { position: relative; }
+.pb-status { margin-top: 8px; }
+.pb-caret { position: absolute; left: -1.5px; top: -15px; width: 3px; height: 30px; border-radius: 2px; background: var(--pb-accent); pointer-events: none; }
+.pb-caret[hidden] { display: none; }
+.pb-tok.pb-gone { opacity: .6; text-decoration: line-through; }
+.pb-opt { margin-top: 10px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--k) 10%, var(--pb-card)); }
+.pb-opt .pb-chips { margin-top: 10px; }
+.pb-optrow { display: flex; align-items: center; gap: 10px; }
+.pb-optrow .pb-tx { flex: 1; min-width: 0; }
+.pb-pal { display: grid; gap: 12px; }
+.pb-pal .pb-chips { margin-top: 6px; }
+.pb-pal .pb-chip { border-color: color-mix(in srgb, var(--k) 40%, var(--pb-line)); }
+.pb-pal .pb-chip svg { color: color-mix(in srgb, var(--k) 70%, var(--pb-text)); }
+/* Statistik */
+.pb-lines line { stroke: var(--pb-line); }
+.pb-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; margin: 18px 0; }
+.pb-facts > div { min-width: 0; padding: 10px 12px; border: 1px solid var(--pb-line); border-radius: 16px; overflow-wrap: anywhere; }
+.pb-facts b { display: block; font-size: 17px; }
+.pb-facts span { display: block; color: var(--pb-muted); font-size: 13px; line-height: 1.3; }
+/* Die Leiste klebt beim Scrollen oben (Wunsch des Nutzers). Erst dann liegt mattes Glas dahinter: vorher sähe man es auf dem Verlauf des Fensters */
+.pb-log { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.pb-log th { padding: 0; text-align: left; font-weight: 600; }
+.pb-log th button { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--pb-muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.pb-log th[aria-sort] button { color: var(--pb-text); }
+.pb-log th[aria-sort="descending"] button::after { content: " ↓"; }
+.pb-log th[aria-sort="ascending"] button::after { content: " ↑"; }
+.pb-log td { height: 48px; padding: 6px; border-top: 1px solid var(--pb-line); overflow-wrap: anywhere; }
+/* Bereiche und Ordnen */
+.pb-frame { padding: 10px 14px 14px; border: 1.5px solid var(--pb-line); border-radius: 26px; }
+section + .pb-frame { margin-top: 18px; }
+.pb-fh { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 4px 6px; }
+.pb-fh h2 { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.pb-grid { position: relative; }
+.pb-content:not(.pb-ordering) .pb-move, .pb-ordering .pb-tl .pb-ib:not(.pb-move) { display: none; }
+.pb-ordering .pb-frame { border: 2px dashed color-mix(in srgb, var(--pb-accent) 55%, transparent); padding: 9.5px 13.5px 13.5px; }
+.pb-ordering .pb-tile > .pb-btn { pointer-events: none; opacity: .5; }
+.pb-move { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pb-tile.pb-lift { position: relative; z-index: 3; box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
+.pb-lift .pb-move { cursor: grabbing; }
+.pb-sorting::before { content: ""; position: absolute; left: var(--h-left); top: var(--h-top); width: var(--h-width); height: var(--h-height); border: 2px dashed var(--pb-accent); border-radius: 22px; background: color-mix(in srgb, var(--pb-accent) 10%, transparent); }
+/* Selbst gezeichnet: das iPhone gibt eigenen Auswahlfeldern sonst nur 28 px Höhe und einen dunklen Pfeil. Das Grau des Pfeils passt zu hell und dunkel */
+.pb-select { min-width: 0; max-width: 55%; min-height: 44px; margin: 0; padding: 0 36px 0 14px; border: 1px solid color-mix(in srgb, var(--pb-text) 30%, var(--pb-card)); border-radius: 22px; background: var(--pb-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808893' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 18px; font-size: 16px; text-align: left; text-overflow: ellipsis; -webkit-appearance: none; appearance: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pb-select:disabled { cursor: default; }
+.pb-select.pb-wide { width: 100%; max-width: none; font-size: 16px; }
+/* Bewegung: eigener Schalter je Maschine */
+.pb-spin { transform-box: view-box; transform-origin: 100px 100px; }
+.pb-tile { --d: 2.6s; }
+/* Dialog */
+.pb-dlg { width: min(1080px, calc(100vw - 40px)); height: min(840px, calc(100dvh - 40px)); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 22px; background: var(--pb-card); color: var(--pb-text); overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.pb-dlg[open] { display: flex; flex-direction: column; }
+/* fit-content, nicht auto: auto streckt einen <dialog> über die ganze Höhe */
+.pb-dlg.pb-small { width: min(400px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); }
+.pb-dlg::backdrop { background: rgba(8, 14, 18, .5); }
+/* Kopf jedes Fensters: Symbol, Name und Knöpfe überall am selben Ort (Wunsch des Nutzers), auch neben dem Stift oder einem langen Namen. Darum oben ausgerichtet und ohne Ausnahme für einzelne Fenster */
+.pb-dh { --g: 12px; flex: none; display: flex; align-items: flex-start; gap: var(--g); padding: 14px 16px 10px 22px; }
+.pb-dh > .pb-sym { margin-top: 4px; }
+.pb-dh > .pb-ib + .pb-ib { margin-left: calc(var(--pb-gap) - var(--g)); }
+.pb-headtx { flex: 1; min-width: 0; min-height: 44px; display: grid; align-content: start; outline: 0; }
+.pb-headtx:has(> .pb-where:empty) { align-content: center; }
+.pb-where { display: block; color: var(--pb-muted); font-size: 13px; }
+/* Fenster eines Geräts: derselbe Verlauf wie auf seiner Kachel (Entscheid des Nutzers). Nebentexte dunkler, damit sie darauf lesbar bleiben */
+.pb-dlg.pb-hue {
+  --pb-muted: color-mix(in srgb, var(--secondary-text-color, #5d6572) 55%, var(--pb-text));
+  --pb-soft: color-mix(in srgb, var(--pb-text) 7%, transparent);
+  /* Derselbe Verlauf, durchscheinend, für eine Leiste am oberen Rand */
+  --pb-glass: linear-gradient(100deg, color-mix(in srgb, color-mix(in srgb, var(--c) 21%, var(--pb-card)) 84%, transparent), color-mix(in srgb, var(--pb-card) 84%, transparent) 75%);
+  border: 1px solid color-mix(in srgb, var(--c) 30%, var(--pb-line)); background: linear-gradient(100deg, color-mix(in srgb, var(--c) 22%, var(--pb-card)) 0%, var(--pb-card) 70%);
+}
+.pb-dh h2 { font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
+/* Der Stift behält 44 px Tippfläche, macht die Zeile aber nicht höher */
+.pb-db { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; --pb-dt: 6px; padding: var(--pb-dt) 22px 20px; }
+.pb-df { flex: none; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 22px; border-top: 1px solid var(--pb-line); }
+.pb-left { margin-right: auto; }
+/* Reiter stehen fest zwischen Kopf und Inhalt, nur der Inhalt rollt */
+.pb-tabs { flex: none; padding: 6px 22px 8px; }
+.pb-seg { position: relative; max-width: 540px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 3px; border-radius: 14px; background: var(--pb-soft); isolation: isolate; user-select: none; -webkit-user-select: none; }
+.pb-seg button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 6px; border: 0; border-radius: 11px; background: none; color: color-mix(in srgb, var(--pb-text) 72%, transparent); font-size: 13.5px; transition: color .22s ease; }
+.pb-seg button:hover { color: var(--pb-text); }
+.pb-seg button[aria-selected="true"] { color: var(--pb-accent); font-weight: 500; touch-action: pan-y; }
+.pb-seg:not(.pb-dragging) button:active { transform: scale(.97); }
+.pb-seg.pb-dragging button[aria-selected="true"]:not(.pb-near) { color: var(--pb-muted); font-weight: 400; }
+.pb-seg.pb-dragging .pb-near { color: var(--pb-accent); }
+.pb-pill { position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 0; border-radius: 11px; background: var(--primary-background-color, #fafafa); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pb-text) 7%, transparent); pointer-events: none; transition: transform .46s cubic-bezier(.3, 1.35, .5, 1), width .46s cubic-bezier(.3, 1.35, .5, 1), opacity .46s ease; }
+.pb-pill.pb-go { opacity: .8; }
+@media (prefers-reduced-motion: reduce) {
+  .pb-pill, .pb-seg button { transition: none; }
+}
+.pb-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.pb-pane > * + *:not(.pb-flow, .pb-flow + *) { border-top: 1px solid var(--pb-line); }
+.pb-extra { padding: 0 0 12px 4px; }
+.pb-extra .pb-block { border-top: 1px solid var(--pb-line); margin-top: 12px; }
+.pb-why { margin-bottom: 8px; line-height: 1.45; }
+.pb-lead { padding: 12px 0; line-height: 1.5; }
+/* Welches Gerät: Farbe, Symbol und Name wie auf seiner Kachel */
+.pb-badge { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--z, var(--pb-accent)) 15%, var(--pb-card)); color: color-mix(in srgb, var(--z, var(--pb-accent)) 80%, var(--pb-text)); }
+.pb-tg { position: relative; flex: none; width: 46px; height: 28px; padding: 3px; border: 0; border-radius: 20px; background: color-mix(in srgb, var(--pb-text) 38%, var(--pb-card)); transition: background .2s; }
+.pb-tg::before { content: ""; position: absolute; inset: -8px 0; }
+.pb-tg::after { content: ""; display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .25s cubic-bezier(.3, 1.3, .5, 1); }
+.pb-tg[aria-checked="true"] { background: light-dark(#0f766e, #14a394); }
+.pb-tg[aria-checked="true"]::after { transform: translateX(18px); }
+.pb-section { padding: 10px 0; }
+.pb-ch { display: block; margin-bottom: 6px; color: var(--pb-muted); font-size: 13px; font-weight: 600; }
+.pb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pb-chip { min-height: 44px; max-width: 100%; padding: 6px 14px; border: 1px solid var(--pb-line); border-radius: 22px; background: var(--pb-card); display: inline-flex; align-items: center; gap: 7px; text-align: left; overflow-wrap: anywhere; transition: transform .12s; }
+.pb-chip > span:last-child { min-width: 0; }
+.pb-chip:is([aria-checked="true"], [aria-pressed="true"]) { border-color: var(--pb-accent); background: color-mix(in srgb, var(--pb-accent) 13%, var(--pb-card)); color: var(--pb-accent); font-weight: 600; }
+.pb-chip.pb-missing { border-style: dashed; border-color: var(--pb-red); color: var(--pb-red); }
+.pb-swatch { width: 44px; height: 44px; padding: 0; border: 4px solid var(--pb-card); border-radius: 50%; background: var(--s); box-shadow: 0 0 0 1px var(--pb-line); }
+.pb-swatch[aria-checked="true"] { box-shadow: 0 0 0 3px var(--s); }
+.pb-input { width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--pb-text) 30%, var(--pb-card)); border-radius: 12px; background: var(--pb-card); font-size: 16px; }
+.pb-field { display: block; padding: 10px 0 4px; }
+.pb-times { display: flex; align-items: center; gap: 10px; }
+.pb-times + .pb-times { margin-top: 8px; }
+.pb-times .pb-input { flex: 0 1 152px; min-width: 0; }
+.pb-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; }
+.pb-stepper { display: flex; align-items: center; gap: 8px; }
+.pb-stepper input { flex: none; width: 64px; height: 44px; border: 1px solid color-mix(in srgb, var(--pb-text) 30%, var(--pb-card)); border-radius: 12px; background: var(--pb-card); text-align: center; font-size: 16px; appearance: textfield; }
+.pb-stepper input::-webkit-inner-spin-button { display: none; }
+.pb-search { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding-left: 14px; border: 1px solid color-mix(in srgb, var(--pb-text) 30%, var(--pb-card)); border-radius: 22px; color: var(--pb-muted); }
+.pb-search:focus-within { outline: 2px solid var(--pb-accent); outline-offset: 1px; }
+.pb-search input { flex: 1; min-width: 0; height: 42px; border: 0; outline: 0; background: none; color: var(--pb-text); font-size: 16px; }
+/* Filter der Auswahl: ohne Rand, damit sie sich von den Einträgen abheben; am Telefon eine Zeile zum Wischen */
+.pb-groups { margin-bottom: 8px; }
+.pb-groups .pb-chip { border-color: transparent; background: var(--pb-soft); font-size: 13px; }
+.pb-groups .pb-chip[aria-checked="true"] { border-color: transparent; background: var(--pb-accent); color: var(--pb-on-accent); }
+.pb-chosen { position: relative; z-index: 1; padding: 2px 2px 10px; }
+.pb-hits { max-height: 230px; overflow: auto; padding: 2px; }
+/* Die gezogene Karte ist schmaler: rechts bleibt sichtbar, wo sie hinkommt */
+.pb-grip { flex: none; width: 32px; height: 44px; margin: 0 -6px 0 -8px; padding: 0; border: 0; display: grid; place-items: center; background: none; color: var(--pb-muted); cursor: grab; touch-action: none; }
+.pb-toast { position: fixed; inset: auto auto calc(28px + var(--safe-area-inset-bottom, 0px)) 50%; transform: translateX(-50%); width: max-content; max-width: min(460px, calc(100vw - 32px)); margin: 0; padding: 12px 18px; border: 0; border-radius: 16px; background: #1f2a30; color: #fff; box-shadow: 0 8px 30px rgba(0, 0, 0, .35); }
+.pb-toast:popover-open { display: flex; align-items: center; gap: 10px; }
+.pb-toast.pb-error { background: #8e1f1f; }
+@media (prefers-reduced-motion: no-preference) {
+  .pb-dlg[open] { animation: pb-in .26s cubic-bezier(.2, .9, .3, 1); }
+  @keyframes pb-in { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+}
+@media (max-width: 700px) {
+  :host { --pb-px: 14px; }
+  .pb-toast { inset: calc(12px + var(--safe-area-inset-top, 0px)) auto auto 50%; }
+  .pb-grid { gap: 14px; }
+  .pb-dlg:not(.pb-small) { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; padding: var(--safe-area-inset-top, 0px) 0 var(--safe-area-inset-bottom, 0px); }
+  .pb-dh { --g: 8px; padding-left: 16px; }
+  .pb-tabs { padding: 4px 16px 8px; }
+  .pb-db { --pb-dt: 4px; padding: var(--pb-dt) 16px 16px; }
+  .pb-df { flex-wrap: wrap; padding: 12px 16px; }
+  .pb-df .pb-btn { flex: 1; }
+  .pb-df .pb-left { flex: 1 0 100%; }
+  .pb-frame { padding: 6px 10px 10px; }
+  .pb-ordering .pb-frame { padding: 5.5px 9.5px 9.5px; }
+  /* Nur die Suche klebt, sonst bliebe auf dem Telefon zu wenig Platz für die Liste */
+  .pb-groups { overflow-x: auto; scrollbar-width: none; padding: 2px; }
+  .pb-groups .pb-chips { flex-wrap: nowrap; width: max-content; }
+  .pb-log, .pb-log tbody { display: block; }
+  .pb-log thead { display: none; }
+  .pb-log tr { display: grid; grid-template: "p e w" auto "f d d" auto / minmax(0, 1fr) auto auto; gap: 2px 12px; padding: 11px 2px; border-top: 1px solid var(--pb-line); }
+  .pb-log td { height: auto; padding: 0; border: 0; }
+  .pb-seg button { flex-direction: column; gap: 2px; min-height: 52px; font-size: 12px; }
+}
+/* Sehr schmal: die Knöpfe haben eine eigene Zeile */
+@media (max-width: 380px) {
+  .pb-head { gap: 4px; }
+  .pb-menu { margin-right: -4px; }
+  .pb-head h1 { margin-left: 2px; font-size: 18px; }
+  .pb-logo svg { width: 30px; height: 30px; }
+}
+/* Neben Stift, Knopf und X muss "Waschmaschine" auf eine Zeile passen */
+@media (max-width: 380px) {
+  .pb-dh h2 { font-size: 17px; }
+}
+@media (max-width: 370px) {
+  .pb-dh { padding-inline: 12px; }
+}
+@media (max-width: 360px) {
+  .pb-facerow { flex-wrap: wrap; }
+}
+:host { --pb-dry: light-dark(#c2410c, #fb923c); --pb-wet: light-dark(#1d4ed8, #7db0ff); --pb-lost: light-dark(#64748b, #a3aebc); --pb-good: light-dark(#2f7d3b, #7ccf86); }
+.pb-pic { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--pb-soft); }
+.pb-latin { font-style: italic; }
+.pb-needs { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
+.pb-needs .pb-chip b { font-variant-numeric: tabular-nums; }
+/* Zustand: Farbe, Symbol und Wort, nie nur Farbe */
+.pb-tile { --state: var(--pb-good); }
+.pb-s-dry { --state: var(--pb-dry); }
+.pb-s-wet { --state: var(--pb-wet); }
+.pb-s-lost { --state: var(--pb-lost); }
+.pb-tile .pb-state { color: var(--state); font-size: 14px; }
+.pb-tile h3 { line-height: 1.25; }
+.pb-tl .pb-ib:not(.pb-move) { background: none; margin: -4px -8px -4px 0; }
+.pb-facerow { pointer-events: none; }
+.pb-meters { position: relative; display: grid; gap: 12px 20px; pointer-events: none; }
+.pb-per2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pb-meter { min-width: 0; display: grid; gap: 6px; }
+.pb-mv { display: flex; align-items: center; gap: 6px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pb-mv .pb-i { color: var(--pb-muted); }
+.pb-mv b { font-weight: 500; }
+.pb-mv em { font-style: normal; font-weight: 700; }
+.pb-meter:is(.pb-low, .pb-high) .pb-mv :is(b, em), .pb-mini > :is(.pb-low, .pb-high) { color: var(--pb-dry); font-weight: 600; }
+.pb-meter.pb-lost b, .pb-mini > .pb-lost { color: var(--pb-lost); }
+.pb-bar { position: relative; display: block; height: 6px; border-radius: 6px; background: color-mix(in srgb, var(--pb-text) 10%, transparent); }
+.pb-bar i { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: color-mix(in srgb, var(--pb-good) 42%, transparent); }
+.pb-bar b { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--pb-good); box-shadow: 0 0 0 2px var(--pb-card); }
+.pb-bar:is(.pb-low, .pb-high) b { background: var(--pb-dry); }
+.pb-facts2 { position: relative; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--pb-muted); font-size: 13px; pointer-events: none; }
+.pb-facts2 span { display: inline-flex; align-items: center; gap: 5px; }
+.pb-facts2 span .pb-i { display: block; }
+.pb-batt { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--pb-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pb-batt.pb-weak { color: var(--pb-red); font-weight: 600; }
+.pb-do { margin-top: auto; }
+.pb-do.pb-urgent { background: var(--pb-accent); border-color: transparent; color: var(--pb-on-accent); }
+.pb-grid { align-items: stretch; }
+/* Kompakt */
+.pb-cr { flex: none; max-width: 46%; display: grid; justify-items: end; text-align: right; pointer-events: none; }
+.pb-cr .pb-state { font-size: 13px; }
+.pb-mini { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--pb-muted); font-size: 13.5px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.pb-mini > span { display: inline-flex; align-items: center; gap: 4px; }
+/* Fenster mit Bild statt Symbol */
+.pb-dh .pb-sym:has(img) { overflow: hidden; background: none; }
+.pb-two { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; }
+.pb-two > .pb-stick { position: sticky; top: 0; align-self: start; padding-top: 10px; }
+.pb-idcard { display: flex; align-items: center; gap: 16px; padding: 8px 0 14px; }
+.pb-idcard > button.pb-photo { flex: none; position: relative; width: 104px; height: 104px; padding: 0; border: 0; border-radius: 22px; overflow: hidden; background: none; }
+.pb-photo > span { position: absolute; inset: auto 6px 6px auto; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--pb-card); color: var(--pb-text); box-shadow: 0 1px 6px rgba(0, 0, 0, .3); }
+.pb-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.pb-select.pb-wide { border-radius: 12px; }
+.pb-line { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; }
+.pb-line + .pb-line { border-top: 1px solid var(--pb-line); }
+.pb-line > .pb-tx > b { font-weight: 500; }
+.pb-line > .pb-chips { justify-content: flex-end; }
+.pb-list { display: grid; }
+/* Sensoren und Grenzwerte */
+.pb-grouphead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 18px 0 8px; }
+.pb-grouphead h3 { flex: 1 1 200px; font-size: 16px; font-weight: 600; }
+.pb-grouphead h3 span { display: block; color: var(--pb-muted); font-size: 13px; font-weight: 400; }
+.pb-sens { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--pb-line); border-radius: 18px; background: var(--pb-card); }
+.pb-sens + .pb-sens { margin-top: 10px; }
+.pb-sens.pb-none { background: none; border-style: dashed; }
+.pb-senstop { display: flex; align-items: center; gap: 12px; }
+.pb-choice { flex: 1 1 0; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 0; border: 0; background: none; text-align: left; }
+.pb-choice b, .pb-choice .pb-sub { display: block; overflow-wrap: anywhere; }
+.pb-choice > .pb-i:last-child { color: var(--pb-muted); }
+.pb-now { flex: none; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pb-now:is(.pb-low, .pb-high) { color: var(--pb-dry); }
+.pb-now.pb-lost { color: var(--pb-lost); }
+.pb-limits { display: grid; grid-template-columns: 92px minmax(0, 1fr) 92px; align-items: center; gap: 0 14px; }
+.pb-limits input[type="number"] { width: 100%; height: 44px; border: 1px solid color-mix(in srgb, var(--pb-text) 30%, var(--pb-card)); border-radius: 12px; background: var(--pb-card); text-align: center; font-size: 16px; appearance: textfield; }
+.pb-limits input::-webkit-inner-spin-button { display: none; }
+.pb-dual { position: relative; height: 44px; }
+.pb-dual .pb-bar { position: absolute; left: 11px; right: 11px; top: 19px; }
+.pb-dual .pb-bar b { z-index: 0; top: -9px; width: 2px; height: 24px; margin: 0; border-radius: 2px; background: var(--pb-text); opacity: .55; box-shadow: none; }
+.pb-dual input { position: absolute; inset: 0; width: 100%; height: 44px; margin: 0; background: none; appearance: none; -webkit-appearance: none; pointer-events: none; }
+.pb-dual input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border: 2px solid var(--pb-good); border-radius: 50%; background: var(--pb-card); box-shadow: 0 1px 5px rgba(0, 0, 0, .25); pointer-events: auto; cursor: grab; }
+.pb-dual input::-moz-range-thumb { width: 20px; height: 20px; border: 2px solid var(--pb-good); border-radius: 50%; background: var(--pb-card); pointer-events: auto; }
+.pb-limitcap { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--pb-muted); font-size: 13px; min-height: 32px; }
+.pb-origin { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 7px; border-radius: 12px; background: var(--pb-soft); color: var(--pb-muted); font-size: 13px; font-weight: 500; }
+.pb-origin.pb-own { background: color-mix(in srgb, var(--pb-accent) 14%, var(--pb-card)); color: var(--pb-accent); }
+.pb-link { min-height: 44px; margin: -10px 0; padding: 0 4px; border: 0; background: none; color: var(--pb-accent); font-weight: 500; }
+.pb-rowbtn { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 12px; border: 1px solid transparent; border-radius: 14px; background: none; text-align: left; }
+.pb-rowbtn:hover { background: var(--pb-soft); }
+.pb-rowbtn[aria-checked="true"], .pb-rowbtn[aria-pressed="true"] { border-color: var(--pb-accent); background: color-mix(in srgb, var(--pb-accent) 10%, transparent); }
+.pb-rowbtn b { display: block; font-weight: 500; }
+.pb-rowbtn img { width: 48px; height: 48px; border-radius: 12px; }
+.pb-count { padding: 10px 2px 4px; color: var(--pb-muted); font-size: 13px; font-weight: 600; }
+/* Arten und Bilder */
+.pb-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 46%), 1fr)); gap: 12px; }
+.pb-cards > button { min-width: 0; padding: 0 0 10px; border: 1px solid var(--pb-line); border-radius: 18px; background: var(--pb-card); text-align: left; overflow: hidden; transition: transform .12s; }
+.pb-cards > button:active { transform: scale(.98); }
+.pb-cards > button[aria-pressed="true"] { border-color: var(--pb-accent); box-shadow: 0 0 0 2px var(--pb-accent); }
+.pb-cards > button { display: flex; flex-direction: column; align-items: stretch; }
+.pb-cards img { aspect-ratio: 1; height: auto; }
+.pb-cards b, .pb-cards span { display: block; padding: 0 12px; }
+.pb-cards b { margin-top: 9px; font-size: 15px; }
+.pb-art { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 26px; align-items: start; }
+.pb-art h3 { font-size: 22px; }
+.pb-spec { display: grid; gap: 14px; margin: 16px 0; }
+.pb-spec > div { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.pb-care { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--pb-line); }
+.pb-drop { display: grid; justify-items: center; gap: 12px; padding: 34px 18px; border: 2px dashed color-mix(in srgb, var(--pb-accent) 55%, transparent); border-radius: 22px; text-align: center; }
+.pb-crop { width: min(320px, 100%); aspect-ratio: 1; margin: 0 auto 10px; border-radius: 26px; overflow: hidden; cursor: grab; touch-action: none; }
+.pb-spin { width: 28px; height: 28px; margin: 40px auto; border: 3px solid var(--pb-line); border-top-color: var(--pb-accent); border-radius: 50%; animation: pb-turn .8s linear infinite; }
+@keyframes pb-turn { to { transform: rotate(1turn); } }
+.pb-info2 { display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--pb-soft); line-height: 1.45; }
+.pb-info2 .pb-i { margin-top: 1px; color: var(--pb-muted); }
+.pb-info2.pb-amber { background: color-mix(in srgb, #d97706 14%, var(--pb-card)); }
+.pb-info2 + *, * + .pb-info2 { margin-top: 12px; }
+/* Schritte beim Hinzufügen */
+.pb-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; max-width: 640px; }
+.pb-steps button { display: grid; gap: 7px; min-height: 44px; padding: 8px 0 0; border: 0; background: none; color: var(--pb-muted); font-size: 13.5px; text-align: left; }
+.pb-steps button::before { content: ""; height: 5px; border-radius: 5px; background: color-mix(in srgb, var(--pb-text) 14%, transparent); }
+.pb-steps button.pb-past::before, .pb-steps button[aria-current]::before { background: var(--pb-accent); }
+.pb-steps button[aria-current] { color: var(--pb-text); font-weight: 600; }
+/* Mitteilungen */
+.pb-blockcard { padding: 14px 16px; border: 1px solid var(--pb-line); border-radius: 20px; background: var(--pb-card); }
+div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-blockcard, .pb-blockcard + .pb-info2, .pb-block + .pb-blockcard, .pb-row + .pb-blockcard { margin-top: 12px; }
+.pb-dlg { overflow: clip; }
+.pb-backbtn { margin-right: auto; }
+.pb-pane > div + div:has(> .pb-blockcard:first-child) { border-top: 0 !important; margin-top: 12px; }
+.pb-pane > .pb-blockcard { border-top: 1px solid var(--pb-line) !important; }
+.pb-bh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; }
+.pb-bh h3 { font-size: 16px; font-weight: 600; }
+.pb-bh .pb-btn, .pb-bh .pb-link { margin-left: auto; }
+.pb-saidrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; }
+.pb-saidrow .pb-status { margin: 0; flex: 1 1 200px; }
+.pb-tickmark { flex: none; color: var(--pb-accent); visibility: hidden; }
+.pb-rowbtn[aria-pressed="true"] .pb-tickmark { visibility: visible; }
+.pb-summary { color: var(--pb-text); line-height: 1.55; }
+.pb-summary p + p { margin-top: 4px; }
+.pb-rule { display: grid; grid-template-columns: 24px minmax(110px, 150px) minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 10px 0; }
+.pb-rule + .pb-rule { border-top: 1px solid var(--pb-line); }
+.pb-rule > .pb-i { color: var(--pb-muted); }
+.pb-rule .pb-stepper { gap: 6px; }
+.pb-rule .pb-stepper input { width: 52px; }
+.pb-note { border: 1px solid var(--pb-line); background: var(--pb-card); box-shadow: 0 6px 24px rgba(0, 0, 0, .1); max-width: 460px !important; }
+.pb-note .pb-shot { flex: none; width: 58px; height: 58px; border-radius: 12px; overflow: hidden; }
+.pb-note .pb-shot[hidden], .pb-note .pb-sub[hidden] { display: none; }
+.pb-note .pb-shot img { width: 100%; height: 100%; object-fit: cover; }
+.pb-note .pb-app { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; color: var(--pb-muted); font-size: 12.5px; }
+.pb-note .pb-acts2 { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; color: var(--pb-accent); font-weight: 600; }
+.pb-said { min-height: 84px; }
+.pb-tok { --k: #0f766e; cursor: default; }
+.pb-group2 { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 10px 14px; border: 1px solid var(--pb-line); border-radius: 18px; background: var(--pb-card); text-align: left; }
+.pb-group2 + .pb-group2 { margin-top: 10px; }
+.pb-group2 b { font-size: 16px; }
+.pb-sm { min-height: 44px; }
+/* Detail */
+.pb-hero2 { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px; align-items: start; }
+.pb-hero2 > .pb-lefty > .pb-pic { aspect-ratio: 1; height: auto; border-radius: 24px; }
+.pb-verdict { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; color: var(--state); font-size: 20px; font-weight: 600; }
+.pb-reads { display: grid; }
+.pb-read { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 13px 0; }
+.pb-read + .pb-read { border-top: 1px solid var(--pb-line); }
+.pb-read .pb-bar { grid-column: 2 / -1; }
+.pb-read .pb-i { color: var(--pb-muted); }
+.pb-chartbox { position: relative; margin-top: 14px; }
+.pb-chartbox svg { width: 100%; overflow: visible; touch-action: pan-y; }
+.pb-chartbox text { fill: var(--pb-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.pb-tip { position: absolute; top: 0; padding: 6px 10px; border-radius: 10px; background: var(--pb-text); color: var(--pb-card); font-size: 13px; pointer-events: none; white-space: nowrap; transform: translateX(-50%); }
+.pb-ev { display: flex; gap: 14px; padding: 12px 0; }
+.pb-ev + .pb-ev { border-top: 1px solid var(--pb-line); }
+.pb-ev time { flex: none; margin-left: auto; color: var(--pb-muted); font-size: 13px; }
+@media (max-width: 700px) {
+  .pb-needs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -14px; padding: 2px 14px; }
+  .pb-needs .pb-chips { flex-wrap: nowrap; }
+  .pb-needs .pb-chip { flex: none; }
+}
+@media (max-width: 480px) {
+  .pb-headacts { gap: 14px; }
+}
+@media (max-width: 860px) {
+  .pb-two { grid-template-columns: minmax(0, 1fr); }
+  .pb-two > .pb-stick { position: static; }
+}
+@media (max-width: 700px) {
+  .pb-art, .pb-hero2 { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .pb-art > div > .pb-pic { max-width: 220px; }
+  .pb-hero2 > .pb-lefty { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 0 16px; align-items: center; }
+  .pb-hero2 > .pb-lefty > .pb-pic { grid-row: span 3; }
+  .pb-hero2 > .pb-lefty > .pb-actions { grid-column: 1 / -1; }
+  .pb-verdict { margin: 0; }
+  .pb-duo { grid-template-columns: minmax(0, 1fr); }
+  .pb-limits { grid-template-columns: 74px minmax(0, 1fr) 74px; gap: 0 8px; }
+  .pb-rule { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .pb-rule > .pb-chips { grid-column: 1 / -1; grid-row: 2; }
+  .pb-rule > .pb-stepper { grid-column: 1 / -1; }
+  .pb-idcard > button.pb-photo { width: 88px; height: 88px; }
+  .pb-line.pb-wrap { flex-wrap: wrap; }
+  .pb-line.pb-wrap > .pb-tx { flex: 1 0 calc(100% - 48px); }
+  .pb-line.pb-wrap > .pb-stepper { flex: 1; padding: 0 0 8px 48px; }
+  .pb-line.pb-wrap > .pb-chips { width: 100%; justify-content: flex-start; padding-bottom: 6px; }
+  .pb-steps button { font-size: 12.5px; }
+}
+/* Panel */
+.pb-empty > .pb-pic { width: 160px; height: 160px; margin: 0 auto 20px; border-radius: 50%; }
+.pb-mid { text-align: center; }
+.pb-read { width: 100%; border: 0; background: none; text-align: left; }
+.pb-read .pb-tx > .pb-sub { overflow-wrap: anywhere; }
+button.pb-read { cursor: pointer; }
+.pb-goodzone { fill: var(--pb-good); opacity: .13; }
+.pb-curve { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pb-end2 { fill: var(--c); stroke: var(--pb-card); stroke-width: 2; }
+.pb-cross { stroke: var(--pb-muted); }
+.pb-tip b, .pb-tip span { display: block; }
+.pb-tablebox { max-height: 320px; overflow: auto; }
+.pb-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.pb-table :is(th, td) { padding: 9px 6px; border-bottom: 1px solid var(--pb-line); text-align: right; white-space: nowrap; }
+.pb-table :is(th, td):first-child { text-align: left; }
+.pb-table th { color: var(--pb-muted); font-size: 13px; }
+.pb-ev { align-items: center; }
+.pb-ev .pb-tx > span { display: block; }
+.pb-ev .pb-ib { background: none; margin: -8px 0; }
+.pb-flat { overflow: visible; padding: 0; }
+/* Kompakt: eine Zeile, in einer Reihe mit hohen Kacheln nicht mitgezogen */
+.pb-compact { gap: 8px; padding: 12px 14px; align-self: start; }
+.pb-compact .pb-tl { gap: 12px; }
+.pb-face { flex: none; width: 96px; height: 96px; border-radius: 20px; overflow: hidden; }
+.pb-facerow .pb-info { gap: 8px; }
+.pb-facerow .pb-state { font-size: 16px; }
+.pb-facerow .pb-facts2 { display: grid; gap: 4px; }
+.pb-compact .pb-face { width: 48px; height: 48px; border-radius: 14px; }
+.pb-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.pb-view > .pb-log { border-top: 1px solid var(--pb-line); }
+.pb-title { margin: 0; }
+.pb-credit { margin: 8px 0 0; overflow-wrap: anywhere; }
+.pb-art > div > .pb-pic { width: 100%; height: auto; aspect-ratio: 1; border-radius: 22px; }
+a.pb-btn { color: var(--pb-text); }
+`;
+
+return { STYLES }; };
+__defs["ui"] = async () => { // Bausteine der Oberfläche: Elemente, Knöpfe, Schalter, Auswahl, Dialog, Hinweis. Texte kommen immer über textContent, nie als HTML.
+const V = new URL("http://x/").search;
+const { ICONS } = await __mod("icons");
+
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === "class") el.className = value;
+    else if (key === "style") el.style.cssText = value;
+    else if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
+    else if (key === "value") el.value = value;
+    else el.setAttribute(key, value === true ? "" : value);
+  }
+  el.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  return el;
+}
+
+function icon(name, size = 20) {
+  const box = document.createElement("span");
+  box.className = "pb-i";
+  box.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`; // nur feste Pfade
+  return box;
+}
+
+const button = (label, { iconName, primary, danger, extra, onclick, ...rest } = {}) =>
+  h("button", { type: "button", class: `pb-btn${primary ? " pb-primary" : ""}${danger ? " pb-danger" : ""}${extra ? ` ${extra}` : ""}`, onclick, ...rest }, iconName && icon(iconName, 18), h("span", {}, label));
+
+const iconButton = (name, label, onclick, { danger, extra, ...rest } = {}) =>
+  h("button", { type: "button", class: `pb-ib${danger ? " pb-danger" : ""}${extra ? ` ${extra}` : ""}`, "aria-label": label, title: label, onclick, ...rest }, icon(name));
+
+const badge = (name, color) => h("span", { class: "pb-badge", style: color && `--z:${color}` }, icon(name));
+
+function toggle(label, value, onChange, props = {}) {
+  const el = h("button", { type: "button", role: "switch", class: "pb-tg", "aria-label": label, "aria-checked": String(value), ...props });
+  el.addEventListener("click", () => {
+    const next = el.getAttribute("aria-checked") !== "true";
+    el.setAttribute("aria-checked", String(next));
+    onChange(next);
+  });
+  return el;
+}
+
+// Schalter mit Titel und Erklärung; extra erscheint nur, wenn er an ist
+function toggleRow({ iconName, color, title, text, value, onChange, extra, key }) {
+  if (extra) extra.hidden = !value;
+  const row = h("div", { class: "pb-row" }, badge(iconName, color),
+    toggle(title, value, (next) => { if (extra) extra.hidden = !next; onChange(next); }, { "data-key": key }),
+    h("div", { class: "pb-tx" }, h("b", {}, title), h("span", { class: "pb-sub" }, text)));
+  return extra ? h("div", { class: "pb-block" }, row, h("div", { class: "pb-extra" }, extra)) : row;
+}
+
+// items: [{id, label, iconName, missing}]. Ein Wert, oder mit multi eine Liste
+function chips({ label, items, value, multi, onChange }) {
+  let current = value;
+  const box = h("div", { class: "pb-chips", role: multi ? "group" : "radiogroup", "aria-label": label });
+  const isOn = (id) => (multi ? current.includes(id) : current === id);
+  const paint = () => box.querySelectorAll("button").forEach((el, i) => el.setAttribute(multi ? "aria-pressed" : "aria-checked", String(isOn(items[i].id))));
+  for (const item of items) {
+    box.append(h("button", {
+      type: "button", class: `pb-chip${item.missing ? " pb-missing" : ""}`, role: multi ? undefined : "radio", "data-id": item.id,
+      onclick: () => {
+        current = multi ? (isOn(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id]) : item.id;
+        paint();
+        onChange(current);
+      },
+    }, item.iconName && icon(item.iconName, 18), h("span", {}, item.label)));
+  }
+  paint();
+  return box;
+}
+
+// Auswahl aus vielen Einträgen: bis acht alle auf einmal, Gewähltes zuerst. Ab neun mit Suchfeld in einer rollenden Liste, höchstens 60 sichtbar;
+// Gewähltes steigt aus ihr nach oben und bleibt dort stehen, auch beim Suchen und Rollen (Wunsch des Nutzers).
+// groups ergibt Filter unter dem Suchfeld, passend zu group der Einträge; gezeigt werden nur jene, die etwas enthalten.
+function picker(t, { label, items, value, multi, groups = [], onChange }) {
+  const chosen = () => (multi ? value : value ? [value] : []);
+  const all = [...chosen().filter((id) => !items.some((i) => i.id === id)).map((id) => ({ id, name: id, missing: true })), ...items];
+  const nothing = (key) => h("p", { class: "pb-sub" }, t(key));
+  if (!all.length) return nothing("nothingToChoose");
+  const box = (some, changed) => chips({
+    label, multi, value: multi ? value : value ?? "",
+    items: some.map((i) => ({ id: i.id, label: i.missing ? t("missing", { name: i.name }) : i.name, iconName: i.missing ? "alert" : i.iconName, missing: i.missing })),
+    onChange: (next) => { const before = chosen(); value = next; onChange(next); changed?.(before); },
+  });
+  if (all.length < 9) return box([...all].sort((a, b) => chosen().includes(b.id) - chosen().includes(a.id)));
+
+  const top = h("div", { class: "pb-chosen" });
+  const list = h("div", { class: "pb-hits" });
+  const filters = groups.filter((g) => all.some((i) => i.group === g.id));
+  let group = "";
+  let query = "";
+  const draw = () => {
+    const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const hits = all.filter((i) => (!group || i.group === group) && words.every((w) => `${i.name} ${i.id}`.toLocaleLowerCase().includes(w)));
+    const rest = hits.filter((i) => !chosen().includes(i.id));
+    top.hidden = !chosen().length;
+    top.replaceChildren(box(chosen().map((id) => all.find((i) => i.id === id)), moved));
+    list.replaceChildren(rest.length ? box(rest.slice(0, 60), moved) : hits.length ? "" : nothing("noHits"));
+    if (rest.length > 60) list.append(h("p", { class: "pb-sub" }, t("moreHits", { count: rest.length - 60 })));
+  };
+  const spot = (id) => [...top.querySelectorAll("button"), ...list.querySelectorAll("button")].find((el) => el.dataset.id === id);
+  const moved = (before) => {
+    const id = chosen().find((x) => !before.includes(x)) ?? before.find((x) => !chosen().includes(x));
+    if (id === undefined) return;
+    const from = spot(id).getBoundingClientRect();
+    draw();
+    const el = spot(id);
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    if (!chosen().includes(id) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const to = el.getBoundingClientRect();
+    el.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.2, .9, .3, 1)" });
+  };
+  draw();
+  return h("div", { class: "pb-picker" }, h("label", { class: "pb-search" }, icon("search", 18),
+    h("input", { type: "search", placeholder: t("search"), "aria-label": `${label}: ${t("search")}`, oninput: (e) => { query = e.target.value; list.scrollTop = 0; draw(); } })),
+    filters.length > 1 && h("div", { class: "pb-groups" }, chips({ label: `${label}: ${t("filter")}`, value: "", items: [{ id: "", label: t("filterAll") }, ...filters], onChange: (id) => { group = id; list.scrollTop = 0; draw(); } })), top, list);
+}
+
+function stepper(t, { label, value, min, max, step = 1, unit, onChange, key }) {
+  const input = h("input", { type: "number", inputmode: "numeric", min, max, value, "aria-label": label, "data-key": key });
+  const set = (next) => {
+    value = Math.min(max, Math.max(min, Math.round(Number(next)) || min));
+    input.value = value;
+    onChange(value);
+  };
+  input.addEventListener("change", () => set(input.value));
+  return h("div", { class: "pb-stepper" },
+    iconButton("minus", `${label}: ${t("less")}`, () => set(value - (value <= 10 ? 1 : step))), input, h("span", { class: "pb-sub" }, unit), iconButton("plus", `${label}: ${t("more")}`, () => set(value + (value < 10 ? 1 : step))));
+}
+
+const phoneItems = (services) => services.map((id) => {
+  const name = id.replace(/^notify\.(mobile_app_)?/, "").replaceAll("_", " ");
+  return { id, name: name.charAt(0).toUpperCase() + name.slice(1), iconName: id.startsWith("notify.mobile_app_") ? "phone" : "bell" };
+});
+
+const field = (label, control) => h("label", { class: "pb-field" }, h("span", { class: "pb-ch" }, label), control);
+const section = (title, ...content) => h("div", { class: "pb-section" }, h("div", { class: "pb-ch" }, title), ...content);
+
+// Reiterleiste mit gleitender Kapsel, gleiche Werte und Gesten wie in Alarmageddon (seg.js): sie steht sofort beim Öffnen, gleitet mit leichtem
+// Nachschwingen, und mit Finger oder Stift lässt sich der gewählte Reiter greifen und ziehen. Die Maus klickt nur.
+const DRAG_MIN = 8;
+function tabs(items, value, onChange) {
+  const pill = h("span", { class: "pb-pill", "aria-hidden": "true" });
+  const box = h("div", { class: "pb-seg", role: "tablist" }, pill);
+  const all = () => [...box.querySelectorAll("[role=tab]")];
+  const selected = () => box.querySelector('[aria-selected="true"]');
+  const move = (x) => { pill.style.transform = `translateX(${x}px)`; };
+  const place = (glide) => {
+    const on = selected();
+    if (!on?.offsetWidth) return;
+    pill.style.transition = glide ? "" : "none";
+    pill.style.width = `${on.offsetWidth}px`;
+    move(on.offsetLeft);
+    if (glide) {
+      pill.classList.add("pb-go");
+      clearTimeout(pill.timer);
+      pill.timer = setTimeout(() => pill.classList.remove("pb-go"), 320);
+    } else {
+      void pill.offsetWidth;
+      pill.style.transition = "";
+    }
+  };
+  for (const item of items) {
+    box.append(h("button", {
+      type: "button", role: "tab", "data-tab": item.id, "aria-selected": String(item.id === value),
+      onclick: (e) => {
+        if (e.currentTarget === selected()) return;
+        all().forEach((el) => el.setAttribute("aria-selected", String(el === e.currentTarget)));
+        place(true);
+        onChange(item.id);
+      },
+      onkeydown: (e) => {
+        const next = { ArrowRight: e.currentTarget.nextElementSibling, ArrowLeft: e.currentTarget.previousElementSibling }[e.key];
+        if (next?.dataset.tab) { next.focus(); next.click(); }
+      },
+    }, item.iconName && icon(item.iconName, 18), h("span", {}, item.label)));
+  }
+
+  let drag = null;
+  let quiet = 0; // der Klick nach dem Ziehen gehört noch zur Geste
+  const near = () => { const at = drag.x + pill.offsetWidth / 2; const mid = (el) => Math.abs(el.offsetLeft + el.offsetWidth / 2 - at); return all().reduce((a, b) => (mid(b) < mid(a) ? b : a)); };
+  const end = (e, pick) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const target = drag.moving && pick ? near() : null;
+    if (drag.moving) quiet = Date.now() + 500;
+    drag = null;
+    all().forEach((el) => el.classList.remove("pb-near"));
+    if (!box.classList.contains("pb-dragging")) return;
+    box.classList.remove("pb-dragging");
+    pill.style.transition = "";
+    void pill.offsetWidth;
+    if (target && target !== selected()) target.click();
+    else place(true);
+  };
+  box.addEventListener("pointerdown", (e) => {
+    quiet = 0;
+    const on = selected();
+    if (e.pointerType === "mouse" || drag || !on?.contains(e.target)) return;
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, off: e.clientX - box.getBoundingClientRect().left - on.offsetLeft, moving: false, x: on.offsetLeft };
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const [dx, dy] = [Math.abs(e.clientX - drag.sx), Math.abs(e.clientY - drag.sy)];
+    if (!drag.moving) {
+      if (dy > DRAG_MIN && dy > dx) { drag = null; return; } // senkrecht zuerst ist Rollen
+      if (dx < DRAG_MIN) return;
+      drag.moving = true;
+      box.classList.add("pb-dragging");
+      try { box.setPointerCapture(e.pointerId); } catch { /* nur Komfort */ }
+    }
+    const buttons = all();
+    drag.x = Math.max(buttons[0].offsetLeft, Math.min(buttons.at(-1).offsetLeft, e.clientX - box.getBoundingClientRect().left - drag.off));
+    pill.style.transition = "none";
+    move(drag.x);
+    const under = near();
+    buttons.forEach((el) => el.classList.toggle("pb-near", el === under));
+  });
+  box.addEventListener("pointerup", (e) => end(e, true));
+  box.addEventListener("pointercancel", (e) => end(e, false));
+  box.addEventListener("click", (e) => { if (e.isTrusted && Date.now() < quiet) { e.preventDefault(); e.stopPropagation(); } quiet = 0; }, true);
+  // Nur bei neuer Breite sofort nachstellen; eine laufende Fahrt bleibt
+  let width = 0;
+  new ResizeObserver(() => { if (box.offsetWidth !== width) { width = box.offsetWidth; place(false); } }).observe(box);
+  return box;
+}
+
+// Dialog auf Basis von <dialog>: Fokus, Escape und Hintergrund regelt der Browser. canClose fragt vor dem Schliessen (ungespeicherte Änderungen).
+// look gibt dem Fenster eines Geräts dessen Farbverlauf und Symbol und sagt, wo man ist (lookOf in tiles.js); bar steht fest über dem Inhalt.
+function openDialog(root, t, { title, label = title, look, tools = [], bar, body, footer = [], small, canClose = async () => true, onClose = () => {} }) {
+  const heading = h("h2", {}, title);
+  const content = h("div", { class: "pb-db" }, body);
+  const el = h("dialog", { class: `pb-dlg${small ? " pb-small" : ""}`, "aria-label": label });
+  const symbol = h("span", { class: "pb-sym" });
+  const where = h("span", { class: "pb-where" });
+  let asking = false;
+  const api = {
+    el, content, heading,
+    paintLook: (now) => {
+      el.classList.toggle("pb-hue", !!now);
+      symbol.hidden = !now;
+      if (now) {
+        el.style.setProperty("--c", now.color);
+        symbol.replaceChildren(icon(now.symbol, 22));
+      }
+      where.textContent = now?.where || "";
+    },
+    close: () => { el.close(); el.remove(); onClose(); },
+    ask: async () => {
+      if (asking) return;
+      asking = true;
+      const ok = await canClose();
+      asking = false;
+      if (ok && el.isConnected) api.close();
+    },
+  };
+  // Der Fokus beginnt beim Titel: auf einem Knopf zeichnet das Telefon beim Öffnen einen Rahmen, der ihn grösser wirken lässt
+  el.append(h("header", { class: "pb-dh" }, symbol, h("div", { class: "pb-headtx", tabindex: -1, autofocus: true }, heading, where), tools, iconButton("close", t("close"), api.ask)), bar || "", content, h("footer", { class: "pb-df" }, footer));
+  if (!footer.length) el.lastChild.remove();
+  api.paintLook(look);
+  el.addEventListener("cancel", (e) => { e.preventDefault(); api.ask(); });
+  // Chromium schliesst beim zweiten Escape ohne cancel: Tastendruck selbst behandeln
+  el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); api.ask(); } });
+  let pressed = false;
+  el.addEventListener("pointerdown", (e) => { pressed = e.target === el; });
+  el.addEventListener("click", (e) => { if (e.target === el && pressed) api.ask(); });
+  root.append(el);
+  el.showModal();
+  // Nicht jeder Browser beachtet autofocus auf einem Text
+  el.querySelector(".pb-headtx").focus({ preventScroll: true });
+  return api;
+}
+
+const confirm = (root, t, { title, text, ok, danger = true }) =>
+  new Promise((resolve) => {
+    let answer = false;
+    const dialog = openDialog(root, t, {
+      title, small: true, body: h("p", {}, text), onClose: () => resolve(answer),
+      footer: [button(t("cancel"), { onclick: () => dialog.close() }), button(ok, { primary: !danger, danger, onclick: () => { answer = true; dialog.close(); } })],
+    });
+  });
+
+let timer;
+function toast(root, text, error = false) {
+  let el = root.querySelector(".pb-toast");
+  if (!el) root.append(el = h("div", { class: "pb-toast", popover: "manual", role: "status" }));
+  el.replaceChildren(icon(error ? "alert" : "check"), h("span", {}, text));
+  el.classList.toggle("pb-error", error);
+  // Neu öffnen: nur so liegt der Hinweis über einem inzwischen geöffneten Dialog
+  if (el.matches(":popover-open")) el.hidePopover();
+  el.showPopover();
+  clearTimeout(timer);
+  timer = setTimeout(() => el.isConnected && el.hidePopover(), error ? 7000 : 3000);
+}
+
+return { h, icon, button, iconButton, badge, toggle, toggleRow, chips, picker, stepper, phoneItems, field, section, tabs, openDialog, confirm, toast }; };
+__defs["strings"] = async () => { // Texte des Panels: Englisch ist Grundsprache und Rückfall, Deutsch bei "de" und "de-*". Beide Sprachen haben dieselben Schlüssel (Test).
+const STRINGS = {
+  en: {
+    title: "Plants",
+    menu: "Open menu",
+    close: "Close",
+    cancel: "Cancel",
+    save: "Save",
+    saved: "Saved",
+    remove: "Remove",
+    removed: "Removed",
+    apply: "Apply",
+    ready: "Done",
+    back: "Back",
+    next: "Next",
+    discard: "Discard",
+    discardTitle: "Discard changes?",
+    discardText: "What you have changed will be lost.",
+    search: "Search",
+    filter: "Filter",
+    filterAll: "All",
+    noHits: "No matches",
+    nothingToChoose: "Home Assistant has nothing to choose from here yet.",
+    moreHits: "{count} more, please search",
+    showMore: "Show more",
+    missing: "{name} (not found)",
+    less: "less",
+    more: "more",
+    // Zeiten
+    never: "never",
+    justNow: "just now",
+    today: "today",
+    yesterday: "yesterday",
+    tomorrow: "tomorrow",
+    daysAgo: "{count} days ago",
+    hoursAgo: "{count} h ago",
+    minutesAgo: "{count} min ago",
+    inDays: "in {count} days",
+    overdue: "overdue by {count} days",
+    overdueOne: "due since yesterday",
+    // Verbindung, Leerzustände, Fehler
+    emptyTitle: "No plant yet",
+    emptyText: "Choose sensors, check the limits, done. Without a sensor, a schedule reminds you.",
+    emptyReader: "An administrator can add plants here.",
+    addFirst: "Add the first plant",
+    errorTitle: "The plants could not be loaded",
+    retry: "Try again",
+    err_not_loaded: "Open Plantbook Panel is not running at the moment. The panel keeps trying.",
+    err_unknown_plant: "This plant no longer exists.",
+    err_unknown_area: "This area no longer exists.",
+    err_unknown_group: "This group no longer exists.",
+    err_conflict: "This was changed elsewhere in the meantime. Saving again overwrites it.",
+    err_cannot_undo: "Only the latest entry of its kind can be undone.",
+    err_invalid_format: "Home Assistant did not accept a value.",
+    err_unauthorized: "Only administrators may do this.",
+    err_too_large: "This picture is larger than 15 MB.",
+    err_not_a_picture: "This file cannot be read as a picture. JPEG, PNG, WebP and GIF work.",
+    err_not_saved: "The picture could not be saved. Is there space left on the disk?",
+    err_unknown: "That did not work. Is Home Assistant reachable?",
+    // Übersicht
+    all: "All {count}",
+    needYou: "Need you {count}",
+    noData: "Without readings {count}",
+    noArea: "Without area",
+    add: "Add plant",
+    order: "Arrange",
+    move: "Move {name}",
+    openPlant: "Open {name}",
+    settingsOf: "Settings: {name}",
+    newPlant: "New plant",
+    // Messwerte und was mit ihnen nicht stimmt
+    m_moisture: "Soil moisture",
+    m_conductivity: "Conductivity",
+    m_soil_temperature: "Soil temperature",
+    m_temperature: "Temperature",
+    m_humidity: "Humidity",
+    m_illuminance: "Brightness",
+    m_co2: "CO₂",
+    battery: "Battery",
+    moisture_low: "Needs water",
+    moisture_high: "Too wet",
+    conductivity_low: "Low on nutrients",
+    conductivity_high: "Too much fertilizer",
+    soil_temperature_low: "Soil too cold",
+    soil_temperature_high: "Soil too warm",
+    temperature_low: "Too cold",
+    temperature_high: "Too warm",
+    humidity_low: "Air too dry",
+    humidity_high: "Air too humid",
+    illuminance_low: "Too dark",
+    illuminance_high: "Too bright",
+    co2_low: "CO₂ too low",
+    co2_high: "CO₂ too high",
+    no_data: "Sensor reports nothing",
+    waiting: "Waiting for readings",
+    allGood: "All good",
+    fresh: "Watered",
+    bySchedule: "On schedule",
+    isDue: "{name} due",
+    is_ok: "In range",
+    is_low: "Below range",
+    is_high: "Above range",
+    is_lost: "No readings",
+    is_wait: "Waiting for readings",
+    is_idle: "Not judged: the soil is too dry for that",
+    // Aufgaben
+    task_water: "Watering",
+    task_feed: "Fertilizing",
+    task_repot: "Repotting",
+    task_cut: "Pruning",
+    task_own: "Own task",
+    done_water: "Watered",
+    done_feed: "Fertilized",
+    done_repot: "Repotted",
+    done_cut: "Pruned",
+    done_own: "Done",
+    doneToast: "{name}: noted",
+    lastWatered: "Watered {when}",
+    neverWatered: "Not watered yet",
+    nextTask: "{name} {when}",
+    // Einstellungen einer Pflanze
+    settings: "Settings",
+    tabLook: "Display",
+    tabSensors: "Sensors",
+    tabRemind: "Reminders",
+    name: "Name",
+    nameHint: "e.g. Monstera at the window",
+    needName: "Please enter a name",
+    area: "Area",
+    noSpecies: "No species chosen",
+    speciesSearch: "Search species",
+    speciesManual: "Enter by hand",
+    bookHint: "Name or Latin name, e.g. monstera",
+    bookBusy: "Searching",
+    bookLetters: "The search starts at {count} letters.",
+    bookKnown: "Already loaded, without a new request",
+    bookOne: "1 species",
+    bookMany: "{count} species",
+    bookNothing: "Nothing found. The Latin name works best. The plant also works without a species.",
+    bookNone: "With a free OpenPlantbook account you search species here and take over picture, limits and care tips. Without an account you enter them yourself.",
+    bookEnter: "Connect to OpenPlantbook",
+    bookHow: "This opens the integration in Home Assistant. Choose \"Reconfigure\" in the menu with the three dots there: the wizard explains every step.",
+    bookLimit: "OpenPlantbook accepts no more requests for now. Searching works again from {when}. Species already loaded and your own limits keep working.",
+    bookNoLimits: "OpenPlantbook has no limits for this species. The general values apply.",
+    bookBack: "Back to the search",
+    bookCredit: "Data and pictures come from OpenPlantbook. This is an unofficial project without any connection to OpenPlantbook.",
+    picOther: "Picture of another species",
+    picOwnSpecies: "Picture of the chosen species",
+    err_bad_login: "OpenPlantbook does not accept the credentials. Enter new ones in Home Assistant under \"Devices & services\".",
+    err_no_account: "This needs an OpenPlantbook account.",
+    err_rate_limited: "OpenPlantbook accepts no more requests for now. Please try again later.",
+    err_offline: "OpenPlantbook cannot be reached.",
+    err_unknown_species: "OpenPlantbook does not know this species any more.",
+    speciesChange: "Change species",
+    speciesTitle: "Species",
+    speciesText: "Appears under the name. Leave both empty for no species.",
+    speciesCommon: "Common name",
+    speciesLatin: "Latin name",
+    needLatin: "Please enter the Latin name",
+    pictureChange: "Change picture",
+    preview: "Preview",
+    removeTitle: "Remove \"{name}\"?",
+    removeText: "Settings, log and own picture are deleted. The sensors stay.",
+    // Bild
+    pictureTitle: "Choose picture",
+    picNone: "None",
+    picOwn: "Own photo",
+    picUrl: "Address",
+    picDrag: "Drag to move the detail",
+    picDrop: "Take a photo, choose one from the gallery or drop it here",
+    picChoose: "Choose photo",
+    picCamera: "Take photo",
+    picPrivacy: "The photo is reduced and stored on your Home Assistant. Location and other additional data are removed.",
+    picUrlText: "Address of a picture on the internet (https://…) or in Home Assistant (/local/… or /media/…).",
+    picUrlBad: "The address must start with https://, /local/ or /media/.",
+    picNoneText: "A drawing is shown instead of a photo.",
+    // Sensoren und Grenzwerte
+    soil: "Soil",
+    soilText: "Sits in the pot",
+    room: "Room climate",
+    roomText: "May come from another device, e.g. a room sensor",
+    fromDevice: "Take from device",
+    deviceSoil: "Device for the soil",
+    deviceRoom: "Device for the room climate",
+    deviceText: "Takes all matching readings of this device. You can change each one afterwards.",
+    noDevice: "No device with matching readings found. Choose the sensors one by one.",
+    chooseSensor: "Choose sensor",
+    noSensor: "No sensor",
+    noSensorText: "This reading is not monitored",
+    searchSensor: "Search device, sensor or area",
+    sameArea: "In the same area: {name}",
+    otherAreas: "Other areas",
+    allAreas: "All areas",
+    sensorMissing: "Sensor missing? Show all",
+    noFit: "No matching sensor found.",
+    batteryText: "Several possible: the weakest counts. Whether and how it appears on the card is set under \"Display\".",
+    chooseBattery: "Choose battery",
+    fromChosen: "From the chosen sensors",
+    others: "Others",
+    limits: "Limits",
+    limitsNone: "Choose a sensor first, then its limits appear here.",
+    atLeast: "{name} at least",
+    atMost: "{name} at most",
+    originBook: "OpenPlantbook",
+    originOwn: "Own value",
+    originGeneral: "General value",
+    backTo: "Back to {range}",
+    detectTitle: "Detect watering",
+    detectText: "If the soil moisture rises clearly within a short time, the plant counts as watered",
+    detectPoints: "From a rise of",
+    detectConfirm: "Confirmed by",
+    detectReports: "readings in a row",
+    detectCheck: "The higher level must last at least 10 minutes. If a reading falls back in between, the check starts again, so outliers do not count. The same goes for pulling the sensor out and back in. If the sensor stays silent after a rise, watering counts after 2 hours.",
+    points: "points",
+    // Anzeige
+    layout: "Layout",
+    layout_full: "Detailed",
+    layout_compact: "Compact",
+    showImage: "Picture",
+    showImageText: "Show the photo of the plant",
+    showLatin: "Latin name",
+    showUnits: "Units",
+    showUnitsText: "Behind the numbers",
+    none: "None",
+    values: "Values and order",
+    valuesText: "Switch on what the card should show. Drag the handle to arrange.",
+    fact_watered: "Last watered",
+    fact_due: "Next task",
+    factDueText: "Watering, fertilizing and others",
+    perRow: "Values per row",
+    one: "One",
+    two: "Two",
+    battery_low: "Only when weak",
+    battery_always: "Symbol and percent",
+    battery_icon: "Symbol only",
+    battery_never: "Never",
+    batteryChosen: "Chosen: {names}",
+    batteryNone: "No battery chosen yet. That is done under \"Sensors\".",
+    extras: "Additional values",
+    extrasText: "Any other entities, e.g. the plant lamp or a window.",
+    extraAdd: "Add value",
+    extraRemove: "Remove {name}",
+    extraMax: "At most ten additional values",
+    groupSensor: "Sensors",
+    groupOther: "Others",
+    waterButton: "\"Watered\" button",
+    water_due: "When something is due",
+    water_always: "Always",
+    water_never: "Never",
+    color: "Colour",
+    colorNumber: "Colour {number}",
+    // Erinnerungen
+    schedule: "On schedule",
+    scheduleText: "Also without a sensor",
+    everyDays: "{name}: every",
+    dayOne: "day",
+    dayMany: "days",
+    taskNext: "Next {when}, last {last}",
+    taskNew: "Starts today",
+    taskName: "Name of the task",
+    taskNameHint: "e.g. wipe the leaves",
+    taskRemove: "Remove task",
+    taskNone: "No task yet",
+    taskSensor: "This plant has a soil moisture sensor. The schedule reminds you in addition; its period starts again whenever watering is detected.",
+    // Hinzufügen
+    stepPlant: "Plant",
+    stepSensors: "Sensors",
+    stepLimits: "Limits",
+    steps: "Steps",
+    whichPlant: "Which plant is it?",
+    whichPlantText: "The species brings picture, limits and care tips from OpenPlantbook. It also works without.",
+    sensorsText: "Everything is optional. Without sensors, a schedule reminds you to water.",
+    limitsText: "General values apply unless you change them. The line shows the reading right now.",
+    limitsBookText: "Suggested by OpenPlantbook for {name}. The line shows the reading right now.",
+    limitsSkip: "No sensors chosen, so there is nothing to check here.",
+    finishNow: "Finish now",
+    addNow: "Add",
+    added: "\"{name}\" added",
+    cardPreview: "This is what the card looks like",
+    // Detail
+    tabNow: "Overview",
+    tabChart: "History",
+    tabLog: "Log",
+    tabCare: "Care",
+    tasks: "Tasks",
+    everyShort: "every {count} days",
+    everyDay: "every day",
+    earlier: "Add earlier care",
+    earlierTitle: "Add earlier care",
+    earlierWhat: "What",
+    earlierWhen: "When",
+    earlierBad: "Please choose a time in the past, at most three years ago",
+    noReadings: "This plant has no sensors. It follows its schedule.",
+    chartNone: "There is no history without a sensor.",
+    hours24: "24 h",
+    days7: "7 days",
+    days30: "30 days",
+    days365: "1 year",
+    chartText: "Green area: the good range of this plant. From the history of Home Assistant.",
+    chartEmpty: "Home Assistant has no readings for this period.",
+    chartOf: "History of {name}",
+    chartTable: "Show as table",
+    chartTime: "Time",
+    chartLow: "Lowest",
+    chartHigh: "Highest",
+    chartMean: "Average",
+    careNone: "There are no care tips for this plant.",
+    careSource: "From OpenPlantbook, maintained by its community. Without guarantee.",
+    care_watering: "Watering",
+    care_sunlight: "Light",
+    care_soil: "Soil",
+    care_fertilization: "Fertilizing",
+    care_pruning: "Pruning",
+    care_other: "More",
+    // Protokoll
+    logAll: "All",
+    logCare: "Care",
+    logProblems: "Problems",
+    logSent: "Notifications",
+    logEmpty: "Nothing here yet.",
+    logKept: "Entries are kept for one year.",
+    logUndo: "Undo",
+    undoTitle: "Undo this entry?",
+    undoText: "The entry disappears and the time before it applies again.",
+    log_added: "Added",
+    log_watered: "Watered",
+    log_fertilized: "Fertilized",
+    log_done: "{name} done",
+    logConfirmed: "confirmed by {count} readings",
+    log_wateredSensor: "Watered, detected by the soil moisture ({from} to {to})",
+    how_panel: "in the panel",
+    how_message: "in the notification",
+    how_entity: "by a button or automation",
+    how_todo: "in the to-do list",
+    logBy: "by {name}",
+    logEarlier: "added later",
+    log_start: "{reason}: {value}, target {side} {limit}",
+    log_startShort: "{reason}: {value}",
+    from: "from",
+    upTo: "up to",
+    log_end: "{reason}: over",
+    log_endValue: "{reason}: over, now {value}",
+    batteryWeak: "Battery weak",
+    log_lost: "No readings: {names}",
+    log_back: "Readings are back",
+    log_sent: "Notification to {names}",
+    log_sentPlain: "Notification sent",
+    tabPush: "Notifications",
+    hub: "Notifications",
+    hubPeople: "Recipients",
+    hubBasis: "Defaults",
+    hubTimes: "Times",
+    stepPush: "Notifications",
+    standard: "Default",
+    ownValues: "Own values",
+    adapt: "Customize",
+    toStandard: "Back to default",
+    change: "Change",
+    forHouse: "Applies to the whole house",
+    block_recipients: "Recipients",
+    block_rules: "When to notify",
+    block_repeat: "As long as the problem lasts",
+    block_text: "Text and picture",
+    nobody: "Nobody",
+    nobodyText: "Nobody gets notifications yet. Choose the recipients once for all plants, or only for this one with \"Customize\".",
+    setForAll: "Choose for all",
+    groupsOwn: "Own groups",
+    groupsOwnText: "Create once, choose for every plant",
+    groupsNone: "No group yet. Single phones can be chosen without a group.",
+    groupNew: "New group",
+    groupChange: "Change group",
+    groupHint: "e.g. Household",
+    groupGone: "Deleted group",
+    groupUnused: "Not used by any plant yet",
+    groupRemoveUsed: "It is also removed as a recipient from: {names}",
+    usedBy: "Used by: {names}",
+    needPhone: "Please choose at least one phone",
+    phones: "Phones",
+    phonesText: "Devices with the Home Assistant app",
+    phonesNone: "No phone found. Install the Home Assistant app on the phone, sign in and allow notifications.",
+    phoneOf: "Belongs to {name}",
+    phoneNobody: "User not clear: buttons have no effect",
+    targetGone: "No longer there. Tap to remove",
+    groupsNotify: "Notify groups and other services",
+    groupsNotifyText: "From Home Assistant, usable without buttons",
+    noButtons: "No buttons",
+    noButtonsShort: "No buttons: Home Assistant does not reveal who belongs to it",
+    noButtonsText: "Text and picture arrive here, but no buttons. If a phone is also chosen on its own, the message with buttons replaces the other one there. For buttons on all phones, create an own group.",
+    noButtonsWhy: "Home Assistant does not reveal which phones are in a notify group, so it is impossible to check who presses a button. For buttons, create an own group.",
+    chosenTwice: "Chosen twice: {names}. Only one message arrives anyway.",
+    onePlant: "1 plant",
+    manyPlants: "{count} plants",
+    ownOnes: "With own values: {names}",
+    basisText: "Applies to every plant without own settings.",
+    below: "Below {limit}",
+    above: "Above {limit}",
+    minimum: "minimum",
+    maximum: "maximum",
+    belowMin: "below minimum",
+    aboveMax: "above maximum",
+    belowOrAbove: "below minimum or above maximum",
+    atOnce: "at once",
+    afterDay: "after 1 day",
+    afterDays: "after {count} days",
+    afterHours: "after {count} h",
+    hoursUnit: "h",
+    reportAfter: "{name}: notify after",
+    report: "Notify",
+    batteryBelow: "Battery weak below",
+    batteryRule: "Battery below {value} %",
+    sensorLost: "Sensor fails",
+    lostRule: "Sensor stops reporting, {when}",
+    rulesNone: "Nothing is reported.",
+    rulesNoSensor: "Without a sensor, only the schedule reminds you.",
+    repeatOn: "Remind again",
+    repeatOnText: "Until you water, press \"Done\" or the value is right again. Failures and batteries are reported only once",
+    repeat_hours: "Every",
+    repeat_times: "At most",
+    timesUnit: "times",
+    repeatSays: "Again every {hours} h, at most {count} times",
+    repeatOnce: "Only one message",
+    notePreview: "This is the notification",
+    noteNoButtons: "Notify groups get it without buttons",
+    testSend: "Send test",
+    testText: "The test goes to the chosen recipients at once, without buttons and with the current draft.",
+    test: "Test",
+    testOf: "Test to {name}",
+    testSent: "Test handed over for {names}. If nothing arrives, check the notifications in the settings of the phone.",
+    testMissed: "Not reached: {names}. Is the Home Assistant app signed in there?",
+    testNobody: "No recipient is chosen.",
+    timesTitle: "Times",
+    timesAt: "Messages arrive at {times}.",
+    andTime: "{times} and {last}",
+    timesNow: "Messages arrive as soon as they are due.",
+    timesQuiet: "Quiet from {from} to {to}.",
+    whenText: "Applies to the whole house, so that several plants can be reported together.",
+    preferred: "Preferred times",
+    preferredText: "Messages wait until then",
+    timeNumber: "Time {number}",
+    timeAdd: "Time",
+    timeRemove: "Remove time",
+    urgent: "Report cold and heat at once",
+    urgentText: "Does not wait for the time, but for the end of the quiet hours",
+    quiet: "Quiet hours",
+    quietOn: "Send nothing at night",
+    quietText: "What piles up arrives once afterwards",
+    quietFrom: "Quiet from",
+    quietTo: "Quiet until",
+    bundle: "Combined message",
+    bundleOn: "Combine several plants",
+    bundleText: "From two plants on, there is one message on the phone instead of many",
+    snooze: "Remind me later",
+    snoozeText: "How long it stays quiet after the button in the message",
+    contentText: "Text of the notification",
+    contentHelp: "Write and insert pieces. Drag a piece to move it, tap it to see its value.",
+    contentPieces: "Insert piece",
+    contentAdd: "Insert {name}",
+    contentPlain: "The sentence that fits the problem",
+    contentOwn: "Own text",
+    contentReset: "Discard own text",
+    contentTooLong: "Too long: at most {count} characters. The last fitting version stays valid.",
+    contentMissing: "This plant does not have it right now. It is left out of the message along with its comma",
+    contentSentence: "Says the right thing for every problem, also for failures, batteries and tasks",
+    contentExample: "For example: {text}",
+    pieceRemove: "Remove {name}",
+    piece_sentence: "Fitting sentence",
+    piece_plant: "Plant",
+    piece_area: "Area",
+    piece_value: "Reading",
+    piece_target: "Target",
+    piece_watered: "Last watering",
+    sendImage: "Send the picture of the plant",
+    sendImageText: "The phone loads it through your Home Assistant address, pictures from OpenPlantbook directly from there",
+    withImage: "With picture",
+    withoutImage: "Without picture",
+    log_sentFailed: "Notification did not arrive",
+    logAgain: "Reminder",
+    logMissed: "not reached or no answer: {names}",
+    // Dashboard-Karte
+    cardName: "Plant",
+    cardPlant: "Plant",
+    cardText: "Shows a plant like in Open Plantbook Panel.",
+    cardEmpty: "There is no data for this plant right now.",
+    cardNone: "Add a plant in the \"Plants\" panel first.",
+    cardShow: "Display",
+    cardLikePanel: "Like in the panel",
+    cardOwn: "Only for this card",
+  },
+  de: {
+    title: "Pflanzen",
+    menu: "Menü öffnen",
+    close: "Schliessen",
+    cancel: "Abbrechen",
+    save: "Speichern",
+    saved: "Gespeichert",
+    remove: "Entfernen",
+    removed: "Entfernt",
+    apply: "Übernehmen",
+    ready: "Fertig",
+    back: "Zurück",
+    next: "Weiter",
+    discard: "Verwerfen",
+    discardTitle: "Änderungen verwerfen?",
+    discardText: "Was du geändert hast, geht verloren.",
+    search: "Suchen",
+    filter: "Filter",
+    filterAll: "Alle",
+    noHits: "Keine Treffer",
+    nothingToChoose: "Home Assistant hat hier noch nichts zur Auswahl.",
+    moreHits: "{count} weitere, bitte suchen",
+    showMore: "Mehr anzeigen",
+    missing: "{name} (nicht gefunden)",
+    less: "weniger",
+    more: "mehr",
+    never: "noch nie",
+    justNow: "gerade eben",
+    today: "heute",
+    yesterday: "gestern",
+    tomorrow: "morgen",
+    daysAgo: "vor {count} Tagen",
+    hoursAgo: "vor {count} Std.",
+    minutesAgo: "vor {count} Min.",
+    inDays: "in {count} Tagen",
+    overdue: "seit {count} Tagen fällig",
+    overdueOne: "seit gestern fällig",
+    emptyTitle: "Noch keine Pflanze",
+    emptyText: "Sensoren wählen, Grenzwerte prüfen, fertig. Ohne Sensor erinnert dich ein Zeitplan.",
+    emptyReader: "Ein Administrator kann hier Pflanzen hinzufügen.",
+    addFirst: "Erste Pflanze hinzufügen",
+    errorTitle: "Die Pflanzen liessen sich nicht laden",
+    retry: "Nochmals versuchen",
+    err_not_loaded: "Open Plantbook Panel läuft gerade nicht. Das Panel versucht es weiter.",
+    err_unknown_plant: "Diese Pflanze gibt es nicht mehr.",
+    err_unknown_area: "Diesen Bereich gibt es nicht mehr.",
+    err_unknown_group: "Diese Gruppe gibt es nicht mehr.",
+    err_conflict: "Das wurde inzwischen anderswo geändert. Nochmals speichern überschreibt es.",
+    err_cannot_undo: "Nur der jeweils letzte Eintrag lässt sich zurücknehmen.",
+    err_invalid_format: "Home Assistant hat einen Wert nicht angenommen.",
+    err_unauthorized: "Das dürfen nur Administratoren.",
+    err_too_large: "Dieses Bild ist grösser als 15 MB.",
+    err_not_a_picture: "Diese Datei lässt sich nicht als Bild lesen. Möglich sind JPEG, PNG, WebP und GIF.",
+    err_not_saved: "Das Bild liess sich nicht speichern. Ist auf dem Datenträger noch Platz?",
+    err_unknown: "Das hat nicht geklappt. Ist Home Assistant erreichbar?",
+    all: "Alle {count}",
+    needYou: "Brauchen dich {count}",
+    noData: "Ohne Messwerte {count}",
+    noArea: "Ohne Bereich",
+    add: "Pflanze hinzufügen",
+    order: "Ordnen",
+    move: "{name} verschieben",
+    openPlant: "{name} öffnen",
+    settingsOf: "Einstellungen: {name}",
+    newPlant: "Neue Pflanze",
+    m_moisture: "Bodenfeuchte",
+    m_conductivity: "Leitfähigkeit",
+    m_soil_temperature: "Bodentemperatur",
+    m_temperature: "Temperatur",
+    m_humidity: "Luftfeuchte",
+    m_illuminance: "Helligkeit",
+    m_co2: "CO₂",
+    battery: "Akku",
+    moisture_low: "Braucht Wasser",
+    moisture_high: "Zu nass",
+    conductivity_low: "Wenig Nährstoffe",
+    conductivity_high: "Zu viel Dünger",
+    soil_temperature_low: "Erde zu kalt",
+    soil_temperature_high: "Erde zu warm",
+    temperature_low: "Zu kalt",
+    temperature_high: "Zu warm",
+    humidity_low: "Luft zu trocken",
+    humidity_high: "Luft zu feucht",
+    illuminance_low: "Zu dunkel",
+    illuminance_high: "Zu hell",
+    co2_low: "CO₂ zu tief",
+    co2_high: "CO₂ zu hoch",
+    no_data: "Sensor meldet nichts",
+    waiting: "Wartet auf Messwerte",
+    allGood: "Alles gut",
+    fresh: "Gegossen",
+    bySchedule: "Nach Zeitplan",
+    isDue: "{name} fällig",
+    is_ok: "Im Soll",
+    is_low: "Unter Soll",
+    is_high: "Über Soll",
+    is_lost: "Keine Messwerte",
+    is_wait: "Wartet auf Messwerte",
+    is_idle: "Nicht beurteilt: dafür ist die Erde zu trocken",
+    task_water: "Giessen",
+    task_feed: "Düngen",
+    task_repot: "Umtopfen",
+    task_cut: "Zurückschneiden",
+    task_own: "Eigene Aufgabe",
+    done_water: "Gegossen",
+    done_feed: "Gedüngt",
+    done_repot: "Umgetopft",
+    done_cut: "Geschnitten",
+    done_own: "Erledigt",
+    doneToast: "{name}: notiert",
+    lastWatered: "Gegossen {when}",
+    neverWatered: "Noch nie gegossen",
+    nextTask: "{name} {when}",
+    settings: "Einstellungen",
+    tabLook: "Anzeige",
+    tabSensors: "Sensoren",
+    tabRemind: "Erinnerungen",
+    name: "Name",
+    nameHint: "z. B. Monstera am Fenster",
+    needName: "Bitte einen Namen eingeben",
+    area: "Bereich",
+    noSpecies: "Keine Art gewählt",
+    speciesSearch: "Art suchen",
+    speciesManual: "Von Hand eintragen",
+    bookHint: "Name oder lateinischer Name, z. B. monstera",
+    bookBusy: "Suche läuft",
+    bookLetters: "Ab {count} Buchstaben wird gesucht.",
+    bookKnown: "Bereits geladen, ohne neue Abfrage",
+    bookOne: "1 Art",
+    bookMany: "{count} Arten",
+    bookNothing: "Nichts gefunden. Der lateinische Name trifft am besten. Es geht auch ohne Art.",
+    bookNone: "Mit einem kostenlosen Konto bei OpenPlantbook suchst du hier Arten und übernimmst Bild, Grenzwerte und Pflegetipps. Ohne Konto gibst du sie selbst ein.",
+    bookEnter: "Mit OpenPlantbook verbinden",
+    bookHow: "Das öffnet die Integration in Home Assistant. Wähle dort im Menü mit den drei Punkten \"Neu konfigurieren\": Der Assistent erklärt jeden Schritt.",
+    bookLimit: "OpenPlantbook nimmt gerade keine Anfragen mehr an. Suchen ist wieder möglich ab {when}. Bereits geladene Arten und eigene Grenzwerte gehen weiterhin.",
+    bookNoLimits: "OpenPlantbook hat für diese Art keine Grenzwerte. Es gelten die allgemeinen.",
+    bookBack: "Zurück zur Suche",
+    bookCredit: "Daten und Bilder stammen von OpenPlantbook. Dies ist ein inoffizielles Projekt ohne Verbindung zu OpenPlantbook.",
+    picOther: "Bild einer anderen Art",
+    picOwnSpecies: "Bild der gewählten Art",
+    err_bad_login: "OpenPlantbook nimmt die Zugangsdaten nicht an. Gib in Home Assistant unter \"Geräte & Dienste\" neue ein.",
+    err_no_account: "Dafür braucht es ein Konto bei OpenPlantbook.",
+    err_rate_limited: "OpenPlantbook nimmt gerade keine Anfragen mehr an. Bitte später nochmals versuchen.",
+    err_offline: "OpenPlantbook ist nicht erreichbar.",
+    err_unknown_species: "OpenPlantbook kennt diese Art nicht mehr.",
+    speciesChange: "Art ändern",
+    speciesTitle: "Art",
+    speciesText: "Steht unter dem Namen. Beides leer lassen heisst: keine Art.",
+    speciesCommon: "Gebräuchlicher Name",
+    speciesLatin: "Lateinischer Name",
+    needLatin: "Bitte den lateinischen Namen eingeben",
+    pictureChange: "Bild ändern",
+    preview: "Vorschau",
+    removeTitle: "\"{name}\" entfernen?",
+    removeText: "Einstellungen, Protokoll und eigenes Bild werden gelöscht. Die Sensoren bleiben.",
+    pictureTitle: "Bild wählen",
+    picNone: "Keines",
+    picOwn: "Eigenes Foto",
+    picUrl: "Adresse",
+    picDrag: "Zum Verschieben des Ausschnitts ziehen",
+    picDrop: "Foto aufnehmen, aus der Galerie wählen oder hierher ziehen",
+    picChoose: "Foto wählen",
+    picCamera: "Aufnehmen",
+    picPrivacy: "Das Foto wird verkleinert und auf deinem Home Assistant gespeichert. Aufnahmeort und andere Zusatzdaten werden entfernt.",
+    picUrlText: "Adresse eines Bildes im Internet (https://…) oder in Home Assistant (/local/… oder /media/…).",
+    picUrlBad: "Die Adresse muss mit https://, /local/ oder /media/ beginnen.",
+    picNoneText: "Statt eines Fotos erscheint eine Zeichnung.",
+    soil: "Erde",
+    soilText: "Steckt im Topf",
+    room: "Raumklima",
+    roomText: "Darf von einem anderen Gerät kommen, z. B. vom Raumfühler",
+    fromDevice: "Aus Gerät übernehmen",
+    deviceSoil: "Gerät für die Erde",
+    deviceRoom: "Gerät für das Raumklima",
+    deviceText: "Übernimmt alle passenden Messwerte dieses Geräts. Jeden einzelnen kannst du danach ändern.",
+    noDevice: "Kein Gerät mit passenden Messwerten gefunden. Wähle die Sensoren einzeln.",
+    chooseSensor: "Sensor wählen",
+    noSensor: "Kein Sensor",
+    noSensorText: "Dieser Messwert wird nicht überwacht",
+    searchSensor: "Gerät, Sensor oder Bereich suchen",
+    sameArea: "Im gleichen Bereich: {name}",
+    otherAreas: "Andere Bereiche",
+    allAreas: "Alle Bereiche",
+    sensorMissing: "Sensor fehlt? Alle anzeigen",
+    noFit: "Kein passender Sensor gefunden.",
+    batteryText: "Auch mehrere: der schwächste zählt. Ob und wie er auf der Karte steht, wählst du unter \"Anzeige\".",
+    chooseBattery: "Akku wählen",
+    fromChosen: "Von den gewählten Sensoren",
+    others: "Weitere",
+    limits: "Grenzwerte",
+    limitsNone: "Zuerst einen Sensor wählen, dann erscheinen hier seine Grenzwerte.",
+    atLeast: "{name} mindestens",
+    atMost: "{name} höchstens",
+    originBook: "OpenPlantbook",
+    originOwn: "Eigener Wert",
+    originGeneral: "Allgemeiner Wert",
+    backTo: "Zurück auf {range}",
+    detectTitle: "Giessen erkennen",
+    detectText: "Steigt die Bodenfeuchte in kurzer Zeit deutlich an, gilt die Pflanze als gegossen",
+    detectPoints: "Ab einem Anstieg von",
+    detectConfirm: "Bestätigt durch",
+    detectReports: "Messwerte hintereinander",
+    detectCheck: "Der höhere Stand muss mindestens 10 Minuten halten. Fällt dazwischen ein Wert zurück, beginnt die Prüfung von vorn: Ausreisser zählen so nicht. Auch Herausziehen und Wiedereinstecken des Sensors zählt nicht. Schweigt der Sensor nach dem Anstieg, gilt die Pflanze nach 2 Stunden als gegossen.",
+    points: "Punkten",
+    layout: "Darstellung",
+    layout_full: "Ausführlich",
+    layout_compact: "Kompakt",
+    showImage: "Bild",
+    showImageText: "Foto der Pflanze zeigen",
+    showLatin: "Lateinischer Name",
+    showUnits: "Einheiten",
+    showUnitsText: "Hinter den Zahlen",
+    none: "Keiner",
+    values: "Werte und Reihenfolge",
+    valuesText: "Einschalten, was auf der Karte stehen soll. Am Griff ziehen ordnet.",
+    fact_watered: "Zuletzt gegossen",
+    fact_due: "Nächste Aufgabe",
+    factDueText: "Giessen, Düngen und weitere",
+    perRow: "Werte pro Zeile",
+    one: "Einer",
+    two: "Zwei",
+    battery_low: "Nur wenn schwach",
+    battery_always: "Symbol und Prozent",
+    battery_icon: "Nur Symbol",
+    battery_never: "Nie",
+    batteryChosen: "Gewählt: {names}",
+    batteryNone: "Noch kein Akku gewählt. Das geht unter \"Sensoren\".",
+    extras: "Zusätzliche Werte",
+    extrasText: "Beliebige andere Entitäten, z. B. die Pflanzenlampe oder ein Fenster.",
+    extraAdd: "Wert hinzufügen",
+    extraRemove: "{name} entfernen",
+    extraMax: "Höchstens zehn zusätzliche Werte",
+    groupSensor: "Sensoren",
+    groupOther: "Andere",
+    waterButton: "Knopf \"Gegossen\"",
+    water_due: "Wenn etwas fällig ist",
+    water_always: "Immer",
+    water_never: "Nie",
+    color: "Farbe",
+    colorNumber: "Farbe {number}",
+    schedule: "Nach Zeitplan",
+    scheduleText: "Auch ohne Sensor",
+    everyDays: "{name}: alle",
+    dayOne: "Tag",
+    dayMany: "Tage",
+    taskNext: "Nächstes Mal {when}, zuletzt {last}",
+    taskNew: "Beginnt heute",
+    taskName: "Name der Aufgabe",
+    taskNameHint: "z. B. Blätter abwischen",
+    taskRemove: "Aufgabe entfernen",
+    taskNone: "Noch keine Aufgabe",
+    taskSensor: "Diese Pflanze hat einen Bodenfeuchte-Sensor. Der Zeitplan erinnert zusätzlich, die Frist beginnt bei jedem erkannten Giessen neu.",
+    stepPlant: "Pflanze",
+    stepSensors: "Sensoren",
+    stepLimits: "Grenzwerte",
+    steps: "Schritte",
+    whichPlant: "Welche Pflanze ist es?",
+    whichPlantText: "Mit der Art kommen Bild, Grenzwerte und Pflegetipps von OpenPlantbook. Es geht auch ohne.",
+    sensorsText: "Alles freiwillig. Ohne Sensoren erinnert ein Zeitplan ans Giessen.",
+    limitsText: "Es gelten allgemeine Werte, bis du sie änderst. Der Strich zeigt den Messwert jetzt.",
+    limitsBookText: "Vorschlag von OpenPlantbook für {name}. Der Strich zeigt den Messwert jetzt.",
+    limitsSkip: "Keine Sensoren gewählt, darum gibt es hier nichts zu prüfen.",
+    finishNow: "Jetzt fertig",
+    addNow: "Hinzufügen",
+    added: "\"{name}\" hinzugefügt",
+    cardPreview: "So sieht die Karte aus",
+    tabNow: "Übersicht",
+    tabChart: "Verlauf",
+    tabLog: "Protokoll",
+    tabCare: "Pflege",
+    tasks: "Aufgaben",
+    everyShort: "alle {count} Tage",
+    everyDay: "jeden Tag",
+    earlier: "Nachtragen",
+    earlierTitle: "Pflege nachtragen",
+    earlierWhat: "Was",
+    earlierWhen: "Wann",
+    earlierBad: "Bitte einen Zeitpunkt in der Vergangenheit wählen, höchstens drei Jahre her",
+    noReadings: "Diese Pflanze hat keine Sensoren. Sie folgt ihrem Zeitplan.",
+    chartNone: "Ohne Sensor gibt es keinen Verlauf.",
+    hours24: "24 Std.",
+    days7: "7 Tage",
+    days30: "30 Tage",
+    days365: "1 Jahr",
+    chartText: "Grüne Fläche: der gute Bereich dieser Pflanze. Aus dem Verlauf von Home Assistant.",
+    chartEmpty: "Home Assistant hat für diesen Zeitraum keine Messwerte.",
+    chartOf: "Verlauf {name}",
+    chartTable: "Als Tabelle zeigen",
+    chartTime: "Zeit",
+    chartLow: "Tiefster Wert",
+    chartHigh: "Höchster Wert",
+    chartMean: "Durchschnitt",
+    careNone: "Für diese Pflanze gibt es keine Pflegetipps.",
+    careSource: "Aus OpenPlantbook, von dessen Gemeinschaft gepflegt. Ohne Gewähr.",
+    care_watering: "Giessen",
+    care_sunlight: "Licht",
+    care_soil: "Erde",
+    care_fertilization: "Düngen",
+    care_pruning: "Schneiden",
+    care_other: "Weiteres",
+    logAll: "Alle",
+    logCare: "Pflege",
+    logProblems: "Probleme",
+    logSent: "Mitteilungen",
+    logEmpty: "Hier steht noch nichts.",
+    logKept: "Einträge bleiben ein Jahr.",
+    logUndo: "Zurücknehmen",
+    undoTitle: "Diesen Eintrag zurücknehmen?",
+    undoText: "Der Eintrag verschwindet, und es gilt wieder der Zeitpunkt davor.",
+    log_added: "Hinzugefügt",
+    log_watered: "Gegossen",
+    log_fertilized: "Gedüngt",
+    log_done: "{name} erledigt",
+    logConfirmed: "bestätigt durch {count} Messwerte",
+    log_wateredSensor: "Gegossen, erkannt an der Bodenfeuchte ({from} auf {to})",
+    how_panel: "im Panel",
+    how_message: "in der Mitteilung",
+    how_entity: "über einen Knopf oder eine Automation",
+    how_todo: "in der Aufgabenliste",
+    logBy: "von {name}",
+    logEarlier: "nachgetragen",
+    log_start: "{reason}: {value}, Soll {side} {limit}",
+    log_startShort: "{reason}: {value}",
+    from: "ab",
+    upTo: "bis",
+    log_end: "{reason}: vorbei",
+    log_endValue: "{reason}: vorbei, jetzt {value}",
+    batteryWeak: "Akku schwach",
+    log_lost: "Keine Messwerte: {names}",
+    log_back: "Messwerte sind wieder da",
+    log_sent: "Mitteilung an {names}",
+    log_sentPlain: "Mitteilung verschickt",
+    tabPush: "Mitteilungen",
+    hub: "Mitteilungen",
+    hubPeople: "Empfänger",
+    hubBasis: "Standardwerte",
+    hubTimes: "Zeiten",
+    stepPush: "Mitteilungen",
+    standard: "Standard",
+    ownValues: "Eigene Werte",
+    adapt: "Anpassen",
+    toStandard: "Auf Standard",
+    change: "Ändern",
+    forHouse: "Gilt für das ganze Haus",
+    block_recipients: "Empfänger",
+    block_rules: "Wann melden",
+    block_repeat: "Solange das Problem besteht",
+    block_text: "Text und Bild",
+    nobody: "Niemand",
+    nobodyText: "Noch niemand bekommt Mitteilungen. Lege die Empfänger einmal für alle Pflanzen fest, oder nur für diese über \"Anpassen\".",
+    setForAll: "Für alle festlegen",
+    groupsOwn: "Eigene Gruppen",
+    groupsOwnText: "Einmal anlegen, bei jeder Pflanze wählen",
+    groupsNone: "Noch keine Gruppe. Einzelne Telefone lassen sich auch ohne Gruppe wählen.",
+    groupNew: "Neue Gruppe",
+    groupChange: "Gruppe ändern",
+    groupHint: "z. B. Haushalt",
+    groupGone: "Gelöschte Gruppe",
+    groupUnused: "Noch von keiner Pflanze verwendet",
+    groupRemoveUsed: "Sie wird auch als Empfänger entfernt bei: {names}",
+    usedBy: "Verwendet von: {names}",
+    needPhone: "Bitte mindestens ein Telefon wählen",
+    phones: "Telefone",
+    phonesText: "Geräte mit der Home Assistant App",
+    phonesNone: "Kein Telefon gefunden. Installiere die Home Assistant App auf dem Telefon, melde dich an und erlaube Mitteilungen.",
+    phoneOf: "Gehört {name}",
+    phoneNobody: "Benutzer nicht eindeutig: Knöpfe wirken nicht",
+    targetGone: "Nicht mehr vorhanden. Antippen zum Entfernen",
+    groupsNotify: "Notify-Gruppen und andere Dienste",
+    groupsNotifyText: "Aus Home Assistant, nutzbar ohne Knöpfe",
+    noButtons: "Ohne Knöpfe",
+    noButtonsShort: "Ohne Knöpfe: Home Assistant verrät nicht, wer dazugehört",
+    noButtonsText: "Hier kommen Text und Bild an, aber keine Knöpfe. Ist ein Telefon zusätzlich einzeln gewählt, ersetzt dort die Meldung mit Knöpfen die andere. Für Knöpfe auf allen Telefonen eine eigene Gruppe anlegen.",
+    noButtonsWhy: "Home Assistant gibt nicht preis, welche Telefone in einer Notify-Gruppe sind. Darum lässt sich nicht prüfen, wer auf einen Knopf drückt. Für Knöpfe eine eigene Gruppe anlegen.",
+    chosenTwice: "Doppelt gewählt: {names}. Es kommt trotzdem nur eine Meldung.",
+    onePlant: "1 Pflanze",
+    manyPlants: "{count} Pflanzen",
+    ownOnes: "Eigene Werte haben: {names}",
+    basisText: "Gilt für jede Pflanze, die nichts Eigenes eingestellt hat.",
+    below: "Unter {limit}",
+    above: "Über {limit}",
+    minimum: "Minimum",
+    maximum: "Maximum",
+    belowMin: "unter Minimum",
+    aboveMax: "über Maximum",
+    belowOrAbove: "unter Minimum oder über Maximum",
+    atOnce: "sofort",
+    afterDay: "nach 1 Tag",
+    afterDays: "nach {count} Tagen",
+    afterHours: "nach {count} Std.",
+    hoursUnit: "Std.",
+    reportAfter: "{name}: melden nach",
+    report: "Melden",
+    batteryBelow: "Akku schwach unter",
+    batteryRule: "Akku unter {value} %",
+    sensorLost: "Sensor fällt aus",
+    lostRule: "Sensor meldet nichts mehr, {when}",
+    rulesNone: "Es wird nichts gemeldet.",
+    rulesNoSensor: "Ohne Sensor wird nur nach Zeitplan erinnert.",
+    repeatOn: "Erneut erinnern",
+    repeatOnText: "Bis du giesst, \"Erledigt\" drückst oder der Wert wieder stimmt. Ausfall und Akku werden nur einmal gemeldet",
+    repeat_hours: "Alle",
+    repeat_times: "Höchstens",
+    timesUnit: "Mal",
+    repeatSays: "Alle {hours} Std. erneut, höchstens {count} Mal",
+    repeatOnce: "Nur eine Meldung",
+    notePreview: "So sieht die Mitteilung aus",
+    noteNoButtons: "Notify-Gruppen bekommen sie ohne Knöpfe",
+    testSend: "Test senden",
+    testText: "Der Test geht sofort an die gewählten Empfänger, ohne Knöpfe und mit dem jetzigen Entwurf.",
+    test: "Test",
+    testOf: "Test an {name}",
+    testSent: "Test übergeben an {names}. Kommt nichts an, prüfe die Mitteilungen in den Einstellungen des Telefons.",
+    testMissed: "Nicht erreicht: {names}. Ist die Home Assistant App dort angemeldet?",
+    testNobody: "Es ist kein Empfänger gewählt.",
+    timesTitle: "Uhrzeiten",
+    timesAt: "Meldungen kommen um {times}.",
+    andTime: "{times} und {last}",
+    timesNow: "Meldungen kommen, sobald sie fällig sind.",
+    timesQuiet: "Von {from} bis {to} ist Ruhe.",
+    whenText: "Gilt für das ganze Haus, damit mehrere Pflanzen zusammen gemeldet werden können.",
+    preferred: "Bevorzugte Uhrzeiten",
+    preferredText: "Meldungen warten bis dahin",
+    timeNumber: "Uhrzeit {number}",
+    timeAdd: "Uhrzeit",
+    timeRemove: "Uhrzeit entfernen",
+    urgent: "Kälte und Hitze sofort melden",
+    urgentText: "Wartet nicht auf die Uhrzeit, aber auf das Ende der Ruhezeit",
+    quiet: "Ruhezeit",
+    quietOn: "Nachts nichts senden",
+    quietText: "Was sich ansammelt, kommt danach einmal",
+    quietFrom: "Ruhe von",
+    quietTo: "Ruhe bis",
+    bundle: "Sammelmeldung",
+    bundleOn: "Mehrere Pflanzen zusammenfassen",
+    bundleText: "Ab zwei Pflanzen steht eine Meldung statt vieler auf dem Telefon",
+    snooze: "Später erinnern",
+    snoozeText: "So lange ist nach dem Knopf in der Meldung Ruhe",
+    contentText: "Text der Mitteilung",
+    contentHelp: "Schreiben und Bausteine einfügen. Ziehen verschiebt einen Baustein, antippen zeigt seinen Wert.",
+    contentPieces: "Baustein einfügen",
+    contentAdd: "{name} einfügen",
+    contentPlain: "Der Satz, der zum Problem passt",
+    contentOwn: "Eigener Text",
+    contentReset: "Eigenen Text verwerfen",
+    contentTooLong: "Zu lang: höchstens {count} Zeichen. Der letzte passende Stand bleibt gültig.",
+    contentMissing: "Gibt es bei dieser Pflanze gerade nicht. Fällt in der Meldung samt seinem Komma weg",
+    contentSentence: "Sagt zu jedem Problem das Passende, auch bei Ausfall, Akku und Aufgaben",
+    contentExample: "Zum Beispiel: {text}",
+    pieceRemove: "{name} entfernen",
+    piece_sentence: "Passender Satz",
+    piece_plant: "Pflanze",
+    piece_area: "Bereich",
+    piece_value: "Messwert",
+    piece_target: "Sollwert",
+    piece_watered: "Letzte Bewässerung",
+    sendImage: "Bild der Pflanze mitschicken",
+    sendImageText: "Das Telefon lädt es über deine Adresse von Home Assistant, Bilder von OpenPlantbook direkt von dort",
+    withImage: "Mit Bild",
+    withoutImage: "Ohne Bild",
+    log_sentFailed: "Mitteilung kam nicht an",
+    logAgain: "Erinnerung",
+    logMissed: "nicht erreicht oder ohne Antwort: {names}",
+    cardName: "Pflanze",
+    cardPlant: "Pflanze",
+    cardText: "Zeigt eine Pflanze wie in Open Plantbook Panel.",
+    cardEmpty: "Für diese Pflanze gibt es gerade keine Daten.",
+    cardNone: "Zuerst im Panel \"Pflanzen\" eine Pflanze hinzufügen.",
+    cardShow: "Anzeige",
+    cardLikePanel: "Wie im Panel",
+    cardOwn: "Nur für diese Karte",
+  },
+};
+
+function translate(language, key, values = {}) {
+  const lang = /^de(-|$)/i.test(language || "") ? "de" : "en";
+  return (STRINGS[lang][key] ?? key).replace(/\{(\w+)\}/g, (_match, name) => values[name] ?? "");
+}
+
+return { STRINGS, translate }; };
+__defs["metrics"] = async () => { // Messwerte, Zahlen, Einheiten und Zeiten: was Kachel, Fenster und Karte gemeinsam brauchen.
+const V = new URL("http://x/").search;
+const { translate } = await __mod("strings");
+
+const DAY = 86400000;
+// low, high, def: gleich wie METRICS in const.py (Test). from, to: Bereich der Regler, Werte darüber lassen sich eintippen
+const METRICS = {
+  moisture: { icon: "soil", unit: "%", color: "#2563eb", where: "soil", low: 0, high: 100, def: [20, 60], step: 1, from: 0, to: 100, digits: 1 },
+  conductivity: { icon: "bolt", unit: "μS/cm", color: "#a16207", where: "soil", low: 0, high: 20000, def: [350, 2000], step: 10, from: 0, to: 3000, digits: 0 },
+  soil_temperature: { icon: "soiltemp", unit: "°C", color: "#b45309", where: "soil", low: -40, high: 80, def: [12, 30], step: 0.5, from: -10, to: 45, digits: 1 },
+  temperature: { icon: "temp", unit: "°C", color: "#dc2626", where: "room", low: -40, high: 80, def: [15, 30], step: 0.5, from: -10, to: 45, digits: 1 },
+  humidity: { icon: "humid", unit: "%", color: "#0891b2", where: "room", low: 0, high: 100, def: [40, 80], step: 1, from: 0, to: 100, digits: 1 },
+  illuminance: { icon: "sun", unit: "lx", color: "#ca8a04", where: "room", low: 0, high: 200000, def: [1000, 30000], step: 10, from: 0, to: 100000, digits: 0 },
+  co2: { icon: "co2", unit: "ppm", color: "#64748b", where: "room", low: 0, high: 20000, def: [400, 1500], step: 10, from: 300, to: 3000, digits: 0 },
+};
+const NAMES = Object.keys(METRICS);
+const TASKS = { water: ["can", "#2563eb", 7], feed: ["feed", "#a16207", 30], repot: ["pot", "#b45309", 730], cut: ["cut", "#7c3aed", 180], own: ["check", "#0f766e", 14] };
+
+// Neue Pflanze: Anzeige ab Werk, gleich wie SHOW in settings.py (Test)
+const SHOW = {
+  layout: "full", image: true, latin: true, units: true, bars: 2, order: [...NAMES, "watered", "due"], hide: ["soil_temperature", "co2"],
+  battery: "low", water: "due", extra: [], color: "#3f8f4f",
+};
+const COLORS = ["#3f8f4f", "#0d9488", "#2563eb", "#9333ea", "#db2777", "#d97706", "#64748b"];
+const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+// Object.is für verschachtelte Werte: Reihenfolge der Schlüssel zählt nicht
+const sorted = (value) => (Array.isArray(value) ? value.map(sorted) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])])) : value);
+const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+
+// Zahlenformat aus dem Profil des Benutzers in Home Assistant
+const NUMBERS = { comma_decimal: "en-US", decimal_comma: "de", space_comma: "fr", quote_decimal: "de-CH", none: "en-US" };
+// Ein Formatierer kostet rund 0.1 ms. Nur für einen Durchgang behalten: die Zeitzone des Geräts kann wechseln
+const FORMATS = new Map();
+const cached = (key, make) => {
+  if (!FORMATS.size) queueMicrotask(() => FORMATS.clear());
+  if (!FORMATS.has(key)) FORMATS.set(key, make());
+  return FORMATS.get(key);
+};
+
+// hass ist eine Funktion, weil es bei jeder Änderung im Haus neu ist
+function localContext(hass) {
+  const locale = () => hass()?.locale || {};
+  const tag = () => locale().language || hass()?.language || "en";
+  const zone = () => (locale().time_zone === "server" ? hass().config?.time_zone : undefined);
+  const t = (key, values) => translate(tag(), key, values);
+  const date = (value, options) => cached(`${tag()}${zone()}${JSON.stringify(options)}`, () => new Intl.DateTimeFormat(tag(), { ...options, timeZone: zone() })).format(new Date(value));
+  // Fortlaufende Nummer des Kalendertags am Ort des Benutzers: "gestern" hängt nicht an 24 Stunden
+  const dayOf = (value) => Date.parse(`${cached(`day${zone()}`, () => new Intl.DateTimeFormat("sv", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: zone() })).format(new Date(value))}T00:00:00Z`) / DAY;
+  const number = (value, digits = 1) => {
+    const style = locale().number_format;
+    const lang = NUMBERS[style] || (style === "system" ? undefined : tag());
+    return cached(`n${lang}${style}${digits}`, () => new Intl.NumberFormat(lang, { maximumFractionDigits: digits, useGrouping: style !== "none" })).format(value);
+  };
+  const fahrenheit = (k) => METRICS[k].unit === "°C" && hass()?.config?.unit_system?.temperature === "°F";
+  const local = {
+    hass,
+    t, date, dayOf, number,
+    clock: (value) => date(value, { hour: "2-digit", minute: "2-digit", hour12: { 12: true, 24: false }[locale().time_format] }),
+    when: (value) => `${date(value, { day: "numeric", month: "short", year: dayOf(Date.now()) - dayOf(value) > 300 ? "numeric" : undefined })}, ${local.clock(value)}`,
+    ago(value) {
+      if (!value) return t("never");
+      const at = Date.parse(value);
+      if (Date.now() - at < 60000) return t("justNow");
+      const days = dayOf(Date.now()) - dayOf(at);
+      return days <= 0 ? t("today") : days === 1 ? t("yesterday") : t("daysAgo", { count: days });
+    },
+    // Tage bis zu einem Termin, negativ: überfällig
+    until: (value) => dayOf(value) - dayOf(Date.now()),
+    ahead(value) {
+      const days = local.until(value);
+      return days < -1 ? t("overdue", { count: -days }) : days === -1 ? t("overdueOne") : days === 0 ? t("today") : days === 1 ? t("tomorrow") : t("inDays", { count: days });
+    },
+    since(value) {
+      const minutes = Math.max(0, Math.round((Date.now() - Date.parse(value)) / 60000));
+      return minutes < 60 ? t("minutesAgo", { count: minutes }) : minutes < 1440 ? t("hoursAgo", { count: Math.round(minutes / 60) }) : t("daysAgo", { count: Math.round(minutes / 1440) });
+    },
+    // Gespeichert ist Temperatur immer in °C; gezeigt und eingegeben wird sie wie im Haus eingestellt
+    unit: (k) => (fahrenheit(k) ? "°F" : METRICS[k].unit),
+    shown: (k, value) => (fahrenheit(k) ? Math.round((value * 1.8 + 32) * 10) / 10 : value),
+    stored: (k, value) => (fahrenheit(k) ? Math.round(((value - 32) / 1.8) * 100) / 100 : value),
+    plain: (k, value) => (value === null || value === undefined ? "–" : number(local.shown(k, value), METRICS[k].digits)),
+    value: (k, value) => (value === null || value === undefined ? "–" : `${local.plain(k, value)}\u00a0${local.unit(k)}`),
+    range: (k, [min, max]) => `${local.plain(k, min)}–${local.plain(k, max)}\u00a0${local.unit(k)}`,
+    metric: (k) => t(`m_${k}`),
+    task: (task) => task.name || t(`task_${task.kind}`),
+  };
+  return local;
+}
+
+// Ein Wert direkt aus Home Assistant, in der Einheit des Messwerts; gleich wie number() in readings.py. k null: ein Akku in Prozent
+function read(hass, id, k) {
+  const state = hass.states[id];
+  if (!state || !state.state.trim()) return null;
+  return convert(k, Number(state.state), state.attributes.unit_of_measurement);
+}
+function convert(k, value, given = "") {
+  if (!Number.isFinite(value)) return null;
+  const unit = String(given || "").replace(/^[\u00b5u](?=S\/cm$)/, "\u03bc");
+  if (!k) return value >= 0 && value <= 100 ? value : null;
+  let now = value;
+  if (METRICS[k].unit === "°C") now = unit === "°F" ? (value - 32) / 1.8 : unit === "K" ? value - 273.15 : value;
+  if (k === "conductivity") now = value * ({ "mS/cm": 1000, "S/cm": 1000000 }[unit] || 1);
+  return now >= METRICS[k].low && now <= METRICS[k].high ? Math.round(now * 100) / 100 : null;
+}
+
+// Zustand einer Pflanze in Worten, das Wichtigste zuerst. tone bestimmt Farbe und Zeichen, act den Knopf
+function verdict(ctx, plant) {
+  const { t } = ctx;
+  if (plant.problems.length) {
+    const [first] = plant.problems;
+    const act = plant.problems.includes("moisture_low") ? "water" : plant.problems.includes("conductivity_low") ? "feed" : null;
+    const more = plant.problems.length - 1;
+    return { id: "problem", tone: first === "moisture_high" ? "wet" : "dry", icon: ["moisture_low", "moisture_high"].includes(first) ? "water" : "alert", text: `${t(first)}${more ? ` +${more}` : ""}`, act };
+  }
+  if (plant.lost.length) return { id: "lost", tone: "lost", icon: "offline", text: t("no_data") };
+  const due = plant.tasks.find((task) => task.due);
+  if (due) return { id: "due", tone: "dry", icon: TASKS[due.kind][0], text: t("isDue", { name: ctx.task(due) }), act: due.kind, task: due };
+  if (!plant.status) return { id: "wait", tone: "lost", icon: "clock", text: t("waiting") };
+  if (plant.readings.moisture?.is === "low" && plant.watered && Date.now() - Date.parse(plant.watered) < DAY / 2) return { id: "ok", tone: "ok", icon: "can", text: t("fresh") };
+  return { id: "ok", tone: "ok", icon: "check", text: t(Object.keys(plant.readings).length ? "allGood" : "bySchedule") };
+}
+
+// Der Entwurf einer Pflanze, wie ihn der Server beschreiben würde: für die Vorschau, solange nichts gespeichert ist
+function preview(ctx, draft, { live = null, area = null, house } = {}) {
+  const hass = ctx.hass();
+  const rules = draft.own.rules || house.defaults.rules;
+  const readings = {};
+  for (const [k, entity] of Object.entries(draft.sensors)) {
+    const [min, max] = draft.limits[k] || METRICS[k].def;
+    const known = live?.readings[k];
+    const value = known?.entity === entity && known.is !== "wait" ? known.value : read(hass, entity, k);
+    readings[k] = { entity, value, min, max, is: value === null ? "lost" : value < min ? "low" : value > max ? "high" : "ok" };
+  }
+  const { moisture, conductivity } = readings;
+  if (conductivity && moisture && ["low", "high"].includes(conductivity.is) && !(moisture.value >= moisture.min + 10)) conductivity.is = "idle";
+  const battery = draft.battery.map((entity) => ({ entity, value: read(hass, entity, null) }));
+  const problems = NAMES.filter((k) => ["low", "high"].includes(readings[k]?.is) && rules[k][readings[k].is]).map((k) => `${k}_${readings[k].is}`);
+  const lost = Object.keys(readings).filter((k) => readings[k].is === "lost");
+  const tasks = draft.tasks.map((task) => {
+    const last = live?.tasks.find((x) => x.id === task.id)?.last || new Date().toISOString();
+    const next = new Date(Date.parse(last) + task.every * DAY).toISOString();
+    return { ...task, last, next, due: ctx.until(next) <= 0 };
+  }).sort((a, b) => a.next.localeCompare(b.next));
+  return {
+    id: live?.id, name: draft.name || ctx.t("newPlant"), area_id: area, area: hass.areas?.[area]?.name || null, species: draft.species, picture: draft.picture, show: draft.show, readings, battery,
+    weak: battery.some((b) => b.value !== null && b.value < rules.battery.below), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks,
+    watered: live?.watered || null, fertilized: live?.fertilized || null,
+  };
+}
+
+return { DAY, METRICS, NAMES, TASKS, SHOW, COLORS, newId, same, localContext, read, convert, verdict, preview }; };
+// Mockup: Zeiten pro Person und Meldungen pro Pflanze. Alle Daten sind erfunden, nichts wird gespeichert oder gesendet.
+const [{ h, icon, button, iconButton, badge, toggle, chips, stepper, tabs, openDialog, toast }, { STYLES }, { METRICS }, { translate }] = await Promise.all(["ui", "styles", "metrics", "strings"].map(__mod));
+const t = (key, values) => { const own = { less: "weniger", more: "mehr", close: "Schliessen" }[key]; return own || translate("de", key, values); };
+const query = new URLSearchParams(location.search);
+if (query.get("theme")) document.documentElement.dataset.theme = query.get("theme");
+
+const CSS = `
+.home { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; color: var(--pb-text); }
+.home h1 { margin: 0 0 6px; font-size: 24px; } .home h2 { margin: 26px 0 10px; font-size: 17px; }
+.day { position: relative; height: 26px; margin-top: 10px; }
+.day i { position: absolute; top: 4px; height: 8px; border-radius: 4px; background: var(--pb-soft); }
+.day .night { background: color-mix(in srgb, #6366f1 38%, var(--pb-card)); }
+.day b { position: absolute; top: 0; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--pb-accent); border: 3px solid var(--pb-card); box-sizing: border-box; }
+.day span { position: absolute; top: 15px; transform: translateX(-50%); color: var(--pb-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.day.now i:first-child { background: color-mix(in srgb, var(--pb-accent) 45%, var(--pb-card)); }
+.person { flex-wrap: wrap; } .person > .day { flex: 0 0 100%; margin: 2px 0 4px; }
+.sum { padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--pb-accent) 10%, var(--pb-card)); line-height: 1.5; margin: 12px 0; }
+.watch { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; }
+.watch .pb-tx b { font-weight: 500; } .watch.off :is(.pb-badge, .pb-tx) { opacity: .6; }
+.item + .item { border-top: 1px solid var(--pb-line); }
+.detail { padding: 4px 0 14px 48px; display: grid; gap: 12px; } .detail .pb-ch { margin-bottom: 6px; }
+.pb-origin { white-space: nowrap; }
+.inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.inline .pb-input { width: 146px; } .inline .t { display: inline-flex; align-items: center; }
+@media (max-width: 600px) { .detail { padding-left: 0; } .watch .pb-origin:not(.pb-own) { display: none; } }
+`;
+const host = document.createElement("pb-mock");
+const dark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+host.style.colorScheme = dark() ? "dark" : "light";
+document.body.prepend(host);
+const root = host.attachShadow({ mode: "open" });
+root.append(h("style", {}, STYLES + CSS));
+
+const slot = (make) => { const el = h("div"); const draw = () => el.replaceChildren(...[make(draw)].flat(Infinity).filter(Boolean)); draw(); return el; };
+const line = (left, title, text, ...right) => h("div", { class: "pb-line" }, left, h("div", { class: "pb-tx" }, h("b", {}, title), text && h("span", { class: "pb-sub" }, text)), ...right);
+const block = (title, text, ...body) => h("div", { class: "pb-blockcard" }, h("div", { class: "pb-bh" }, h("h3", {}, title), text && h("span", { class: "pb-sub" }, text)), ...body);
+const info = (text, amber) => h("div", { class: `pb-info2${amber ? " pb-amber" : ""}` }, icon(amber ? "alert" : "info"), h("div", {}, text));
+const origin = (own, text) => h("span", { class: `pb-origin${own ? " pb-own" : ""}` }, icon(own ? "pen" : "check", 14), text);
+
+/* ---------- Zeiten ---------- */
+const all = { fixed: true, at: ["09:00", "18:00"], urgent: true, bundle: true, quiet: true, from: "21:30", to: "07:30" };
+const people = [
+  { id: "anna", name: "Anna", phones: "iPhone Anna", own: { fixed: true, at: ["08:00", "18:00"], urgent: false, bundle: true, quiet: true, from: "21:30", to: "07:30" } },
+  { id: "ben", name: "Ben", phones: "Pixel Ben, Tablet Küche", own: null },
+  { id: "lea", name: "Lea", phones: "iPhone Lea", own: { fixed: false, at: ["12:00"], urgent: true, bundle: true, quiet: true, from: "22:00", to: "10:00" } },
+];
+const words = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} und ${list.at(-1)}`);
+const short = (x) => [x.fixed ? `Um ${words(x.at)}` : "Sobald etwas fällig ist", x.bundle ? "alles in einer Meldung" : "jede Pflanze einzeln"].join(", ");
+const long = (x) => (x.fixed
+  ? `${x.at.length === 1 ? "Einmal" : `${x.at.length}-mal`} am Tag, um ${words(x.at)}. ${x.urgent ? "Kälte und Hitze kommen sofort." : "Dazwischen kommt nichts, auch nicht bei Kälte und Hitze."} Ist nichts fällig, kommt keine Meldung.`
+  : `Jede Meldung kommt, sobald sie fällig ist${x.quiet ? `, aber nicht zwischen ${x.from} und ${x.to}` : ""}.`);
+const part = (clock) => { const [a, b] = clock.split(":").map(Number); return ((a * 60 + b) / 1440) * 100; };
+const inQuiet = (x, at) => x.quiet && (x.from > x.to ? at >= x.from || at < x.to : at >= x.from && at < x.to);
+const day = (x) => h("div", { class: `day${x.fixed ? "" : " now"}`, "aria-hidden": "true" }, h("i", { style: "left:0;right:0" }),
+  x.quiet && (x.from > x.to ? [h("i", { class: "night", style: `left:0;width:${part(x.to)}%` }), h("i", { class: "night", style: `left:${part(x.from)}%;right:0` })] : h("i", { class: "night", style: `left:${part(x.from)}%;width:${part(x.to) - part(x.from)}%` })),
+  x.fixed && x.at.map((at) => [h("b", { style: `left:${part(at)}%` }), h("span", { style: `left:${part(at)}%` }, at)]));
+const clock = (value, label, set) => h("input", { type: "time", class: "pb-input", "aria-label": label, value, required: true, onchange: (e) => { if (e.target.value) set(e.target.value); else e.target.value = value; } });
+const nextTime = (x) => ["08:00", "18:00", "12:00", "15:00", "20:00", "10:00"].find((at) => !x.at.includes(at)) || "11:00";
+
+// Die Einstellungen selbst: gleich für den Standard und für eine Person
+const timesEdit = (x, redraw) => [
+  h("div", { class: "sum", role: "status" }, long(x)),
+  block("Wann melden", "", chips({ label: "Wann melden", value: x.fixed ? "fixed" : "now", items: [{ id: "fixed", label: "Zu festen Zeiten", iconName: "clock" }, { id: "now", label: "Sofort", iconName: "bell" }], onChange: (v) => { x.fixed = v === "fixed"; redraw(); } }),
+    x.fixed && h("div", { style: "margin-top:12px" }, x.at.map((at, i) => h("div", { class: "pb-times" }, clock(at, `Uhrzeit ${i + 1}`, (now) => { x.at[i] = now; x.at = [...new Set(x.at)].sort(); redraw(); }), x.at.length > 1 && iconButton("trash", `${at} entfernen`, () => { x.at.splice(i, 1); redraw(); }))),
+      h("div", { class: "pb-actions" }, button("Uhrzeit hinzufügen", { iconName: "plus", "data-key": "addtime", onclick: () => { x.at = [...x.at, nextTime(x)].sort(); redraw(); } }))),
+    x.fixed && x.at.some((at) => inQuiet(x, at)) && info(`${words(x.at.filter((at) => inQuiet(x, at)))} liegt in der Ruhezeit. Diese Meldung kommt erst um ${x.to}.`, true),
+    x.fixed && line(badge("temp", "#dc2626"), "Kälte und Hitze trotzdem sofort", "Aus: auch das wartet auf die nächste Uhrzeit", toggle("Kälte und Hitze trotzdem sofort", x.urgent, (v) => { x.urgent = v; redraw(); }, { "data-key": "urgent" }))),
+  block("Sammelmeldung", "", line(badge("list"), "Mehrere Pflanzen zusammenfassen", "Eine Meldung mit allem, was fällig ist", toggle("Mehrere Pflanzen zusammenfassen", x.bundle, (v) => { x.bundle = v; redraw(); }))),
+  block("Ruhezeit", "", line(badge("moon", "#6366f1"), "Nachts nichts senden", "Was sich ansammelt, kommt danach einmal", toggle("Nachts nichts senden", x.quiet, (v) => { x.quiet = v; redraw(); })),
+    x.quiet && h("div", { class: "pb-times" }, clock(x.from, "Ruhe von", (v) => { x.from = v; redraw(); }), h("span", {}, "–"), clock(x.to, "Ruhe bis", (v) => { x.to = v; redraw(); }))),
+];
+const ownSwitch = (person, redraw) => chips({ label: "Zeiten", value: person.own ? "own" : "all", items: [{ id: "all", label: "Wie Standard" }, { id: "own", label: "Eigene Zeiten" }], onChange: (v) => { person.own = v === "own" ? structuredClone(all) : null; redraw(); } });
+
+const openTimes = (title, target, person, done) => {
+  const dialog = openDialog(root, t, {
+    title, small: true, onClose: done, footer: [button("Fertig", { iconName: "check", primary: true, onclick: () => dialog.close() })],
+    body: slot((redraw) => [person && ownSwitch(person, redraw), person && !person.own ? [h("div", { class: "sum" }, long(all)), h("p", { class: "pb-sub pb-lead" }, "Gilt der Standard, ändert sich diese Person mit, wenn du ihn änderst.")] : timesEdit(person ? person.own : target, redraw)]),
+  });
+};
+const later = () => block("Später erinnern", "So lange ist nach dem Knopf in der Meldung Ruhe", stepper(t, { label: "Später erinnern", value: 3, min: 1, max: 72, step: 6, unit: "Stunden", onChange: () => {} }));
+const timesA = () => slot((redraw) => [
+  h("p", { class: "pb-sub pb-lead" }, "Jede Person bekommt ihre Meldungen zu ihren Zeiten. Wer nichts Eigenes hat, folgt dem Standard."),
+  h("button", { type: "button", class: "pb-group2 person", "data-person": "all", onclick: () => openTimes("Standard für alle", all, null, redraw) }, badge("group"), h("span", { class: "pb-tx" }, h("b", {}, "Standard für alle"), h("span", { class: "pb-sub" }, short(all))), icon("next"), day(all)),
+  h("div", { class: "pb-grouphead" }, h("h3", {}, "Personen", h("span", {}, "Alle, die ein Telefon mit der Home Assistant App haben"))),
+  people.map((person) => h("button", { type: "button", class: "pb-group2 person", "data-person": person.id, onclick: () => openTimes(person.name, null, person, redraw) }, badge("phone"),
+    h("span", { class: "pb-tx" }, h("b", {}, person.name), h("span", { class: "pb-sub" }, short(person.own || all)), h("span", { class: "pb-sub" }, person.phones)), origin(!!person.own, person.own ? "Eigene" : "Standard"), icon("next"), day(person.own || all))),
+  info("Notify-Gruppen aus Home Assistant bekommen die Meldungen nach dem Standard. Wer darin ist, lässt sich nicht auslesen."), h("div", { style: "height:12px" }), later(),
+]);
+const timesB = () => slot((redraw) => {
+  const card = (name, sub, x, person) => block(name, sub, person && ownSwitch(person, redraw), (!person || person.own) && [
+    h("div", { class: "inline" }, chips({ label: `${name}: wann melden`, value: x.fixed ? "fixed" : "now", items: [{ id: "fixed", label: "Feste Zeiten" }, { id: "now", label: "Sofort" }], onChange: (v) => { x.fixed = v === "fixed"; redraw(); } })),
+    x.fixed && h("div", { class: "inline" }, x.at.map((at, i) => h("span", { class: "t" }, clock(at, `Uhrzeit ${i + 1}`, (now) => { x.at[i] = now; x.at = [...new Set(x.at)].sort(); redraw(); }), x.at.length > 1 && iconButton("trash", `${at} entfernen`, () => { x.at.splice(i, 1); redraw(); }))), iconButton("plus", "Uhrzeit hinzufügen", () => { x.at = [...x.at, nextTime(x)].sort(); redraw(); })),
+    x.fixed && line(badge("temp", "#dc2626"), "Kälte und Hitze trotzdem sofort", "", toggle("Kälte und Hitze trotzdem sofort", x.urgent, (v) => { x.urgent = v; })),
+    line(badge("list"), "Mehrere Pflanzen zusammenfassen", "", toggle("Mehrere Pflanzen zusammenfassen", x.bundle, (v) => { x.bundle = v; })),
+    line(badge("moon", "#6366f1"), "Nachts nichts senden", x.quiet && `${x.from} bis ${x.to}`, toggle("Nachts nichts senden", x.quiet, (v) => { x.quiet = v; redraw(); })),
+  ]);
+  return [h("p", { class: "pb-sub pb-lead" }, "Jede Person bekommt ihre Meldungen zu ihren Zeiten."), card("Standard für alle", "", all, null), people.map((person) => card(person.name, person.phones, person.own, person))];
+});
+
+/* ---------- Pflanze ---------- */
+const N = "\u00a0";
+const standard = () => ({ moisture: { on: true, low: true, high: true, hours: 2 }, conductivity: { on: true, low: true, high: false, hours: 24 }, temperature: { on: true, low: true, high: true, hours: 1 }, humidity: { on: false, low: true, high: true, hours: 24 }, battery: { on: true }, lost: { on: true }, water: { on: true }, feed: { on: true } });
+const rules = standard();
+rules.temperature.on = false;
+const LIMITS = { moisture: [`20${N}%`, `60${N}%`], conductivity: [`350${N}μS/cm`, `2000${N}μS/cm`], temperature: [`15${N}°C`, `30${N}°C`], humidity: [`40${N}%`, `80${N}%`] };
+const NAME = { moisture: "Bodenfeuchte", conductivity: "Leitfähigkeit", temperature: "Temperatur", humidity: "Luftfeuchte", battery: "Batterie schwach", lost: "Sensor ausgefallen", water: "Giessen nach Zeitplan", feed: "Düngen nach Zeitplan" };
+const LOOK = { battery: ["batteryalert", "#d97706"], lost: ["offline", "#64748b"], water: ["can", "#2563eb"], feed: ["feed", "#a16207"] };
+const look = (k) => LOOK[k] || [METRICS[k].icon, METRICS[k].color];
+const says = (k) => {
+  const r = rules[k];
+  if (!r.on) return "Keine Meldung";
+  if (LIMITS[k]) return `${[r.low && `unter ${LIMITS[k][0]}`, r.high && `über ${LIMITS[k][1]}`].filter(Boolean).join(" oder ")}, ${r.hours ? `nach ${r.hours} Std.` : "sofort"}`;
+  return { battery: `Unter 15${N}%`, lost: "Nach 12 Std. ohne Wert", water: "Alle 7 Tage", feed: "Alle 30 Tage" }[k];
+};
+const isOwn = (k) => JSON.stringify(rules[k]) !== JSON.stringify(standard()[k]);
+let opened = null;
+const detail = (k, redraw) => h("div", { class: "detail" },
+  h("div", {}, h("div", { class: "pb-ch" }, "Melden, wenn der Wert"), chips({ label: "Melden, wenn der Wert", multi: true, value: ["low", "high"].filter((s) => rules[k][s]), items: [{ id: "low", label: `unter ${LIMITS[k][0]}` }, { id: "high", label: `über ${LIMITS[k][1]}` }], onChange: (v) => { rules[k].low = v.includes("low"); rules[k].high = v.includes("high"); rules[k].on = v.length > 0; if (!v.length) { rules[k].low = rules[k].high = true; } redraw(); } })),
+  h("div", {}, h("div", { class: "pb-ch" }, "Erst melden nach"), stepper(t, { label: "Erst melden nach", value: rules[k].hours, min: 0, max: 336, step: 6, unit: "Stunden", onChange: (n) => { rules[k].hours = n; redraw(); } })),
+  isOwn(k) && h("div", { class: "pb-actions" }, button("Auf Standard zurücksetzen", { iconName: "restore", onclick: () => { rules[k] = standard()[k]; redraw(); } })));
+const watch = (k, redraw) => h("div", { class: "item" }, h("div", { class: `watch${rules[k].on ? "" : " off"}`, "data-watch": k }, badge(...look(k)), h("div", { class: "pb-tx" }, h("b", {}, NAME[k]), h("span", { class: "pb-sub" }, says(k))),
+  origin(isOwn(k), isOwn(k) ? "Eigen" : "Standard"), LIMITS[k] && rules[k].on && iconButton("pen", `${NAME[k]}: Einzelheiten`, () => { opened = opened === k ? null : k; redraw(); }, { "data-key": `more:${k}`, "aria-expanded": String(opened === k) }),
+  toggle(NAME[k], rules[k].on, (v) => { rules[k].on = v; redraw(); }, { "data-key": `on:${k}` })), LIMITS[k] && rules[k].on && opened === k && detail(k, redraw));
+const lead = () => h("p", { class: "pb-sub pb-lead" }, "Nur was hier an ist, kommt auf die Telefone. Im Panel bleibt ein Problem immer sichtbar.");
+const [VALUES, OTHERS] = [Object.keys(LIMITS), Object.keys(LOOK)];
+const others = () => [block("Empfänger", "", line(badge("group"), "Familie", "iPhone Anna, Pixel Ben", origin(false, "Standard"))), block("Zeiten", "", line(badge("clock"), "Anna um 08:00 und 18:00, Ben um 09:00 und 18:00", "Einstellen unter Mitteilungen > Zeiten"))];
+const plantA = () => slot((redraw) => [lead(), block("Messwerte", "", VALUES.map((k) => watch(k, redraw))), block("Sensoren und Zeitplan", "", OTHERS.map((k) => watch(k, redraw))), others()]);
+const plantB = () => slot((redraw) => {
+  const group = (keys) => chips({ label: "Melden", multi: true, value: keys.filter((k) => rules[k].on), items: keys.map((k) => ({ id: k, label: NAME[k], iconName: look(k)[0] })), onChange: (v) => { keys.forEach((k) => { rules[k].on = v.includes(k); }); redraw(); } });
+  const on = VALUES.filter((k) => rules[k].on);
+  return [lead(), block("Was gemeldet wird", "Antippen schaltet an und aus", group(VALUES), h("div", { style: "height:10px" }), group(OTHERS)),
+    block("Ab wann", "", on.length ? on.map((k) => line(badge(...look(k)), NAME[k], says(k), iconButton("pen", `${NAME[k]}: Einzelheiten`, () => { opened = opened === k ? null : k; redraw(); }))) : h("p", { class: "pb-sub pb-lead" }, "Kein Messwert wird gemeldet."), on.includes(opened) && detail(opened, redraw)), others()];
+});
+
+/* ---------- Allgemein: Übersetzen mit KI ---------- */
+const ai = { on: true, entity: "" };
+const general = () => slot((redraw) => [
+  block("Pflegetipps übersetzen", "", line(badge("text", "#7c3aed"), "Mit KI auf Deutsch übersetzen", "OpenPlantbook liefert die Tipps auf Englisch", toggle("Mit KI übersetzen", ai.on, (v) => { ai.on = v; redraw(); }, { "data-key": "ai" })),
+    ai.on && [
+      h("label", { class: "pb-field" }, h("span", { class: "pb-ch" }, "Welche KI"), h("select", { class: "pb-select pb-wide", "aria-label": "Welche KI", onchange: (e) => { ai.entity = e.target.value; } }, [["", "Standard von Home Assistant"], ["a", "Google AI Task"], ["b", "Ollama AI Task (lokal)"]].map(([value, name]) => h("option", { value, ...(value === ai.entity && { selected: true }) }, name)))),
+      info("Jede Art wird einmal übersetzt und dann behalten. Gesendet werden nur der Name der Art und ihre Tipps. Je nach KI kostet das etwas."),
+      h("div", { class: "pb-actions" }, button("5 Arten jetzt übersetzen", { iconName: "sync", "data-key": "translate", onclick: () => toast(root, "Mockup: nichts gesendet") })),
+    ]),
+  block("OpenPlantbook", "", line(badge("link"), "Verbunden", "Ändern unter Einstellungen > Geräte & Dienste")),
+]);
+const CARE = [
+  ["can", "Giessen", "Likes wet envs; sprays water for moisture; reduce watering in winter.", "Mag es feucht. Für mehr Luftfeuchte mit Wasser besprühen. Im Winter weniger giessen."],
+  ["sun", "Licht", "Relatively shade-tolerant, prefers half-shade; leaves stay fresh and green in winter with some sun.", "Verträgt Schatten, mag am liebsten Halbschatten. Mit etwas Sonne bleiben die Blätter auch im Winter frisch und grün."],
+  ["soil", "Erde", "Peat mixed with coarse sand or hydroponics", "Torf mit grobem Sand gemischt oder Hydrokultur."],
+  ["feed", "Düngen", "Dilute fertilizers as instructed; apply once every 15 days from April to September.", "Dünger nach Anleitung verdünnen. Von April bis September alle 15 Tage düngen."],
+  ["cut", "Schneiden", "Timely remove dead andyellowish leaves.", "Welke und gelbe Blätter bald entfernen."],
+];
+let original = false;
+const care = () => slot((redraw) => [CARE.map(([sign, title, en, de]) => h("div", { class: "pb-care" }, icon(sign), h("div", {}, h("b", {}, title), h("div", {}, original ? en : de)))),
+  h("p", { class: "pb-sub pb-lead" }, `${original ? "Original aus OpenPlantbook." : "Aus OpenPlantbook, mit KI übersetzt."} Ohne Gewähr.`),
+  h("div", { class: "pb-actions" }, button(original ? "Übersetzung anzeigen" : "Original anzeigen", { iconName: "text", "data-key": "original", onclick: () => { original = !original; redraw(); } }))]);
+
+/* ---------- Fenster und Auswahl ---------- */
+const bar = (items, value) => h("div", { class: "pb-tabs" }, tabs(items.map(([id, iconName, label]) => ({ id, iconName, label })), value, () => toast(root, "Im Mockup ist nur dieser Reiter gezeichnet")));
+const view = (title, body, items, value) => { const dialog = openDialog(root, t, { title, body: h("div", { class: "pb-pane" }, body), bar: bar(items, value), footer: [button("Abbrechen", { iconName: "close", onclick: () => dialog.close() }), button("Speichern", { iconName: "check", primary: true, onclick: () => { dialog.close(); toast(root, "Mockup: nichts gespeichert"); } })] }); };
+const HUB = [["people", "group", "Empfänger"], ["basis", "bell", "Standard"], ["times", "clock", "Zeiten"]];
+const PLANT = [["look", "eye", "Anzeige"], ["sens", "soil", "Sensoren"], ["push", "bell", "Mitteilungen"], ["tasks", "repeat", "Erinnerungen"]];
+const ALL = [...HUB, ["general", "cog", "Allgemein"]];
+const DETAIL = [["now", "leaf", "Übersicht"], ["chart", "chart", "Verlauf"], ["log", "history", "Protokoll"], ["care", "info", "Pflege"]];
+const VIEWS = {
+  "general-a": ["A Ein Fenster für alles", "Das Zahnrad ersetzt die Glocke, \"Allgemein\" ist der vierte Reiter. Empfehlung", () => view("Einstellungen", general(), ALL, "general")],
+  "general-b": ["B Eigenes Fenster", "Zahnrad zusätzlich neben der Glocke", () => { const dialog = openDialog(root, t, { title: "Einstellungen", small: true, body: general(), footer: [button("Speichern", { iconName: "check", primary: true, onclick: () => dialog.close() })] }); }],
+  care: ["Reiter Pflege", "So sieht der übersetzte Text aus", () => { openDialog(root, t, { title: "Monstera", look: { color: "#3f8f4f", symbol: "leaf", where: "Monstera deliciosa · Küche" }, bar: bar(DETAIL, "care"), body: h("div", { class: "pb-pane" }, care()) }); }],
+  "times-a": ["A Liste der Personen", "Kurz und übersichtlich, Antippen öffnet die Zeiten. Empfehlung", () => view("Mitteilungen", timesA(), HUB, "times")],
+  "times-b": ["B Alles auf einer Seite", "Alles sofort sichtbar, wird mit jeder Person länger", () => view("Mitteilungen", timesB(), HUB, "times")],
+  "plant-a": ["A Schalter je Messwert", "Man sieht bei jedem Schalter, wann er meldet. Empfehlung", () => view("Monstera", plantA(), PLANT, "push")],
+  "plant-b": ["B Knöpfe zum Antippen", "Am schnellsten, die Einzelheiten stehen darunter", () => view("Monstera", plantB(), PLANT, "push")],
+};
+const pick = (key) => h("button", { type: "button", class: "pb-group2", "data-view": key, onclick: VIEWS[key][2] }, badge({ times: "clock", general: "cog" }[key.split("-")[0]] || "leaf"), h("span", { class: "pb-tx" }, h("b", {}, VIEWS[key][0]), h("span", { class: "pb-sub" }, VIEWS[key][1])), icon("next"));
+root.append(h("div", { class: "home" }, h("h1", {}, "Mockup: Zeiten, Meldungen, Übersetzen"), h("p", { class: "pb-sub" }, "Alle Daten sind erfunden. Es wird nichts gespeichert und nichts gesendet."),
+  h("h2", {}, "Zeiten pro Person"), ["times-a", "times-b"].map(pick), h("h2", {}, "Was eine Pflanze meldet"), ["plant-a", "plant-b"].map(pick), h("h2", {}, "Pflegetipps übersetzen"), ["general-a", "general-b", "care"].map(pick)));
+VIEWS[query.get("view")]?.[2]();
+document.body.dataset.ready = "";
+
+</script></body></html>
