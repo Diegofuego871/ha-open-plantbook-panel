@@ -540,3 +540,117 @@ async def test_the_example_is_beyond_its_limit(garden: Garden, limits: list[floa
     key = await garden.plant(sensors={metric: await garden.sense(metric, 15 if limits[0] < 0 else 50)}, limits={metric: limits})
     (reason,), values = garden.manager.notifier.sample(key, garden.manager.settings.plants[key])
     assert reason.id == f"{metric}_low" and wrong(values[metric])
+
+
+# ----- Je Messwert -----
+
+
+async def test_each_kind_can_be_switched_off_for_one_plant(garden: Garden, post: Post) -> None:
+    """Bodenfeuchte ja, Temperatur nein: nur was abweicht, steht bei der Pflanze, der Rest folgt weiter dem Standard."""
+    await house(garden, at=[], quiet=False)
+    warm = await garden.sense("temperature", 2)
+    feed, cut = {"id": "1" * 32, "kind": "feed", "every": 1}, {"id": "2" * 32, "kind": "cut", "every": 1}
+    key = await dry(garden, own={"rules": {"temperature": {"low": False, "high": False}, "task_feed": {"on": False}}}, tasks=[feed, cut])
+    plant = garden.manager.settings.plants[key]
+    await garden.change(key, sensors={**plant["sensors"], "temperature": warm}, limits={"moisture": [20, 60], "temperature": [5, 30]})
+    await garden.wait(hours=25, step=timedelta(minutes=20), alive=("sensor.topf_moisture", "sensor.topf_temperature"))
+    titles = {data["title"] for _, data in post.take()}
+    assert titles == {"Monstera: Needs water", "Monstera: Needs water, Pruning due"}
+    # Das Panel zeigt die Aufgabe trotzdem als fällig
+    assert [task["due"] for task in garden.manager.tracker.tasks(key)] == [True, True]
+    # Eine Änderung am Standard gilt auch für Pflanzen mit einem eigenen Schalter
+    assert garden.manager.settings.effective(garden.manager.settings.plants[key], "rules")["moisture"]["hours"] == 2
+    await house(garden, defaults={"rules": {"moisture": {"hours": 9}}})
+    rules = garden.manager.settings.effective(garden.manager.settings.plants[key], "rules")
+    assert rules["moisture"]["hours"] == 9 and rules["temperature"]["low"] is False
+
+
+# ----- Zeiten je Person -----
+
+
+async def person(garden: Garden, name: str, **times: Any) -> None:
+    now = garden.manager.settings.house
+    await garden.manager.settings.async_save_house(HOUSE({**now, "people": {**now["people"], garden.users[name].id: times}}))
+    await garden.hass.async_block_till_done()
+
+
+async def test_every_person_has_their_own_times(garden: Garden, post: Post) -> None:
+    await house(garden, ANNA, BEN)
+    await person(garden, "Ben", at=["08:00", "20:00"])
+    await dry(garden)
+    await until(garden, "18:00")
+    assert [to for to, _ in post.take()] == ["anna"]
+    await until(garden, "20:00")
+    assert [to for to, _ in post.take()] == ["ben"]
+    # Auch die Erinnerungen folgen den eigenen Zeiten, keine doppelt
+    await until(garden, "18:00")
+    assert [to for to, _ in post.take()] == ["anna"]
+    await until(garden, "20:00")
+    assert [to for to, _ in post.take()] == ["ben"]
+
+
+async def test_own_times_survive_a_restart_without_a_second_message(garden: Garden, post: Post) -> None:
+    await house(garden, ANNA, BEN)
+    await person(garden, "Ben", at=["20:00"])
+    await dry(garden)
+    await until(garden, "18:00")
+    assert [to for to, _ in post.take()] == ["anna"]
+    await garden.restart()
+    await until(garden, "19:55")
+    assert not post.sent
+    await until(garden, "20:00")
+    assert [to for to, _ in post.take()] == ["ben"]
+
+
+async def test_a_new_recipient_does_not_repeat_what_was_said(garden: Garden, post: Post) -> None:
+    await house(garden, ANNA)
+    await dry(garden)
+    await until(garden, "18:00")
+    assert [to for to, _ in post.take()] == ["anna"]
+    await house(garden, ANNA, BEN)
+    await garden.wait(minutes=5)
+    assert not post.sent
+    await until(garden, "18:00")
+    assert sorted(to for to, _ in post.take()) == ["anna", "ben"]
+
+
+async def test_own_quiet_hours_and_bundle(garden: Garden, post: Post) -> None:
+    await house(garden, ANNA, BEN, at=[], quiet=False)
+    await person(garden, "Ben", at=[], quiet=True, quiet_from="13:00", quiet_to="16:00", bundle=False)
+    await dry(garden)
+    await dry(garden, "Aloe", "zwei")
+    await garden.wait(minutes=125)  # 14:05 Ortszeit
+    assert [to for to, _ in post.take()] == ["anna"]
+    await until(garden, "16:00", alive=("sensor.topf_moisture", "sensor.zwei_moisture"))
+    assert [(to, data["data"]["tag"] == BUNDLE_TAG) for to, data in post.take()] == [("ben", False), ("ben", False)]
+
+
+async def test_later_waits_for_everyone(garden: Garden, post: Post) -> None:
+    """Anna verschiebt; Ben hat dann noch Ruhezeit und bekommt es danach einmal, Anna sofort und nicht noch einmal."""
+    await house(garden, ANNA, BEN, at=[], quiet=False, snooze=2)
+    key = await dry(garden)
+    await garden.wait(minutes=125)  # 14:05
+    assert sorted(to for to, _ in post.take()) == ["anna", "ben"]
+    await person(garden, "Ben", at=[], quiet=True, quiet_from="15:00", quiet_to="19:00")
+    await press(garden, f"OPBP_LATER_{key}", "Anna")
+    post.sent.clear()
+    await garden.wait(minutes=121)
+    assert [to for to, _ in post.take()] == ["anna"]
+    await until(garden, "18:55")
+    assert not post.sent
+    await until(garden, "19:00")
+    assert [to for to, _ in post.take()] == ["ben"]
+    await garden.wait(minutes=30)
+    assert not post.sent and garden.manager.states.of(key)["snoozed"] is None
+
+
+async def test_done_ends_it_for_everyone(garden: Garden, post: Post) -> None:
+    await house(garden, ANNA, BEN)
+    await person(garden, "Ben", at=["20:00"])
+    key = await dry(garden)
+    await until(garden, "18:00")
+    post.sent.clear()
+    await press(garden, f"OPBP_DONE_{key}", "Anna")
+    assert post.removed() == [("anna", tag(key))]
+    await until(garden, "20:00")
+    assert not post.sent

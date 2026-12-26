@@ -1,0 +1,105 @@
+// Zeiten der Mitteilungen: der Standard für alle und eigene Zeiten je Person (Entscheid des Nutzers "Liste der Personen").
+const V = new URL(import.meta.url).search;
+const [{ h, icon, button, iconButton, badge, toggle, chips, openDialog, toast }, { same }, { block, discard, info, line, origin, slot }] = await Promise.all(["ui", "metrics", "parts"].map((name) => import(`./${name}.js${V}`)));
+
+const NEXT = ["08:00", "18:00", "12:00", "15:00", "20:00", "10:00"];
+// "Später erinnern" ist keine Zeit einer Person, sondern gilt für alle
+const plain = ({ snooze, ...times }) => structuredClone(times);
+export const timesOf = (house, user) => plain({ ...house.times, ...(user && house.people[user]) });
+
+const words = (t, list) => (list.length < 2 ? list.join("") : t("andTime", { times: list.slice(0, -1).join(", "), last: list.at(-1) }));
+export const shortTimes = ({ t }, x) => [x.at.length ? t("shortAt", { times: words(t, x.at) }) : t("shortNow"), t(x.bundle ? "shortBundle" : "shortSingle")].join(", ");
+const sentence = ({ t }, x) => (x.at.length
+  ? [t(x.at.length === 1 ? "sayOnce" : "sayOften", { count: x.at.length, times: words(t, x.at) }), t(x.urgent ? "sayUrgent" : "sayPatient"), t("sayNothing")].join(" ")
+  : x.quiet && x.quiet_from !== x.quiet_to ? t("sayNowQuiet", { from: x.quiet_from, to: x.quiet_to }) : t("sayNow"));
+
+// Der Tag als Leiste: Punkte sind Meldungen, dunkel ist die Ruhezeit. Nur zur Ansicht, dasselbe steht daneben in Worten
+const place = (clock) => { const [hour, minute] = clock.split(":").map(Number); return ((hour * 60 + minute) / 1440) * 100; };
+function day(x) {
+  const [from, to] = [x.quiet_from, x.quiet_to];
+  const night = (left, width) => h("i", { class: "pb-night", style: `left:${left}%;width:${width}%` });
+  return h("span", { class: `pb-day${x.at.length ? "" : " pb-now"}`, "aria-hidden": "true" }, h("i", { style: "left:0;width:100%" }),
+    x.quiet && from !== to && (from > to ? [night(0, place(to)), night(place(from), 100 - place(from))] : night(place(from), place(to) - place(from))),
+    x.at.map((at) => h("b", { style: `left:${place(at)}%` })));
+}
+const inQuiet = (x, at) => x.quiet && (x.quiet_from > x.quiet_to ? at >= x.quiet_from || at < x.quiet_to : at >= x.quiet_from && at < x.quiet_to);
+
+// Die Felder selbst, gleich für den Standard und eine Person. memory: Uhrzeiten, die nach "Sofort" wiederkommen
+function editor(ctx, x, memory, redraw) {
+  const { t } = ctx;
+  const clock = (value, label, key, set) => h("input", { type: "time", class: "pb-input", "aria-label": label, value, required: true, "data-key": key, onchange: (e) => { if (e.target.value) { set(e.target.value); redraw(); } else e.target.value = value; } });
+  const fixed = x.at.length > 0;
+  const put = (list) => { x.at = [...new Set(list)].sort(); };
+  const late = x.at.filter((at) => inQuiet(x, at));
+  return [
+    h("p", { class: "pb-say", role: "status" }, sentence(ctx, x)),
+    block(t("sendWhen"), "", chips({ label: t("sendWhen"), value: fixed ? "fixed" : "now", items: [{ id: "fixed", label: t("sendFixed"), iconName: "clock" }, { id: "now", label: t("sendNow"), iconName: "bell" }], onChange: (v) => {
+      if (v === "now") { memory.at = x.at; x.at = []; } else put(memory.at?.length ? memory.at : NEXT.slice(0, 2));
+      redraw();
+    } }),
+    // Einzelne Punkte: zwei Uhrzeiten untereinander lasen sich wie "von bis" (Rückmeldung des Nutzers)
+    fixed && h("ul", { class: "pb-at" }, x.at.map((at, i) => h("li", {}, h("span", {}, t("timeAt")), clock(at, t("timeNumber", { number: i + 1 }), `at:${i}`, (now) => put(x.at.map((old, j) => (j === i ? now : old)))), x.at.length > 1 && iconButton("trash", t("timeRemove"), () => { put(x.at.filter((_, j) => j !== i)); redraw(); })))),
+    fixed && x.at.length < 12 && h("div", { class: "pb-actions" }, button(t("timeAdd"), { iconName: "plus", "data-key": "addtime", onclick: () => { put([...x.at, NEXT.find((at) => !x.at.includes(at)) || "11:00"]); redraw(); } })),
+    late.length > 0 && info(t("timeInQuiet", { times: words(t, late), to: x.quiet_to }), "alert", true),
+    fixed && line(badge("temp", "#dc2626"), t("urgent"), t("urgentText"), toggle(t("urgent"), x.urgent, (v) => { x.urgent = v; redraw(); }, { "data-key": "urgent" }))),
+    block(t("bundle"), "", line(badge("list"), t("bundleOn"), t("bundleText"), toggle(t("bundleOn"), x.bundle, (v) => { x.bundle = v; redraw(); }, { "data-key": "bundle" }))),
+    block(t("quiet"), "", line(badge("moon", "#6366f1"), t("quietOn"), t("quietText"), toggle(t("quietOn"), x.quiet, (v) => { x.quiet = v; redraw(); }, { "data-key": "quiet" })),
+      x.quiet && h("div", { class: "pb-times pb-between" }, h("span", {}, h("span", {}, t("betweenFrom")), clock(x.quiet_from, t("quietFrom"), "from", (now) => { x.quiet_from = now; })), h("span", {}, h("span", {}, t("betweenTo")), clock(x.quiet_to, t("quietTo"), "to", (now) => { x.quiet_to = now; })))),
+  ];
+}
+
+// person: null für den Standard. "Speichern" gilt sofort und führt zurück zur Liste. store(change) schreibt nur diese eine Änderung
+function openTimes(ctx, { house, factory, person, store, onDone }) {
+  const { t, root } = ctx;
+  const standard = timesOf(house());
+  const before = person ? (house().people[person.id] ? timesOf(house(), person.id) : null) : standard;
+  let draft = structuredClone(before);
+  const memory = {};
+  const body = slot((redraw) => {
+    if (person) {
+      const choice = chips({ label: t("timesTitle"), value: draft ? "own" : "all", items: [{ id: "all", label: t("likeStandard"), iconName: "check" }, { id: "own", label: t("ownTimes"), iconName: "pen" }], onChange: (v) => { draft = v === "own" ? structuredClone(before || standard) : null; redraw(); } });
+      return [choice, draft ? editor(ctx, draft, memory, redraw) : [h("p", { class: "pb-say", role: "status" }, sentence(ctx, standard)), h("p", { class: "pb-sub pb-lead" }, t("likeStandardText"))]];
+    }
+    const own = !same(draft, plain(factory.times));
+    return [h("div", { class: "pb-bh" }, origin(own, t(own ? "changedValues" : "factoryValues")), own && button(t("toFactory"), { iconName: "restore", extra: "pb-sm", "data-key": "factory", onclick: () => { draft = plain(factory.times); redraw(); } })), editor(ctx, draft, memory, redraw)];
+  });
+  const save = button(t("save"), { iconName: "check", primary: true, "data-key": "savetimes", onclick: () => ctx.busy(save, async () => {
+    if (!same(draft, before)) {
+      await store((next) => {
+        if (!person) next.times = { ...draft, snooze: next.times.snooze };
+        else if (draft) next.people = { ...next.people, [person.id]: draft };
+        else next.people = Object.fromEntries(Object.entries(next.people).filter(([id]) => id !== person.id));
+      });
+    }
+    dialog.close();
+    onDone();
+    toast(root, t("saved"));
+  }) });
+  const dialog = openDialog(root, t, { title: person ? person.name : t("standardAll"), small: true, body, footer: [button(t("cancel"), { iconName: "close", onclick: () => dialog.ask() }), save], canClose: async () => same(draft, before) || discard(ctx) });
+}
+
+export function peopleOf(choices) {
+  const found = new Map();
+  for (const phone of choices.notify.filter((x) => x.phone && x.owner_id)) {
+    const person = found.get(phone.owner_id) || { id: phone.owner_id, name: phone.owner, phones: [] };
+    person.phones.push(phone.name);
+    found.set(phone.owner_id, person);
+  }
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Reiter "Zeiten": Standard und Personen, antippen öffnet die Zeiten
+export const timesList = (ctx, choices, { house, store }) => slot((redraw) => {
+  const { t } = ctx;
+  const people = peopleOf(choices);
+  const card = (id, sign, name, phones, x, mark, person) => h("button", { type: "button", class: "pb-group2 pb-person", "data-person": id, onclick: () => openTimes(ctx, { house, factory: choices.factory, person, store, onDone: redraw }) }, badge(sign),
+    h("span", { class: "pb-tx" }, h("b", {}, name), h("span", { class: "pb-sub" }, shortTimes(ctx, x)), phones && h("span", { class: "pb-sub" }, phones)), mark, icon("next"), day(x));
+  return [
+    h("p", { class: "pb-sub pb-lead" }, t("timesLead")),
+    card("all", "group", t("standardAll"), "", timesOf(house()), null, null),
+    h("div", { class: "pb-grouphead" }, h("h3", {}, t("persons"), h("span", {}, t("personsText")))),
+    people.map((person) => { const own = !!house().people[person.id]; return card(person.id, "phone", person.name, person.phones.join(", "), timesOf(house(), person.id), origin(own, t(own ? "ownShort" : "standard")), person); }),
+    !people.length && info(t("phonesNone")),
+    info(t("timesGroups")),
+  ];
+});

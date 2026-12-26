@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar, device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.start import async_at_started
 
 from .book import Book
 from .const import DOMAIN, SIGNAL_CHANGED, SIGNAL_SYNC
@@ -18,6 +19,7 @@ from .pictures import async_tidy
 from .settings import Settings
 from .state import States
 from .tracker import Tracker
+from .translate import Translator
 
 HOUSE = "house"
 
@@ -29,6 +31,7 @@ class Manager:
         self.tracker = Tracker(hass, self.settings, self.states, self.log, self.async_changed)
         self.book = Book(hass, entry, self.async_changed)
         self.notifier = Notifier(hass, self.settings, self.states, self.tracker, self.log, lambda key: area.name if (area := self.area(key)) else None)
+        self.translator = Translator(hass, self.settings, self.async_changed)
         self._panels: set[Callable[[dict[str, Any]], None]] = set()
         self._unsubs: list[CALLBACK_TYPE] = []
         self._scheduled = False
@@ -38,16 +41,20 @@ class Manager:
         await self.states.async_load()
         await self.log.async_load()
         await self.book.async_load()
+        await self.translator.async_load()
         self._sync_devices()
         self._unsubs = [self.settings.async_listen(self._on_settings), self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._on_device)]
         self.notifier.async_start()
         self.tracker.async_start()
+        # Vorher sind die KI-Aufgaben noch nicht geladen
+        self._unsubs.append(async_at_started(self.hass, lambda _: self.translator.async_wake()))
         await self.async_tidy_pictures()
 
     async def async_stop(self) -> None:
         for unsub in self._unsubs:
             unsub()
         self._unsubs = []
+        await self.translator.async_stop()
         self.tracker.async_stop()
         await self.notifier.async_stop()
         await self.states.async_save_now()
@@ -133,6 +140,7 @@ class Manager:
         self._sync_devices()
         self.tracker.async_follow()
         async_dispatcher_send(self.hass, SIGNAL_SYNC)
+        self.translator.async_wake()
         self.async_changed()
 
     @callback
@@ -162,13 +170,13 @@ class Manager:
     def view(self, key: str) -> dict[str, Any]:
         """Was Kachel und Karte zeigen. Jeder Benutzer kann es lesen: darum eine feste Auswahl, ohne Empfänger und Regeln."""
         plant, state, tracker, area = self.settings.plants[key], self.states.of(key), self.tracker, self.area(key)
-        species = plant["species"]
+        species, translated = plant["species"], self.translator.found(plant["species"])
         return {
             "id": key,
             "name": plant["name"],
             "area_id": area.id if area else None,
             "area": area.name if area else None,
-            "species": {name: value for name, value in species.items() if name != "limits"} if species else None,
+            "species": {**{name: value for name, value in species.items() if name != "limits"}, **({"translated": translated} if translated else {})} if species else None,
             "picture": plant["picture"],
             "show": plant["show"],
             "readings": tracker.readings.get(key, {}),
@@ -194,6 +202,7 @@ class Manager:
             "groups": self.settings.groups,
             "house": self.settings.house,
             "book": self.book.state(),
+            "care": self.translator.state(),
             "version": self.version,
             "admin": True,
         }

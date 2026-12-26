@@ -2,7 +2,7 @@
 Mitteilungen und Erinnerungen.
 
 Es gibt keine gespeicherte Warteschlange. Was fällig ist, ergibt sich jede Minute neu aus dem gespeicherten Stand: seit wann ein Problem besteht, wann es
-zuletzt gemeldet wurde und wie oft. Damit übersteht jede Frist einen Neustart, und was sich inzwischen erledigt hat, fällt von selbst weg.
+zuletzt gemeldet wurde und wie oft, je Empfänger, denn jede Person kann eigene Zeiten haben. Damit übersteht jede Frist einen Neustart, und was sich inzwischen erledigt hat, fällt von selbst weg.
 
 Nichts doppelt: "gemeldet" wird gespeichert, bevor etwas hinausgeht. Bricht Home Assistant dazwischen ab, fällt diese Mitteilung aus.
 Ob ein Telefon sie wirklich bekam, ist nicht feststellbar: die App-Anbindung von Home Assistant schreibt Fehler des Push-Dienstes nur ins eigene Log.
@@ -53,9 +53,11 @@ class Reason:
 
     id: str
     item: dict[str, Any]
-    # Wann er (wieder) gemeldet werden soll; None: vorläufig nicht
-    due: datetime | None
+    # Ab wann er zum ersten Mal gemeldet werden soll; None: vorläufig nicht
+    first: datetime | None
     task: dict[str, Any] | None = None
+    # Abstand und Höchstzahl der Erinnerungen; None: einmal genügt
+    repeat: dict[str, Any] | None = None
     # Der Sensor ist ausgefallen: das Problem ist weder vorbei noch bestätigt
     frozen: bool = False
 
@@ -79,6 +81,19 @@ class Plan:
 
 def tag(key: str) -> str:
     return f"{DOMAIN}_{key}"
+
+
+def _mine(item: dict[str, Any], target: str) -> dict[str, Any]:
+    """Wann und wie oft es dieser Empfänger bekam. Ein neuer übernimmt den Stand der anderen: im Zweifel fällt eine Mitteilung aus."""
+    return item["by"].get(target) or {"told": item["told"], "count": item["count"]}
+
+
+def _due(reason: Reason, target: str) -> datetime | None:
+    """Wann dieser Empfänger (wieder) davon hören soll."""
+    mine, repeat = _mine(reason.item, target), reason.repeat
+    if reason.first is None or not mine["count"]:
+        return reason.first
+    return later(parse(mine["told"]), repeat["hours"]) if repeat and mine["count"] <= repeat["times"] else None
 
 
 def _clear(name: str) -> dict[str, Any]:
@@ -114,12 +129,7 @@ class Notifier:
         plant, state = self.settings.plants[key], self.states.of(key)
         rules, repeat = self.settings.effective(plant, "rules"), self.settings.effective(plant, "repeat")
         conditions, problems, found = state["conditions"], self.tracker.problems(key), []
-
-        def due(item: dict[str, Any], first: datetime, again: bool = True) -> datetime | None:
-            if not item["count"]:
-                return first
-            return later(parse(item["told"]), repeat["hours"]) if again and repeat["on"] and item["count"] <= repeat["times"] else None
-
+        repeat = repeat if repeat["on"] else None
         for name in REASONS:
             metric, _, side = name.rpartition("_")
             if (item := conditions.get(name)) is None or item["acked"] or not rules[metric][side]:
@@ -128,16 +138,16 @@ class Notifier:
                 # Ausgefallen oder gerade nicht beurteilbar: nichts Neues melden, aber eine schon verschickte Meldung bleibt stehen
                 found.append(Reason(name, item, None, frozen=True))
             else:
-                found.append(Reason(name, item, due(item, parse(item["since"]) + timedelta(hours=rules[metric]["hours"]))))
+                found.append(Reason(name, item, parse(item["since"]) + timedelta(hours=rules[metric]["hours"]), repeat=repeat))
         if rules["lost"]["on"] and self.tracker.lost(key) and (item := conditions.get("lost")) and not item["acked"]:
             # Bemerkt wird ein verstummter Sensor erst nach einem Tag: die Meldung gilt ab dann, nicht rückwirkend
             first = max(parse(item["since"]) + timedelta(hours=rules["lost"]["hours"]), parse(item["seen"]) or dt_util.utcnow())
-            found.append(Reason("lost", item, due(item, first, again=False)))
+            found.append(Reason("lost", item, first))
         if rules["battery"]["on"] and (item := conditions.get("battery")) and not item["acked"]:
-            found.append(Reason("battery", item, due(item, parse(item["since"]), again=False)))
+            found.append(Reason("battery", item, parse(item["since"])))
         for task in self.tracker.tasks(key):
-            if task["due"] and (item := state["tasks"].get(task["id"])):
-                found.append(Reason(f"task:{task['id']}", item, due(item, parse(task["next"])), task))
+            if task["due"] and rules[f"task_{task['kind']}"]["on"] and (item := state["tasks"].get(task["id"])):
+                found.append(Reason(f"task:{task['id']}", item, parse(task["next"]), task, repeat))
         return found
 
     def recipients(self, plant: dict[str, Any]) -> list[str]:
@@ -226,53 +236,74 @@ class Notifier:
 
     @callback
     def _plan(self, now: datetime) -> Plan:
-        """Was jetzt hinausgeht. Der Stand ist danach schon nachgeführt; _send() speichert ihn, bevor die erste Meldung geht."""
-        times, plan = self.settings.house["times"], Plan()
-        quiet = is_quiet(now, times)
+        """
+        Was jetzt hinausgeht, je Empfänger nach den Zeiten seiner Person. Der Stand ist danach schon nachgeführt; _send() speichert ihn, bevor die erste
+        Meldung geht.
+        """
+        plan, owners = Plan(), phones.owners(self.hass)
         found = {key: self.reasons(key) for key in self.settings.plants}
-        snoozed = {key for key in found if (until := parse(self.states.of(key)["snoozed"])) and now < after_quiet(until, times)}
+        targets = {key: self.recipients(plant) for key, plant in self.settings.plants.items()}
+        everyone = dict.fromkeys([*self.shown, *(item for items in targets.values() for item in items)])
+        times = {item: self.settings.times(owners.get(item)) for item in everyone}
+        quiet = {item for item in everyone if is_quiet(now, times[item])}
+        until = {key: at for key in found if (at := parse(self.states.of(key)["snoozed"]))}
+        asleep = {item: {key for key, at in until.items() if now < after_quiet(at, times[item])} for item in everyone}
         due: dict[str, list[str]] = {}
         for key, reasons in found.items():
-            state, known = self.states.of(key), [reason for reason in reasons if not reason.frozen]
-            woken = state["snoozed"] is not None and key not in snoozed
-            ready = {
-                reason.id: at for reason in known
-                # Nach "Später erinnern" kommt alles Offene wieder, ohne auf eine bevorzugte Uhrzeit zu warten
-                if (at := now if woken and (reason.item["told"] or (reason.due and reason.due <= now)) else release(reason.due, times, urgent=times["urgent"] and reason.id in URGENT) if reason.due else None) and at <= now
-            }
-            if key in snoozed or quiet:
-                continue
-            if woken:
-                state["snoozed"] = None
+            state, known, names, again = self.states.of(key), [reason for reason in reasons if not reason.frozen], set(), []
+            for item in targets[key]:
+                if item in quiet or key in asleep[item] or not (ready := self._ready(known, item, times[item], now, until.get(key))):
+                    continue
+                due.setdefault(item, []).append(key)
+                # Der Abstand zählt ab der vorgesehenen Uhrzeit: einige Sekunden später gesendet, verschöbe sich die nächste sonst um einen halben Tag
+                told = max(ready.values())
+                told = (told if now - told < timedelta(hours=1) else now).isoformat()
+                said = [reason for reason in known if reason.id in ready or _mine(reason.item, item)["told"]]
+                names |= {reason.id for reason in said}
+                again.append(any(_mine(reason.item, item)["count"] for reason in said if reason.id in ready))
+                for reason in said:
+                    self._mark(state, reason, item, targets[key], told)
+            if names:
+                plan.told[key] = ([self._log_name(reason) for reason in known if reason.id in names], all(again))
+        for key in until:
+            # Erst wenn alle wach sind, ist "Später erinnern" vorbei: wer noch Ruhezeit hat, bekommt danach, was offen ist
+            if not any(item in quiet or key in asleep[item] for item in targets[key]) and until[key] <= now:
+                self.states.of(key)["snoozed"] = None
                 self.states.async_save()
-            if not ready or not (targets := self.recipients(self.settings.plants[key])):
-                continue
-            due[key] = targets
-            # Der Abstand zählt ab der vorgesehenen Uhrzeit: einige Sekunden später gesendet, verschöbe sich die nächste sonst um einen halben Tag
-            told = max(ready.values())
-            told = (told if now - told < timedelta(hours=1) else now).isoformat()
-            said = [reason for reason in known if reason.id in ready or reason.item["told"]]
-            plan.told[key] = ([self._log_name(reason) for reason in said], any(reason.item["count"] for reason in said if reason.id in ready))
-            for reason in said:
-                self._mark(state, reason, told)
-        still = {key: any(reason.item["told"] for reason in reasons) for key, reasons in found.items()}
-        for item in dict.fromkeys([*self.shown, *(item for targets in due.values() for item in targets)]):
-            self._for_target(plan, item, [key for key, targets in due.items() if item in targets], still, found, snoozed, quiet, now)
+        for item in everyone:
+            still = {key: any(_mine(reason.item, item)["told"] for reason in reasons) for key, reasons in found.items()}
+            self._for_target(plan, item, due.get(item, []), still, found, asleep[item], item in quiet, times[item]["bundle"], now)
         # Wo nichts mehr steht, gibt es auch nichts zu wiederholen
         self._again = {item: again for item, again in self._again.items() if item in self.shown}
         return plan
 
     @staticmethod
-    def _fresh(reasons: list[Reason]) -> list[Reason]:
-        """Worüber die Mitteilung spricht: alles Gemeldete ausser dem, was ein ausgefallener Sensor offen lässt."""
-        return [reason for reason in reasons if not reason.frozen and reason.item["told"]]
+    def _ready(reasons: list[Reason], item: str, times: dict[str, Any], now: datetime, until: datetime | None) -> dict[str, datetime]:
+        """Worüber dieser Empfänger jetzt hören soll, mit dem vorgesehenen Zeitpunkt. `until`: bis dahin galt "Später erinnern"."""
+        found, wake = {}, after_quiet(until, times) if until else None
+        for reason in reasons:
+            due, told = _due(reason, item), parse(_mine(reason.item, item)["told"])
+            if wake and ((told and told < until) or (due and due <= wake)):
+                # Danach kommt alles Offene wieder, ohne auf eine bevorzugte Uhrzeit zu warten
+                found[reason.id] = now
+            elif due and (at := release(due, times, urgent=times["urgent"] and reason.id in URGENT)) <= now:
+                found[reason.id] = at
+        return found
 
-    def _mark(self, state: dict[str, Any], reason: Reason, told: str) -> None:
+    @staticmethod
+    def _fresh(reasons: list[Reason], item: str) -> list[Reason]:
+        """Worüber die Mitteilung spricht: alles diesem Empfänger Gemeldete ausser dem, was ein ausgefallener Sensor offen lässt."""
+        return [reason for reason in reasons if not reason.frozen and _mine(reason.item, item)["told"]]
+
+    def _mark(self, state: dict[str, Any], reason: Reason, item: str, targets: list[str], told: str) -> None:
         kind, name = ("tasks", reason.id.partition(":")[2]) if reason.task else ("conditions", reason.id)
-        reason.item = {**reason.item, "told": told, "count": reason.item["count"] + 1}
+        # Alle Empfänger festhalten: wer andere Zeiten hat, gälte sonst als schon benachrichtigt
+        by = {target: _mine(reason.item, target) for target in targets}
+        by[item] = {"told": told, "count": by[item]["count"] + 1}
+        reason.item = {**reason.item, "told": told, "count": max(one["count"] for one in by.values()), "by": by}
         state[kind] = {**state[kind], name: reason.item}
 
-    def _for_target(self, plan: Plan, item: str, due: list[str], still: dict[str, bool], found: dict[str, list[Reason]], snoozed: set[str], quiet: bool, now: datetime) -> None:
+    def _for_target(self, plan: Plan, item: str, due: list[str], still: dict[str, bool], found: dict[str, list[Reason]], snoozed: set[str], quiet: bool, together: bool, now: datetime) -> None:
         old = self.shown.get(item) or {"bundle": [], "single": []}
         retry = (again := self._again.get(item)) is not None and again[1] <= now and not quiet
         gone = {key for key in (*old["bundle"], *old["single"]) if not still.get(key)}
@@ -282,12 +313,12 @@ class Notifier:
         bundle = [key for key in old["bundle"] if key not in gone]
         if retry and not due:
             due = [key for key in dict.fromkeys([*bundle, *single]) if key not in snoozed]
-            plan.retried |= {key: [self._log_name(reason) for reason in self._fresh(found[key])] for key in due}
+            plan.retried |= {key: [self._log_name(reason) for reason in self._fresh(found[key], item)] for key in due}
         clear = [tag(key) for key in old["single"] if key in gone]
         if due:
             # Mit Sammelmeldung steht höchstens eine Mitteilung auf dem Telefon: was noch offen ist, kommt mit hinein
             whole = [*due, *(key for key in (*bundle, *single) if key not in due and key not in snoozed)]
-            if self.settings.house["times"]["bundle"] and len(whole) > 1:
+            if together and len(whole) > 1:
                 clear += [tag(key) for key in single if key in whole]
                 single, bundle = [key for key in single if key not in whole], whole
                 loud = [Message(item, self.bundle_payload(item, whole), due)]
@@ -295,7 +326,7 @@ class Notifier:
                 if bundle:
                     clear.append(BUNDLE_TAG)
                 single, bundle = list(dict.fromkeys([*single, *due])), []
-                loud = [Message(item, self.payload(key, self._fresh(found[key]), item), [key]) for key in due]
+                loud = [Message(item, self.payload(key, self._fresh(found[key], item), item), [key]) for key in due]
             plan.messages += [*(Message(item, _clear(name)) for name in clear), *loud]
         else:
             plan.messages += [Message(item, _clear(name)) for name in clear]
@@ -419,7 +450,7 @@ class Notifier:
     def bundle_payload(self, item: str, keys: list[str], *, silent: bool = False) -> dict[str, Any]:
         lines = []
         for key in keys[:LINES]:
-            spoken = self._spoken(self._fresh(self.reasons(key)))
+            spoken = self._spoken(self._fresh(self.reasons(key), item))
             title = ", ".join(f"{self.title(reason)}{f' ({value})' if (value := self._value(key, reason, {})) else ''}" for reason in spoken) or text(self.hass, "no_data")
             lines.append(text(self.hass, "title", plant=self.settings.plants[key]["name"], reason=title))
         if len(keys) > LINES:
@@ -435,7 +466,7 @@ class Notifier:
     def sample(self, key: str | None, plant: dict[str, Any]) -> tuple[list[Reason], dict[str, float]]:
         """Ein Beispiel, das zur Pflanze passt: am liebsten trockene Erde, sonst ein anderer Messwert, sonst eine Aufgabe."""
         now, rules = dt_util.utcnow().isoformat(), self.settings.effective(plant, "rules")
-        item = {"since": now, "told": now, "count": 1}
+        item = {"since": now, "told": now, "count": 1, "by": {}}
         for name in REASONS:
             metric, _, side = name.rpartition("_")
             if metric in plant["sensors"] and rules[metric][side]:
@@ -478,11 +509,11 @@ class Notifier:
             return
         which, user = action.removeprefix(prefix), event.context.user_id
         # Es zählen nur Telefone dieses Benutzers, auf denen die Mitteilung wirklich steht
-        mine = [self.shown[item] for item, owner in phones.owners(self.hass).items() if user and owner == user and item in self.shown]
+        mine = {item: self.shown[item] for item, owner in phones.owners(self.hass).items() if user and owner == user and item in self.shown}
         if which == ALL:
-            keys = {key for shown in mine for key in shown["bundle"]}
+            keys = {key for shown in mine.values() for key in shown["bundle"]}
         else:
-            keys = {which} & {key for shown in mine for key in (*shown["single"], *shown["bundle"])}
+            keys = {which} & {key for shown in mine.values() for key in (*shown["single"], *shown["bundle"])}
         keys &= set(self.settings.plants)
         if not keys:
             _LOGGER.warning("A notification button was ignored: its user has no such notification")
@@ -490,7 +521,7 @@ class Notifier:
         now = dt_util.utcnow()
         for key in keys:
             if prefix == DONE:
-                self.tracker.async_acknowledge(key, {reason.id for reason in self.reasons(key) if reason.item["told"]}, user)
+                self.tracker.async_acknowledge(key, {reason.id for reason in self.reasons(key) if any(_mine(reason.item, item)["told"] for item in mine)}, user)
             else:
                 self.states.of(key)["snoozed"] = (now + timedelta(hours=self.settings.house["times"]["snooze"])).isoformat()
         self.states.async_save()

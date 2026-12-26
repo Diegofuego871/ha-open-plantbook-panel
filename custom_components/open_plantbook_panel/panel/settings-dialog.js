@@ -114,7 +114,7 @@ export async function openAdd(ctx) {
     ["stepPlant", () => [identity(ctx, p, paint, true)], true],
     ["stepSensors", () => [h("p", { class: "pb-sub pb-lead" }, t("sensorsText")), sensorsPart(ctx, choices, p, { withLimits: false, changed: paint })]],
     ["stepLimits", () => limitsPart(ctx, p, paint), true],
-    ["stepPush", () => { suggest(); return [recipientsBlock(ctx, choices, p, paint), Object.keys(p.sensors).length > 0 && rulesBlock(ctx, p, paint), tasksPart(ctx, p, [], paint)]; }],
+    ["stepPush", () => { suggest(); return [recipientsBlock(ctx, choices, p, paint), Object.keys(p.sensors).length > 0 && rulesBlock(ctx, p, paint, { tasks: false }), tasksPart(ctx, p, [], paint)]; }],
   ];
   const named = () => {
     if (p.name.trim()) return true;

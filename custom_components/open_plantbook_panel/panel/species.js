@@ -11,7 +11,6 @@ const face = (ctx, url, lazy) => picture(ctx, { picture: { from: "opb", url, fil
 // onPick: nur das Bild einer Art wählen, die Pflanze bleibt, was sie ist
 export function openSpecies(ctx, p, onDone, onPick) {
   const { t, root } = ctx;
-  const lang = (ctx.hass().locale?.language || ctx.hass().language || "en").slice(0, 2).toLowerCase();
   let query = "";
   let timer;
   let turn = 0; // eine späte Antwort gehört nicht mehr zum eingetippten Text
@@ -61,7 +60,7 @@ export function openSpecies(ctx, p, onDone, onPick) {
 
   const pickImage = (item) => { dialog.close(); onPick(item.image); };
   const detail = (item, el) => ctx.busy(el, async () => {
-    const { species } = await ctx.call("book_species", { pid: item.pid, lang });
+    const { species } = await ctx.call("book_species", { pid: item.pid, lang: ctx.lang() });
     if (!dialog.el.isConnected) return;
     const known = NAMES.filter((k) => species.limits[k]);
     show(species.common || species.latin, h("div", { class: "pb-art" }, h("div", {}, face(ctx, species.image), credit(species)), h("div", {},

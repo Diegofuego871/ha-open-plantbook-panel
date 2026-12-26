@@ -10,6 +10,9 @@
 - Anzeige je Pflanze frei einstellbar, eigene Bilder, Dashboard-Karte mit eigenem Editor.
 - OpenPlantbook: Art suchen, Bild, Grenzwerte und Pflegetipps übernehmen; Antworten werden behalten, das Kontingent wird geachtet. Geht auch ohne Konto.
 - Geführtes Verbinden mit OpenPlantbook: Der Assistent erklärt jeden Schritt und prüft die Anmeldung.
-- Mitteilungen an Telefone, eigene Gruppen und Notify-Gruppen: je Pflanze oder als Standard, mit bevorzugten Uhrzeiten, Ruhezeit, Sammelmeldung, Knöpfen, eigenem Text mit Bausteinen, Vorschau und Test.
+- Mitteilungen an Telefone, eigene Gruppen und Notify-Gruppen: je Pflanze oder als Standard, mit Knöpfen, eigenem Text mit Bausteinen, Vorschau und Test.
+- Je Pflanze ein Schalter für jeden Messwert, Akku, Ausfall und jede Aufgabe.
+- Zeiten je Person: feste Uhrzeiten oder sofort, Ruhezeit, Sammelmeldung. Wer nichts Eigenes hat, folgt dem Standard.
+- Pflegetipps auf Wunsch mit einer KI aus Home Assistant übersetzen, das Original bleibt abrufbar.
 - Erinnerungen, solange ein Problem besteht und nach Zeitplan, auch ohne Sensor. Aufgabenliste `todo.plant_care` mit allem, was fällig ist.
 - Giessen wird an der Bodenfeuchte erkannt. Mehrere Messwerte hintereinander müssen den Anstieg bestätigen, Ausreisser zählen nicht.

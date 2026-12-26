@@ -2,6 +2,7 @@
 import { calls, check, devices, done, launch, open, overflow, outDir, tooSmall } from "../lib.mjs";
 
 const browser = await launch();
+const [KIM, ALEX] = ["k".repeat(32), "a".repeat(32)];
 for (const mobile of devices) {
   const { ctx, page, frame, errors } = await open(browser, { mobile });
   const dialog = frame.getByRole("dialog").first();
@@ -37,7 +38,7 @@ for (const mobile of devices) {
   await shot("hub");
 
   // Standardwerte
-  await dialog.getByRole("tab", { name: "Standardwerte" }).click();
+  await dialog.getByRole("tab", { name: "Standard" }).click();
   const topic = (name) => dialog.getByRole("tab", { name, exact: true }).last().click();
   check("Vier Themen, nur das erste offen", (await dialog.locator("[data-tab^='basis:']").count()) === 4 && (await dialog.locator(".pb-blockcard").count()) === 1);
   await dialog.locator(`[data-id="group:${group.id}"]`).click();
@@ -47,57 +48,131 @@ for (const mobile of devices) {
   await dialog.locator(".pb-note b", { hasText: "Monstera <b>EG</b>: Braucht Wasser" }).waitFor();
   await fits("Standard: Text und Bild");
   await shot("basis-text");
-  await topic("Wann");
-  await dialog.locator('[data-rule="humidity"]').getByRole("button", { name: "Unter Minimum" }).click();
+  await topic("Was");
+  const rule = (id) => dialog.locator(`[data-rule="${id}"]`);
+  check("Ab Werk ist angeschrieben", (await rule("moisture").textContent()).includes("Ab Werk") && (await rule("moisture").textContent()).includes("Unter Minimum oder über Maximum, nach 2 Std."));
+  check("Auch Aufgaben haben einen Schalter", (await rule("task_feed").count()) === 1);
+  await rule("humidity").locator('[data-key="on:humidity"]').click();
+  await rule("humidity").locator('[data-key="more:humidity"]').click();
+  await rule("humidity").getByRole("button", { name: "Über Maximum" }).click();
   await dialog.locator('[data-key="hours:humidity"]').fill("48");
   await dialog.locator('[data-key="hours:humidity"]').blur();
-  await fits("Standard: Wann melden");
+  check("Geändert ist angeschrieben", (await rule("humidity").textContent()).includes("Geändert") && (await rule("humidity").textContent()).includes("Unter Minimum, nach 2 Tagen"), await rule("humidity").textContent());
+  await fits("Standard: Was gemeldet wird");
+  await shot("basis-rules");
   await topic("Wiederholen");
   await dialog.locator('[data-key="repeat:times"]').fill("5");
   await dialog.locator('[data-key="repeat:times"]').blur();
   await fits("Standard: Wiederholen");
-  await topic("Wann");
-  check("Beim Wechseln geht nichts verloren", (await dialog.locator('[data-key="hours:humidity"]').inputValue()) === "48");
+  await dialog.locator('[data-key="factory:repeat"]').click();
+  check("Zurück auf die Werte ab Werk", (await dialog.locator('[data-key="repeat:times"]').inputValue()) === "3" && (await dialog.locator('[data-key="factory:repeat"]').count()) === 0);
+  await dialog.locator('[data-key="repeat:times"]').fill("5");
+  await dialog.locator('[data-key="repeat:times"]').blur();
+  await topic("Was");
+  check("Beim Wechseln geht nichts verloren", (await rule("humidity").textContent()).includes("nach 2 Tagen"));
 
-  // Zeiten
+  // Zeiten: Standard und Personen, jedes Fenster speichert für sich und führt zurück zur Liste
   await dialog.getByRole("tab", { name: "Zeiten" }).click();
-  check("Die Themen gehören nur zu den Standardwerten", (await dialog.locator("[data-tab^='basis:']").count()) === 0);
-  check("Jede Uhrzeit ein eigener Punkt", (await dialog.locator(".pb-at li").count()) === 2 && /Meldung um/.test(await dialog.locator(".pb-at li").first().textContent()));
-  await dialog.locator('[data-key="addtime"]').click();
-  check("Neue Uhrzeit, die es noch nicht gibt", (await dialog.locator('[data-key="at:2"]').inputValue()) === "12:00");
-  await dialog.locator('[data-key="at:0"]').fill("08:15");
-  await dialog.locator('[data-key="urgent"]').click();
-  await dialog.locator('[data-key="from"]').fill("22:00");
-  await dialog.locator('[data-key="bundle"]').click();
-  await dialog.locator('[data-key="snooze"]').fill("4");
+  check("Die Themen gehören nur zum Standard", (await dialog.locator("[data-tab^='basis:']").count()) === 0);
+  const person = (id) => dialog.locator(`[data-person="${id}"]`);
+  check("Standard und jede Person mit Telefon", (await dialog.locator("[data-person]").count()) === 3 && (await person(KIM).textContent()).includes("Standard") && (await person(KIM).textContent()).includes("Um 09:00 und 18:00"));
   await fits("Zeiten");
+  await person("all").click();
+  check("Jede Uhrzeit ein eigener Punkt", (await top.locator(".pb-at li").count()) === 2 && /Meldung um/.test(await top.locator(".pb-at li").first().textContent()));
+  check("Standard: Herkunft steht da", (await top.textContent()).includes("Ab Werk") && (await top.locator('[data-key="factory"]').count()) === 0);
+  await top.locator('[data-key="at:0"]').fill("08:15");
+  await top.locator('[data-key="at:0"]').blur();
+  await top.locator('[data-key="addtime"]').click();
+  await top.locator('[data-key="urgent"]').click();
+  await top.locator('[data-key="from"]').fill("17:30");
+  await top.locator('[data-key="from"]').blur();
+  check("Uhrzeit in der Ruhezeit wird erklärt", (await top.textContent()).includes("18:00 liegt in der Ruhezeit"), await top.textContent());
+  await top.locator('[data-key="from"]').fill("22:00");
+  await top.locator('[data-key="from"]').blur();
+  await fits("Zeiten bearbeiten");
+  await shot("times-edit");
+  await top.locator('[data-key="savetimes"]').click();
+  await person("all").getByText("08:15").waitFor();
+  check("Speichern führt zurück zur Liste", (await frame.getByRole("dialog").count()) === 1 && (await person(KIM).textContent()).includes("08:15"));
+  let { house } = await last("save_house");
+  check("Zeiten sofort gespeichert, die offenen Standardwerte nicht", house.times.at.join() === "08:00,08:15,18:00" && !house.times.urgent && house.times.quiet_from === "22:00" && house.times.snooze === 3 && house.defaults.repeat.times === 3, JSON.stringify(house.times));
+
+  await person(KIM).click();
+  check("Eine Person folgt zuerst dem Standard", (await top.textContent()).includes("3-mal am Tag") && (await top.locator(".pb-at").count()) === 0);
+  await top.getByRole("radio", { name: "Eigene Zeiten" }).click();
+  await top.getByRole("radio", { name: "Sofort" }).click();
+  check("Sofort: ohne Uhrzeiten", (await top.locator(".pb-at").count()) === 0 && (await top.textContent()).includes("aber nicht zwischen 22:00 und 07:30"));
+  await top.getByRole("radio", { name: "Zu festen Zeiten" }).click();
+  check("Zurück: die Uhrzeiten sind noch da", (await top.locator(".pb-at li").count()) === 3);
+  await top.getByRole("button", { name: "Uhrzeit entfernen" }).last().click();
+  await page.evaluate(() => { window.__server.foreign = true; });
+  await top.locator('[data-key="savetimes"]').click();
+  await frame.locator(".pb-toast", { hasText: "inzwischen anderswo geändert" }).waitFor();
+  await top.locator('[data-key="savetimes"]').click();
+  await person(KIM).getByText("Eigen", { exact: true }).waitFor();
+  ({ house } = await last("save_house"));
+  check("Eigene Zeiten dieser Person", Object.keys(house.people).join() === KIM && house.people[KIM].at.length === 2 && !("snooze" in house.people[KIM]), JSON.stringify(house.people));
   await shot("times");
+  await person(ALEX).click();
+  await top.getByRole("radio", { name: "Eigene Zeiten" }).click();
+  await top.locator('[data-key="savetimes"]').click();
+  await person(ALEX).getByText("Eigen", { exact: true }).waitFor();
+  await person(ALEX).click();
+  await top.getByRole("radio", { name: "Wie Standard" }).click();
+  await top.locator('[data-key="savetimes"]').click();
+  await person(ALEX).getByText("Standard", { exact: true }).waitFor();
+  check("Zurück zum Standard", Object.keys((await last("save_house")).house.people).join() === KIM);
+
+  // Allgemein: Pflegetipps übersetzen
+  await dialog.locator('[data-key="snooze"]').fill("4");
+  await dialog.locator('[data-key="snooze"]').blur();
+  await dialog.getByRole("tab", { name: "Allgemein" }).click();
+  await dialog.locator('[data-key="ai"]').click();
+  check("Welche KI, was gesendet wird", (await dialog.locator('[data-key="aientity"]').textContent()).includes("Beispiel <b>KI</b>") && (await dialog.textContent()).includes("Gesendet werden nur der Name der Art"));
+  await dialog.locator('[data-key="aientity"]').selectOption("ai_task.beispiel");
+  await fits("Allgemein");
+  await shot("general");
   await page.evaluate(() => { window.__server.foreign = true; });
   await dialog.locator('[data-key="save"]').click();
   await frame.locator(".pb-toast", { hasText: "inzwischen anderswo geändert" }).waitFor();
   await dialog.locator('[data-key="save"]').click();
+  await dialog.getByText("Alle Pflegetipps sind übersetzt.").waitFor();
+  check("Speichern lässt das Fenster offen", await dialog.isVisible());
+  ({ house } = await last("save_house"));
+  check("Gespeichert: Standardwerte", house.defaults.recipients.list.join() === `group:${group.id}` && house.defaults.rules.humidity.low && !house.defaults.rules.humidity.high && house.defaults.rules.humidity.hours === 48 && house.defaults.repeat.times === 5, JSON.stringify(house.defaults));
+  check("Gespeichert: Zeiten und Personen bleiben", house.times.snooze === 4 && house.times.at[1] === "08:15" && Object.keys(house.people).join() === KIM, JSON.stringify(house.times));
+  check("Gespeichert: Übersetzen", JSON.stringify(house.general) === '{"translate":true,"entity":"ai_task.beispiel","lang":"de"}', JSON.stringify(house.general));
+  // Nichts mehr offen: Schliessen fragt nicht nach
+  await dialog.locator('[data-key="close"]').click();
   await dialog.waitFor({ state: "detached" });
-  const { house } = await last("save_house");
-  check("Gespeichert: Standardwerte", house.defaults.recipients.list.join() === `group:${group.id}` && house.defaults.rules.humidity.low && !house.defaults.rules.humidity.high && house.defaults.rules.humidity.hours === 48 && house.defaults.repeat.times === 5);
-  check("Gespeichert: Zeiten", JSON.stringify([house.times.at, house.times.urgent, house.times.quiet_from, house.times.bundle, house.times.snooze]) === '[["08:15","12:00","18:00"],false,"22:00",false,4]', JSON.stringify(house.times));
 
   // Eine Pflanze: Standard lesen, anpassen, zurücksetzen
   const start = async (name) => { await frame.locator(".pb-tile", { hasText: name }).locator('[data-key="settings"]').click(); await dialog.getByRole("tab", { name: "Mitteilungen" }).click(); };
   const block = (key) => dialog.locator(`[data-block="${key}"]`);
   await start("Monstera");
   check("Standard ist angeschrieben", (await block("recipients").textContent()).includes("Haushalt <b>1</b>") && (await block("recipients").textContent()).includes("Standard"));
-  check("Regeln nur für vorhandene Sensoren", !(await block("rules").textContent()).includes("CO₂") && (await block("rules").textContent()).includes("Bodenfeuchte unter Minimum oder über Maximum, nach 2 Std."));
-  check("Uhrzeiten stehen da", (await dialog.textContent()).includes("08:15, 12:00 und 18:00"));
+  check("Schalter nur für vorhandene Sensoren und Aufgaben", (await rule("co2").count()) === 0 && (await rule("task_feed").count()) === 1 && (await rule("task_repot").count()) === 0 && /Unter 20\s% oder über 60\s%, nach 2 Std\./.test(await rule("moisture").textContent()), await rule("moisture").textContent());
+  check("Zeiten der Empfänger stehen da", (await dialog.textContent()).includes("Kim: Um 08:00 und 08:15") && (await dialog.textContent()).includes("Alle anderen: Um 08:00, 08:15 und 18:00"));
   await block("recipients").locator('[data-key="block:recipients"]').click();
   check("Eigene Werte beginnen beim Standard", (await block("recipients").locator(`[data-id="group:${group.id}"]`).getAttribute("aria-pressed")) === "true" && (await block("recipients").textContent()).includes("Eigene Werte"));
   await block("recipients").locator('[data-id="notify.mobile_app_pixel_kim"]').click();
   check("Doppelt gewählt wird erklärt", (await block("recipients").textContent()).includes("Doppelt gewählt: Pixel <b>Kim</b>"));
   await block("recipients").locator('[data-id="notify.group_all_mobile"]').click();
   check("Notify-Gruppe: Hinweis beim Wählen und in der Vorschau", (await block("recipients").textContent()).includes("keine Knöpfe") && await dialog.locator(".pb-note").getByText("ohne Knöpfe").isVisible());
+  // Bodenfeuchte ja, Temperatur nein
+  await rule("temperature").locator('[data-key="on:temperature"]').click();
+  check("Aus: keine Meldung, eigener Wert", (await rule("temperature").textContent()).includes("Keine Meldung") && (await rule("temperature").textContent()).includes("Eigen") && (await rule("moisture").textContent()).includes("Standard"));
+  await rule("temperature").locator('[data-key="on:temperature"]').click();
+  check("Wieder an: wie Standard", !(await rule("temperature").textContent()).includes("Eigen") && (await block("rules").locator('[data-key="block:rules"]').count()) === 0);
+  await rule("temperature").locator('[data-key="on:temperature"]').click();
+  await rule("moisture").locator('[data-key="more:moisture"]').click();
+  await rule("moisture").getByRole("button", { name: "Über 60" }).click();
+  await fits("Pflanze: Was gemeldet wird");
+  await block("rules").scrollIntoViewIfNeeded();
+  await shot("plant-rules");
   await block("rules").locator('[data-key="block:rules"]').click();
-  await block("rules").getByRole("button", { name: "Über 60" }).click();
-  await block("rules").locator('[data-key="block:rules"]').click();
-  check("Auf Standard zurück", (await block("rules").textContent()).includes("Bodenfeuchte unter Minimum oder über Maximum"));
+  check("Auf Standard zurück", !(await block("rules").textContent()).includes("Eigen"));
+  await rule("temperature").locator('[data-key="on:temperature"]').click();
 
   // Text mit Bausteinen
   await block("text").locator('[data-key="block:text"]').click();
@@ -130,7 +205,7 @@ for (const mobile of devices) {
   await dialog.locator('[data-key="save"]').click();
   await dialog.waitFor({ state: "detached" });
   let { plant } = await last("save_plant");
-  check("Gespeichert: nur Angepasstes", Object.keys(plant.own).sort().join() === "recipients,text" && plant.own.recipients.list.length === 3 && plant.own.text.image === false, JSON.stringify(plant.own));
+  check("Gespeichert: nur Angepasstes", Object.keys(plant.own).sort().join() === "recipients,rules,text" && JSON.stringify(plant.own.rules) === '{"temperature":{"low":false,"high":false,"hours":1}}' && plant.own.recipients.list.length === 3 && plant.own.text.image === false, JSON.stringify(plant.own));
   check("Bausteine als Schlüssel", plant.own.text.parts.filter((x) => typeof x !== "string").map((x) => x.key).join() === "value,plant");
 
   // Eigenen Text verwerfen heisst: wieder der passende Satz
@@ -153,9 +228,8 @@ for (const mobile of devices) {
   check("Löschen nennt die Folgen", (await top.textContent()).includes("Geigenfeige"));
   await top.getByRole("button", { name: "Entfernen" }).click();
   await dialog.getByText("Noch keine Gruppe").waitFor();
-  await dialog.locator('[data-key="save"]').click();
+  await dialog.locator('[data-key="close"]').click();
   await dialog.waitFor({ state: "detached" });
-  check("Nichts geändert, nichts gespeichert", (await calls(page, "save_house")).length === 2);
 
   // Neue Pflanze: Empfänger im letzten Schritt, für alle oder nur für diese
   await frame.locator('[data-key="add"]').click();
@@ -167,6 +241,7 @@ for (const mobile of devices) {
   await dialog.locator('[data-key="forall"]').click();
   await top.locator('[data-id="notify.mobile_app_pixel_kim"]').click();
   await top.locator('[data-key="save"]').click();
+  // Aus dem Fenster einer Pflanze geöffnet: Speichern führt dorthin zurück
   await dialog.locator('[data-block="recipients"]', { hasText: "Pixel <b>Kim</b>" }).waitFor();
   await dialog.locator('[data-key="finish"]').click();
   await dialog.waitFor({ state: "detached" });

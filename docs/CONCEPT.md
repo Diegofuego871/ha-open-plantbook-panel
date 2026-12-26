@@ -33,6 +33,7 @@ Verworfen: ein Eintrag oder Untereintrag je Pflanze. Beides führt Einstellungen
 | `tracker.py` | Verfolgt jede Pflanze: Probleme mit Beginn, Ausfall, Giessen, Aufgaben |
 | `manager.py` | Verbindet alles, führt Geräte nach, Stand für offene Panels |
 | `book.py` | OpenPlantbook: Hülle um das SDK, Zwischenspeicher, Kontingent |
+| `translate.py` | Pflegetipps mit einer KI-Aufgabe von Home Assistant übersetzen, einmal je Art und Sprache |
 | `pictures.py` | Eigene Bilder prüfen, verkleinern, ausliefern |
 | `entity.py`, `sensor.py`, `binary_sensor.py`, `number.py`, `button.py`, `todo.py` | Entitäten |
 | `notifier.py`, `schedule.py` | Was wann an wen geht; Uhrzeiten und Ruhezeit |
@@ -53,8 +54,9 @@ Pflanze   id, Name, Bereich, Art (pid), Bild {Quelle, Adresse, Ausschnitt}
           tasks [{Art, alle N Tage, zuletzt}]
           watered, fertilized
 Gruppe    id, Name, Telefone
-Haus      Standardwerte (recipients, rules, repeat, text), Uhrzeiten, Ruhezeit, Sammelmeldung, "Später erinnern"
-Meldung   je Pflanze und Grund: Zustand, seit wann, gemeldet am, Anzahl. Dazu, was auf welchem Telefon steht
+Haus      Standardwerte (recipients, rules, repeat, text), Zeiten {Uhrzeiten, Ruhezeit, Sammelmeldung}, "Später erinnern"
+          people {Benutzer: eigene Zeiten}, general {übersetzen, welche KI, Sprache}
+Meldung   je Pflanze und Grund: Zustand, seit wann; gemeldet am und Anzahl je Empfänger. Dazu, was auf welchem Telefon steht
 ```
 
 - **Messwerte:** Bodenfeuchte, Leitfähigkeit, Bodentemperatur, Temperatur, Luftfeuchte, Helligkeit, CO₂. Alle freiwillig.
@@ -65,9 +67,9 @@ Meldung   je Pflanze und Grund: Zustand, seit wann, gemeldet am, Anzahl. Dazu, w
 
 ### Vererbung
 
-Standardwerte gelten für das Haus, eine Pflanze übersteuert blockweise: Empfänger, Regeln, Erinnerung, Text. Beim Anpassen wird der Standard kopiert. Spätere Änderungen am Standard erreichen diese Pflanze dann nicht mehr. Darum steht an jedem Block "Standard" oder "Eigene Werte", mit "Auf Standard" zum Zurücksetzen, und unter "Standardwerte" steht, welche Pflanzen abweichen.
+Standardwerte gelten für das Haus, eine Pflanze übersteuert blockweise: Empfänger, Erinnerung, Text. Beim Anpassen wird der Standard kopiert. Spätere Änderungen am Standard erreichen diese Pflanze dann nicht mehr. Regeln gelten feiner, je Messwert: Gespeichert wird nur, was abweicht, der Rest folgt weiter dem Standard (Entscheid des Nutzers "Schalter je Messwert"). Darum steht an jedem Block "Standard" oder "Eigene Werte", mit "Auf Standard" zum Zurücksetzen, und unter "Standard" steht, welche Pflanzen abweichen.
 
-Uhrzeiten, Ruhezeit und Sammelmeldung gelten nur für das ganze Haus: Eine Sammelmeldung über Pflanzen mit verschiedenen Zeiten wäre nicht möglich.
+Uhrzeiten, Ruhezeit und Sammelmeldung gelten je Person, nicht je Pflanze (Entscheid des Nutzers): Eine Sammelmeldung über Pflanzen mit verschiedenen Zeiten wäre nicht möglich. Wem ein Telefon gehört, sagt die App-Registrierung. Notify-Gruppen und Telefone ohne eindeutigen Benutzer folgen dem Standard. "Später erinnern" gilt weiter für alle.
 
 ### Entitäten je Pflanze
 
@@ -95,7 +97,7 @@ gut ──Grenze verletzt──> wartet ──Dauer um──> gemeldet ──wie
                            └──wieder gut──> gut  └──Erinnerung nach Abstand, bis Höchstzahl
 ```
 
-- **Status und Mitteilung sind zweierlei.** Der Status wechselt sofort mit dem Grenzwert, die Mitteilung kommt erst nach der eingestellten Dauer. Was unter "Wann melden" nicht gewählt ist, gilt auch nicht als Problem, wird auf der Karte aber gefärbt.
+- **Status und Mitteilung sind zweierlei.** Der Status wechselt sofort mit dem Grenzwert, die Mitteilung kommt erst nach der eingestellten Dauer. Was unter "Was gemeldet wird" aus ist, gilt auch nicht als Problem, wird auf der Karte aber gefärbt.
 - **Hysterese:** Zurück auf "gut" erst, wenn der Wert die Grenze deutlich hinter sich hat: 5 % der Spanne zwischen Minimum und Maximum, bei Bodenfeuchte mindestens 2 Punkte, bei Temperatur mindestens 0.5 °C. Gilt auch, solange erst gewartet wird.
 - **Ausfall:** `unavailable`, `unknown`, kein Zahlenwert, unmöglicher Wert oder 24 Stunden ohne neue Meldung des Geräts. Aussetzer unter 10 Minuten werden überbrückt. Danach friert die Beurteilung ein: kein "gut", kein "zu trocken", keine Erinnerung zu diesem Messwert. Status `no_data`, sofern kein anderer Messwert ein Problem hat. Nach der eingestellten Dauer (ab Werk 12 Stunden) kommt eine eigene Mitteilung. Verglichen wird `last_reported`, nicht `last_changed`: Ein gleichbleibender Wert ist kein Ausfall.
 - **Akku:** eigene Mitteilung unter dem Grenzwert (ab Werk 15 %), einmal, bis der Akku wieder mindestens 10 Punkte darüber liegt.
@@ -137,8 +139,9 @@ Die Prüfung überlebt einen Neustart. Im Protokoll steht: von, auf, und durch w
 3. Was sich erledigt hat, fällt weg und wird auf den Telefonen entfernt. Ist ein Wert ausgefallen, bleibt eine alte Meldung stehen, es kommt aber keine neue dazu.
 4. Ab zwei Pflanzen je Empfänger eine Sammelmeldung mit "Alle erledigt" und "Später erinnern". Wird eine Pflanze erledigt, wird die Sammelmeldung nachgeführt. Abschaltbar.
 5. Ein Knopf wirkt nur, wenn die Meldung laut Stand auf einem Telefon dieses Benutzers steht. Er gilt für das, wovon die Meldung sprach; was seither dazukam, bleibt offen.
-6. **Nichts doppelt:** Zuerst wird gespeichert, dann gesendet. Bricht Home Assistant dazwischen ab, fällt diese eine Mitteilung aus, die nächste Erinnerung kommt trotzdem. Wiederholt wird nur bei einem eindeutigen Fehler, nicht bei Zeitüberschreitung. Grenze: Schlägt das Schreiben auf die Platte fehl, meldet Home Assistant das nur im Log.
-7. Nach dem Start gilt bis 10 Minuten lang der letzte bekannte Stand. Ein Sensor, der schon vorher ausgefallen war, zählt erst wieder, wenn sich sein Wert ändert oder er sich später erneut meldet: Viele Integrationen stellen beim Start nur den alten Wert wieder her.
+6. **Je Empfänger:** Zeitpunkt und Anzahl werden je Empfänger geführt, sonst gälte jemand mit späteren Zeiten schon als benachrichtigt. Ein neuer Empfänger übernimmt den Stand der anderen. "Gegossen" und "Später erinnern" gelten für alle; wer dann noch Ruhezeit hat, bekommt danach, was offen ist.
+7. **Nichts doppelt:** Zuerst wird gespeichert, dann gesendet. Bricht Home Assistant dazwischen ab, fällt diese eine Mitteilung aus, die nächste Erinnerung kommt trotzdem. Wiederholt wird nur bei einem eindeutigen Fehler, nicht bei Zeitüberschreitung. Grenze: Schlägt das Schreiben auf die Platte fehl, meldet Home Assistant das nur im Log.
+8. Nach dem Start gilt bis 10 Minuten lang der letzte bekannte Stand. Ein Sensor, der schon vorher ausgefallen war, zählt erst wieder, wenn sich sein Wert ändert oder er sich später erneut meldet: Viele Integrationen stellen beim Start nur den alten Wert wieder her.
 
 ### Empfänger
 
@@ -166,6 +169,7 @@ Das Telefon lädt das Bild selbst. Es braucht dafür eine von aussen erreichbare
 - **Zusammen mit Olens Integration** und denselben Zugangsdaten teilen sich beide das Kontingent.
 - **Bilder beim Aussuchen:** Suchergebnisse enthalten kein Bild. Die Adresse lässt sich aus dem Namen der Art bilden. Geprüft mit drei Arten: Das Bild kommt ohne Anmeldung und ohne API-Aufruf (JPEG, 640 × 640, rund 50 kB), der Browser darf es ein Jahr behalten. Ein Vorschaubild kostet also kein Kontingent. Fehlt ein Bild, antwortet der Server mit 404, dann zeigt das Panel ein Symbol.
 - **Quelle und Lizenz:** Laut API-Schema (Version 202610) liefert jede Art `image_source` und `image_license`. Beides steht beim Bild. Was die Felder in der Praxis enthalten, ist ohne Konto nicht prüfbar.
+- **Übersetzen:** Die Tipps sind englisch. Auf Wunsch übersetzt sie der Dienst `ai_task.generate_data`, ab Werk aus. Gesendet werden nur der lateinische Name und die Tipps, ohne Werkzeuge und als Daten gekennzeichnet, denn eine offene Gemeinschaft schreibt sie. Behalten wird nach Art, Wortlaut und Sprache. Ein Fehlschlag wird nicht von selbst wiederholt: jede Anfrage kann kosten. Die Antwort ist nur Text und wird auf Vollständigkeit und Länge geprüft, nicht auf Richtigkeit. Ob die Nutzungsbedingungen von OpenPlantbook Übersetzungen erlauben, ist nicht geklärt.
 - **Ohne Konto:** Art, Grenzwerte und Bild von Hand. Alles andere bleibt gleich.
 
 ### Nutzungsbedingungen (geprüft 2026-12-26)

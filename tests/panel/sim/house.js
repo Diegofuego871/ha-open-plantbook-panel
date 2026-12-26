@@ -26,8 +26,8 @@ const SENSORS = Object.values(STATES).filter((s) => s.entity_id.startsWith("sens
 });
 
 const NOTIFY = [
-  { id: "notify.mobile_app_pixel_kim", name: "Pixel <b>Kim</b>", phone: true, owner: "Kim" }, { id: "notify.mobile_app_iphone_alex", name: "iPhone Alex", phone: true, owner: "Alex" },
-  { id: "notify.mobile_app_tablet", name: "Tablet", phone: true, owner: null }, { id: "notify.group_all_mobile", name: "Group all mobile", phone: false, owner: null },
+  { id: "notify.mobile_app_pixel_kim", name: "Pixel <b>Kim</b>", phone: true, owner: "Kim", owner_id: "k".repeat(32) }, { id: "notify.mobile_app_iphone_alex", name: "iPhone Alex", phone: true, owner: "Alex", owner_id: "a".repeat(32) },
+  { id: "notify.mobile_app_tablet", name: "Tablet", phone: true, owner: null, owner_id: null }, { id: "notify.group_all_mobile", name: "Group all mobile", phone: false, owner: null, owner_id: null },
 ];
 
 const DEF = { moisture: [20, 60], conductivity: [350, 2000], soil_temperature: [12, 30], temperature: [15, 30], humidity: [40, 80], illuminance: [1000, 30000], co2: [400, 1500] };
@@ -35,11 +35,13 @@ const rule = (low, high, hours) => ({ low, high, hours });
 const HOUSE = {
   defaults: {
     recipients: { list: [] },
-    rules: { moisture: rule(true, true, 2), conductivity: rule(true, false, 24), soil_temperature: rule(false, false, 6), temperature: rule(true, true, 1), humidity: rule(false, false, 24), illuminance: rule(false, false, 48), co2: rule(false, false, 6), battery: { on: true, below: 15 }, lost: { on: true, hours: 12 } },
+    rules: { moisture: rule(true, true, 2), conductivity: rule(true, false, 24), soil_temperature: rule(false, false, 6), temperature: rule(true, true, 1), humidity: rule(false, false, 24), illuminance: rule(false, false, 48), co2: rule(false, false, 6), battery: { on: true, below: 15 }, lost: { on: true, hours: 12 }, ...Object.fromEntries(["water", "feed", "repot", "cut", "own"].map((kind) => [`task_${kind}`, { on: true }])) },
     repeat: { on: true, hours: 24, times: 3 }, text: { parts: [], image: true },
   },
   times: { at: ["09:00", "18:00"], urgent: true, quiet: true, quiet_from: "21:30", quiet_to: "07:30", bundle: true, snooze: 3 },
+  people: {}, general: { translate: false, entity: "", lang: "de" },
 };
+const AI = [{ id: "ai_task.beispiel", name: "Beispiel <b>KI</b>" }];
 const SHOW = { layout: "full", image: true, latin: true, units: true, bars: 2, ring: "moisture", order: [...Object.keys(DEF), "watered", "due"], hide: ["soil_temperature", "co2"], battery: "low", water: "due", extra: [], color: "#3f8f4f" };
 const plant = (name, more = {}) => {
   const sensors = more.sensors || {};
@@ -136,7 +138,7 @@ export class House {
 
   view(id) {
     const p = this.plants[id];
-    const rules = this.house.defaults.rules;
+    const rules = { ...this.house.defaults.rules, ...p.own.rules };
     const value = (entity) => { const s = this.states[entity]; const v = Number(s?.state); return s && s.state !== "unavailable" && Number.isFinite(v) ? v : null; };
     const readings = {};
     for (const [k, entity] of Object.entries(p.sensors)) {
@@ -150,14 +152,30 @@ export class House {
     const done = this.done[id] || {};
     const tasks = p.tasks.map((x) => { const last = done.tasks?.[x.id] || ago(0); const next = new Date(Date.parse(last) + x.every * DAY).toISOString(); return { ...x, last, next, due: Date.parse(next) <= Date.now() }; }).sort((a, b) => a.next.localeCompare(b.next));
     return structuredClone({
-      id, name: p.name, area_id: this.seats[id], area: AREAS[this.seats[id]]?.name || null, species: p.species && Object.fromEntries(Object.entries(p.species).filter(([k]) => k !== "limits")), picture: p.picture, show: p.show, readings, battery,
+      id, name: p.name, area_id: this.seats[id], area: AREAS[this.seats[id]]?.name || null, species: p.species && { ...Object.fromEntries(Object.entries(p.species).filter(([k]) => k !== "limits")), ...(this.translated(p.species) && { translated: this.translated(p.species) }) }, picture: p.picture, show: p.show, readings, battery,
       weak: battery.some((b) => b.value !== null && b.value < 15), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks, watered: done.watered || null, fertilized: done.fertilized || null, soaked: this.soaked?.[id] || null,
     });
   }
 
+  // Wie der Server: übersetzt wird je Art einmal, sobald es eingeschaltet ist
+  translated(species) {
+    const { translate, lang } = this.house.general;
+    return translate && this.tips?.has(species.latin) ? { lang, care: Object.fromEntries(Object.keys(species.care).map((key) => [key, `Übersetzt <b>${key}</b>`])) } : null;
+  }
+
+  care() {
+    const missing = this.house.general.translate ? new Set(Object.values(this.plants).filter((p) => Object.keys(p.species?.care || {}).length && !this.translated(p.species)).map((p) => p.species.latin)) : new Set();
+    return { missing: missing.size, busy: false, problem: missing.size ? this.aiProblem || null : null };
+  }
+
+  translate() {
+    if (!this.aiProblem) this.tips = new Set(Object.values(this.plants).map((p) => p.species?.latin));
+    this.publish();
+  }
+
   snapshot() {
     const plants = this.order.map((id) => ({ ...this.view(id), ...(this.admin && { options: structuredClone(this.plants[id]) }) }));
-    return { plants, areas: [...this.areaOrder], version: "9.8.7", admin: this.admin, water: true, ...(this.admin && { groups: structuredClone(this.groups), house: structuredClone(this.house), book: { ...this.book } }) };
+    return { plants, areas: [...this.areaOrder], version: "9.8.7", admin: this.admin, water: true, ...(this.admin && { groups: structuredClone(this.groups), house: structuredClone(this.house), book: { ...this.book }, care: this.care() }) };
   }
 
   publish() {
@@ -187,8 +205,9 @@ export class House {
   answer(msg) {
     const name = msg.type.replace("open_plantbook_panel/", "");
     const own = {
-      choices: () => ({ sensors: SENSORS, notify: params.get("phones") === "0" ? [] : NOTIFY }),
-      save_house: () => { if (this.foreign) { this.foreign = false; throw { code: "conflict" }; } this.house = structuredClone(msg.house); },
+      choices: () => ({ sensors: SENSORS, notify: params.get("phones") === "0" ? [] : NOTIFY, ai: params.get("ai") === "0" ? [] : AI, factory: structuredClone(HOUSE) }),
+      save_house: () => { if (this.foreign) { this.foreign = false; throw { code: "conflict" }; } this.house = structuredClone(msg.house); if (this.house.general.translate) setTimeout(() => this.translate(), 300); },
+      translate: () => { this.translate(); },
       save_group: () => { this.groups = [...this.groups.filter((g) => g.id !== msg.group.id), structuredClone(msg.group)]; return { id: msg.group.id }; },
       delete_group: () => {
         const without = (block) => { block.list = block.list.filter((id) => id !== `group:${msg.group_id}`); };

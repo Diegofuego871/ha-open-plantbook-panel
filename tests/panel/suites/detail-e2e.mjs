@@ -135,6 +135,17 @@ for (const mobile of devices) {
   await tab("Übersicht").click();
   await tab("Pflege").click();
   check("Pflegetipps bleiben Text", (await dialog.textContent()).includes("<b>Mässig</b> giessen") && (await dialog.locator(".pb-care").count()) === 2);
+  // Übersetzt, sobald der Server es liefert; das Original bleibt einen Tipp entfernt
+  await page.evaluate(() => { window.__server.house.general = { translate: true, entity: "", lang: "de" }; window.__server.translate(); });
+  await dialog.getByText("Übersetzt <b>watering</b>").waitFor();
+  check("Hinweis auf die KI", (await dialog.textContent()).includes("mit KI übersetzt"));
+  await dialog.locator('[data-key="original"]').click();
+  check("Original anzeigen", (await dialog.textContent()).includes("<b>Mässig</b> giessen") && !(await dialog.textContent()).includes("Übersetzt <b>"));
+  await dialog.locator('[data-key="original"]').click();
+  check("Übersetzung anzeigen", (await dialog.textContent()).includes("Übersetzt <b>watering</b>"));
+  await page.evaluate(() => { window.__server.house.general.lang = "fr"; window.__server.publish(); });
+  await dialog.getByText("<b>Mässig</b> giessen").waitFor();
+  check("Fremde Sprache: Original ohne Umschalter", (await dialog.locator('[data-key="original"]').count()) === 0);
 
   await page.evaluate((key) => window.__server.answer({ type: "open_plantbook_panel/remove_plant", plant_id: key }), id);
   await dialog.waitFor({ state: "detached" });

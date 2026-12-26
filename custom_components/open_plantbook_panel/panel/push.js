@@ -1,7 +1,7 @@
 // Mitteilungen einrichten: Empfänger, wann, wie oft, Text. Dieselben Teile für den Standard des Hauses und die eigenen Werte einer Pflanze.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, toggle, chips, stepper, field, openDialog, confirm, toast }, { METRICS, NAMES, newId, same }, { picture }, { discard, info, input, line, origin, slot }, { textEditor }] = await Promise.all(
-  ["ui", "metrics", "pictures", "parts", "text"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, button, iconButton, badge, toggle, chips, stepper, field, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, newId, same }, { picture }, { discard, info, input, line, origin, slot }, { textEditor }, { peopleOf, shortTimes, timesOf }] = await Promise.all(
+  ["ui", "metrics", "pictures", "parts", "text", "times"].map((name) => import(`./${name}.js${V}`)));
 
 const GROUP = "group:";
 const groupsOf = (ctx) => ctx.data().groups || [];
@@ -124,29 +124,61 @@ export function recipientsEdit(ctx, choices, value, set) {
   });
 }
 
-/* ---------- Wann melden ---------- */
+/* ---------- Was gemeldet wird ---------- */
 const delay = (ctx, hours) => (hours === 0 ? ctx.t("atOnce") : hours === 24 ? ctx.t("afterDay") : hours % 24 === 0 ? ctx.t("afterDays", { count: hours / 24 }) : ctx.t("afterHours", { count: hours }));
 const metricsOf = (p) => (p ? NAMES.filter((k) => p.sensors[k]) : NAMES);
+const isOn = (value) => ("on" in value ? value.on : value.low || value.high);
 
-export function rulesEdit(ctx, p, value, set) {
+/**
+ * Ein Schalter je Messwert, dazu Akku, Ausfall und Aufgaben (Entscheid des Nutzers "Schalter je Messwert"). p fehlt: die Werte des Hauses.
+ * rules: get(id), set(id, Wert), base(id) = worauf "Auf Standard" zurückführt. tasks: false, solange die Aufgaben erst entstehen.
+ */
+export function rulesEdit(ctx, p, rules, { tasks = true } = {}) {
   const { t } = ctx;
-  const word = (k, side) => t(side === "low" ? "below" : "above", { limit: p ? ctx.value(k, (p.limits[k] || METRICS[k].def)[side === "low" ? 0 : 1]) : t(side === "low" ? "minimum" : "maximum") });
-  const rule = (sign, name, id, items, on, count) => h("div", { class: "pb-rule", "data-rule": id }, icon(sign), h("b", {}, name), chips({ label: name, multi: true, value: items.filter((x) => on().includes(x.id)).map((x) => x.id), items, onChange: (v) => { on(v); set(value); } }), count);
-  const hours = (name, item, id) => stepper(t, { label: t("reportAfter", { name }), value: item.hours, min: 0, max: 336, step: 6, unit: t("hoursUnit"), key: `hours:${id}`, onChange: (n) => { item.hours = n; set(value); } });
-  return h("div", {}, metricsOf(p).map((k) => {
-    const item = value[k];
-    return rule(METRICS[k].icon, ctx.metric(k), k, ["low", "high"].map((side) => ({ id: side, label: word(k, side) })), (v) => { if (v) { item.low = v.includes("low"); item.high = v.includes("high"); } return ["low", "high"].filter((side) => item[side]); }, hours(ctx.metric(k), item, k));
-  }),
-  (!p || p.battery.length > 0) && rule("batteryalert", t("batteryWeak"), "battery", [{ id: "on", label: t("report") }], (v) => { if (v) value.battery.on = v.length > 0; return value.battery.on ? ["on"] : []; },
-    stepper(t, { label: t("batteryBelow"), value: value.battery.below, min: 1, max: 90, step: 5, unit: "%", key: "below", onChange: (n) => { value.battery.below = n; set(value); } })),
-  (!p || metricsOf(p).length > 0) && rule("offline", t("sensorLost"), "lost", [{ id: "on", label: t("report") }], (v) => { if (v) value.lost.on = v.length > 0; return value.lost.on ? ["on"] : []; }, hours(t("sensorLost"), value.lost, "lost")));
-}
-export function rulesText(ctx, p, value) {
-  const { t } = ctx;
-  const side = (k) => t(value[k].low && value[k].high ? "belowOrAbove" : value[k].low ? "belowMin" : "aboveMax");
-  const list = metricsOf(p).filter((k) => value[k].low || value[k].high).map((k) => `${ctx.metric(k)} ${side(k)}, ${delay(ctx, value[k].hours)}`);
-  const rest = [value.battery.on && (!p || p.battery.length > 0) && t("batteryRule", { value: value.battery.below }), value.lost.on && (!p || metricsOf(p).length > 0) && t("lostRule", { when: delay(ctx, value.lost.hours) })].filter(Boolean);
-  return list.length + rest.length ? [...list, ...rest] : [t(p && !metricsOf(p).length ? "rulesNoSensor" : "rulesNone")];
+  let opened = null;
+  const limit = (k, side) => (p ? ctx.value(k, (p.limits[k] || METRICS[k].def)[side === "low" ? 0 : 1]) : t(side === "low" ? "minimum" : "maximum"));
+  const kinds = (p ? Object.keys(TASKS).filter((kind) => p.tasks.some((task) => task.kind === kind)) : Object.keys(TASKS)).map((kind) => `task_${kind}`);
+  const look = (id) => (id === "battery" ? ["batteryalert", "#d97706"] : id === "lost" ? ["offline", "#64748b"] : METRICS[id] ? [METRICS[id].icon, METRICS[id].color] : TASKS[id.slice(5)]);
+  const mine = (id) => p?.tasks.filter((task) => `task_${task.kind}` === id) || [];
+  const title = (id) => (METRICS[id] ? ctx.metric(id) : id === "battery" ? t("batteryWeak") : id === "lost" ? t("sensorLost") : mine(id).map((task) => ctx.task(task)).join(", ") || t(id));
+  const says = (id, value) => {
+    if (!isOn(value)) return t("ruleOff");
+    if (METRICS[id]) return `${value.low && value.high ? t("ruleBoth", { low: limit(id, "low"), high: limit(id, "high") }) : value.low ? t("below", { limit: limit(id, "low") }) : t("above", { limit: limit(id, "high") })}, ${delay(ctx, value.hours)}`;
+    if (id === "battery") return t("below", { limit: `${value.below}\u00a0%` });
+    if (id === "lost") return t("ruleLost", { when: delay(ctx, value.hours) });
+    return mine(id).map((task) => (task.every === 1 ? t("dailyTask") : t("everySome", { count: task.every }))).join(", ") || t("ruleTask");
+  };
+  return slot((redraw) => {
+    const put = (id, value) => { rules.set(id, value); redraw(); };
+    const flip = (id, on) => {
+      const [value, base] = [rules.get(id), rules.base(id)];
+      if ("on" in value) return void put(id, { ...value, on });
+      // Wieder an: die Seiten des Standards, sonst beide
+      put(id, on ? { ...value, ...(isOn(base) ? { low: base.low, high: base.high } : { low: true, high: true }) } : { ...value, low: false, high: false });
+    };
+    const more = (id, value) => {
+      const number = (label, key, max, step, unit, min = 0) => h("div", {}, h("div", { class: "pb-ch" }, label), stepper(t, { label: `${title(id)}: ${label}`, value: value[key], min, max, step, unit, key: `${key}:${id}`, onChange: (n) => put(id, { ...rules.get(id), [key]: n }) }));
+      return h("div", { class: "pb-more2" },
+        METRICS[id] && h("div", {}, h("div", { class: "pb-ch" }, t("ruleWhen")), chips({ label: `${title(id)}: ${t("ruleWhen")}`, multi: true, value: ["low", "high"].filter((side) => value[side]), items: ["low", "high"].map((side) => ({ id: side, label: t(side === "low" ? "below" : "above", { limit: limit(id, side) }) })), onChange: (v) => put(id, { ...rules.get(id), low: v.includes("low"), high: v.includes("high") }) })),
+        id === "battery" ? number(t("batteryBelow"), "below", 90, 5, "%", 1) : number(t("ruleAfter"), "hours", 336, 6, t("hoursUnit")));
+    };
+    const row = (id) => {
+      const value = rules.get(id);
+      const [on, own, name] = [isOn(value), !same(value, rules.base(id)), title(id)];
+      const open = on && opened === id;
+      return h("div", { class: "pb-watch", "data-rule": id }, h("div", { class: `pb-watchrow${on ? "" : " pb-off"}` }, badge(...look(id)), h("div", { class: "pb-tx" }, h("span", { class: "pb-named" }, h("b", {}, name), origin(own, t(p ? (own ? "ownShort" : "standard") : own ? "changedValues" : "factoryValues"))), h("span", { class: "pb-sub" }, says(id, value))),
+        on && !id.startsWith("task_") && iconButton("pen", t("ruleMore", { name }), () => { opened = open ? null : id; redraw(); }, { "data-key": `more:${id}`, "aria-expanded": String(open) }),
+        toggle(name, on, (v) => flip(id, v), { "data-key": `on:${id}` })),
+      open && more(id, value));
+    };
+    const metrics = metricsOf(p);
+    const others = [(!p || p.battery.length > 0) && "battery", (!p || metrics.length > 0) && "lost", ...(tasks ? kinds : [])].filter(Boolean);
+    return [
+      metrics.length > 0 && [h("p", { class: "pb-count" }, t("rulesValues")), metrics.map(row)],
+      others.length > 0 && [h("p", { class: "pb-count" }, t(tasks && kinds.length ? "rulesOthers" : "rulesSensors")), others.map(row)],
+      !metrics.length && !others.length && h("p", { class: "pb-sub pb-lead" }, t("rulesNoSensor")),
+    ];
+  });
 }
 
 /* ---------- Erinnern, Text ---------- */
@@ -186,14 +218,36 @@ const openHub = async (ctx, tab, onDone) => (await import(`./hub.js${V}`)).openH
 export const recipientsBlock = (ctx, choices, p, paint) => inherit(ctx, p, "recipients", (value) => [value.list.map((id) => nameOf(ctx, choices, id)).join(", ") || ctx.t("nobody")], (value, set) => recipientsEdit(ctx, choices, value, set), paint,
   // Noch kein Standard: einmal festlegen genügt für alle Pflanzen
   (value, redraw) => !value.list.length && [info(ctx.t("nobodyText"), "alert", true), h("div", { class: "pb-actions" }, button(ctx.t("setForAll"), { iconName: "group", primary: true, "data-key": "forall", onclick: (e) => ctx.busy(e.currentTarget, () => openHub(ctx, "basis", () => { redraw(); paint(); })) }))]);
-export const rulesBlock = (ctx, p, paint) => inherit(ctx, p, "rules", (value) => rulesText(ctx, p, value), (value, set) => rulesEdit(ctx, p, value, set), paint);
+// Die Regeln gelten einzeln: bei der Pflanze steht nur, was vom Standard abweicht, alles andere folgt ihm weiter
+export const rulesBlock = (ctx, p, paint, options) => slot((redraw) => {
+  const { t } = ctx;
+  const standard = () => ctx.data().house.defaults.rules;
+  const own = Object.entries(p.own.rules || {}).some(([id, value]) => !same(value, standard()[id]));
+  const rules = {
+    base: (id) => standard()[id],
+    get: (id) => p.own.rules?.[id] || standard()[id],
+    set: (id, value) => {
+      const { [id]: old, ...rest } = p.own.rules || {};
+      p.own.rules = same(value, standard()[id]) ? rest : { ...rest, [id]: value };
+      if (!Object.keys(p.own.rules).length) delete p.own.rules;
+      head();
+      paint();
+    },
+  };
+  const bar = h("div", { class: "pb-bh" });
+  const head = (now = "rules" in p.own) => bar.replaceChildren(...[h("h3", {}, t("block_rules")), origin(now, t(now ? "ownValues" : "standard")), now && button(t("toStandard"), { iconName: "restore", extra: "pb-sm", "data-key": "block:rules", onclick: () => { delete p.own.rules; redraw(); paint(); } })].filter(Boolean));
+  head(own);
+  return h("div", { class: "pb-blockcard", "data-block": "rules" }, bar, h("p", { class: "pb-sub pb-lead" }, t("rulesLead")), rulesEdit(ctx, p, rules, options));
+});
 export const repeatBlock = (ctx, p, paint) => inherit(ctx, p, "repeat", (value) => repeatText(ctx, value), (value, set) => repeatEdit(ctx, value, set), paint);
 
-export function timesText(ctx, times) {
+// Wann die Empfänger dieser Pflanze ihre Mitteilungen bekommen: gleiche Zeiten stehen auf einer Zeile
+function timesSummary(ctx, choices, p) {
   const { t } = ctx;
-  const list = [...times.at];
-  const last = list.pop();
-  return [last ? t("timesAt", { times: list.length ? t("andTime", { times: list.join(", "), last }) : last }) : t("timesNow"), times.quiet && times.quiet_from !== times.quiet_to && t("timesQuiet", { from: times.quiet_from, to: times.quiet_to })].filter(Boolean).join(" ");
+  const { house } = ctx.data();
+  const targets = new Set(blockOf(ctx, p, "recipients").list.flatMap((id) => (id.startsWith(GROUP) ? groupOf(ctx, id)?.phones || [] : [id])));
+  const chosen = peopleOf({ notify: choices.notify.filter((x) => targets.has(x.id)) }).filter((person) => house.people[person.id]);
+  return [...chosen.map((person) => `${person.name}: ${shortTimes(ctx, timesOf(house, person.id))}`), `${t(chosen.length ? "everyoneElse" : "standard")}: ${shortTimes(ctx, timesOf(house))}`];
 }
 
 // Reiter "Mitteilungen" einer Pflanze. draft(): Entwurf, wie ihn "preview" und "test_plant" brauchen
@@ -201,8 +255,9 @@ export function pushPart(ctx, choices, p, draft, paint) {
   const { t } = ctx;
   let refresh = () => {};
   const note = notePreview(ctx, draft, () => refresh());
-  const changed = () => { note.update(); paint(); };
-  const when = slot((redraw) => h("div", { class: "pb-blockcard" }, h("div", { class: "pb-bh" }, h("h3", {}, t("timesTitle")), h("span", { class: "pb-sub" }, t("forHouse")), button(t("change"), { iconName: "clock", extra: "pb-sm", "data-key": "times", onclick: (e) => ctx.busy(e.currentTarget, () => openHub(ctx, "times", redraw)) })), h("div", { class: "pb-summary" }, h("p", {}, timesText(ctx, ctx.data().house.times)))));
+  const changed = () => { note.update(); draw(); paint(); };
+  let draw = () => {};
+  const when = slot((redraw) => { draw = redraw; return h("div", { class: "pb-blockcard" }, h("div", { class: "pb-bh" }, h("h3", {}, t("timesTitle")), h("span", { class: "pb-sub" }, t("perPerson")), button(t("change"), { iconName: "clock", extra: "pb-sm", "data-key": "times", onclick: (e) => ctx.busy(e.currentTarget, () => openHub(ctx, "times", redraw)) })), h("div", { class: "pb-summary" }, timesSummary(ctx, choices, p).map((text) => h("p", {}, text)))); });
   const test = button(t("testSend"), { iconName: "play", "data-key": "test", onclick: () => ctx.busy(test, async () => told(ctx, (await ctx.call("test_plant", draft())).results)) });
   note.update();
   return {

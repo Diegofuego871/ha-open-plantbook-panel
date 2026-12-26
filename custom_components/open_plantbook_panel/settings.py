@@ -107,7 +107,7 @@ SHOW = vol.Schema(
     }
 )
 
-# ----- Mitteilungen: diese vier Blöcke gelten für das Haus und lassen sich je Pflanze ganz ersetzen -----
+# ----- Mitteilungen: diese vier Blöcke gelten für das Haus. Je Pflanze lassen sie sich ganz ersetzen, die Regeln einzeln je Messwert -----
 
 RECIPIENTS = vol.Schema({vol.Optional("list", default=list): vol.All([TARGET], vol.Length(max=30), vol.Unique())})
 
@@ -120,18 +120,17 @@ RULE_DEFAULTS = {
     "moisture": _rule(True, True, 2), "conductivity": _rule(True, False, 24), "soil_temperature": _rule(False, False, 6), "temperature": _rule(True, True, 1),
     "humidity": _rule(False, False, 24), "illuminance": _rule(False, False, 48), "co2": _rule(False, False, 6),
 }
-RULES = vol.Schema(
-    {
-        **{
-            vol.Optional(key, default=lambda value=value: dict(value)): vol.Schema(
-                {vol.Optional("low", default=value["low"]): bool, vol.Optional("high", default=value["high"]): bool, vol.Optional("hours", default=value["hours"]): HOURS}
-            )
-            for key, value in RULE_DEFAULTS.items()
-        },
-        vol.Optional("battery", default=lambda: {"on": True, "below": 15}): vol.Schema({vol.Optional("on", default=True): bool, vol.Optional("below", default=15): vol.All(int, vol.Range(1, 90))}),
-        vol.Optional("lost", default=lambda: {"on": True, "hours": 12}): vol.Schema({vol.Optional("on", default=True): bool, vol.Optional("hours", default=12): HOURS}),
-    }
-)
+RULE = {
+    **{
+        key: vol.Schema({vol.Optional("low", default=value["low"]): bool, vol.Optional("high", default=value["high"]): bool, vol.Optional("hours", default=value["hours"]): HOURS})
+        for key, value in RULE_DEFAULTS.items()
+    },
+    "battery": vol.Schema({vol.Optional("on", default=True): bool, vol.Optional("below", default=15): vol.All(int, vol.Range(1, 90))}),
+    "lost": vol.Schema({vol.Optional("on", default=True): bool, vol.Optional("hours", default=12): HOURS}),
+    # Fällige Aufgaben je Art: aus heisst, sie stehen im Panel, melden sich aber nicht
+    **{f"task_{kind}": vol.Schema({vol.Optional("on", default=True): bool}) for kind in TASK_KINDS},
+}
+RULES = vol.Schema({vol.Optional(key, default=lambda schema=schema: schema({})): schema for key, schema in RULE.items()})
 REPEAT = vol.Schema(
     {vol.Optional("on", default=True): bool, vol.Optional("hours", default=24): vol.All(int, vol.Range(1, 336)), vol.Optional("times", default=3): vol.All(int, vol.Range(1, 30))}
 )
@@ -139,8 +138,9 @@ REPEAT = vol.Schema(
 SAID = vol.Schema({vol.Optional("parts", default=list): CONTENT, vol.Optional("image", default=True): bool})
 BLOCKS = {"recipients": RECIPIENTS, "rules": RULES, "repeat": REPEAT, "text": SAID}
 DEFAULTS = vol.Schema({vol.Optional(key, default=lambda schema=schema: schema({})): schema for key, schema in BLOCKS.items()})
-OWN = vol.Schema({vol.Optional(key): schema for key, schema in BLOCKS.items()})
-TIMES = vol.Schema(
+# Eigene Regeln nennen nur, was vom Standard abweicht: alles andere folgt ihm weiter
+OWN = vol.Schema({vol.Optional(key): vol.Schema({vol.Optional(name): rule for name, rule in RULE.items()}) if key == "rules" else schema for key, schema in BLOCKS.items()})
+PERSON = vol.Schema(
     {
         vol.Optional("at", default=lambda: ["09:00", "18:00"]): vol.All([CLOCK], vol.Length(max=12), vol.Unique(), sorted),
         # Kälte und Hitze warten nicht auf die nächste Uhrzeit
@@ -149,10 +149,26 @@ TIMES = vol.Schema(
         vol.Optional("quiet_from", default="21:30"): CLOCK,
         vol.Optional("quiet_to", default="07:30"): CLOCK,
         vol.Optional("bundle", default=True): bool,
-        vol.Optional("snooze", default=3): vol.All(int, vol.Range(1, 72)),
     }
 )
-HOUSE = vol.Schema({vol.Optional("defaults", default=lambda: DEFAULTS({})): DEFAULTS, vol.Optional("times", default=lambda: TIMES({})): TIMES})
+TIMES = PERSON.extend({vol.Optional("snooze", default=3): vol.All(int, vol.Range(1, 72))})
+GENERAL = vol.Schema(
+    {
+        # Pflegetipps von OpenPlantbook übersetzen, mit einer KI aus Home Assistant; "" heisst: die dort bevorzugte
+        vol.Optional("translate", default=False): bool,
+        vol.Optional("entity", default=""): vol.Any("", _match(r"ai_task\.[a-z0-9_]+")),
+        vol.Optional("lang", default="de"): _match(r"[a-z]{2}"),
+    }
+)
+HOUSE = vol.Schema(
+    {
+        vol.Optional("defaults", default=lambda: DEFAULTS({})): DEFAULTS,
+        vol.Optional("times", default=lambda: TIMES({})): TIMES,
+        # Eigene Zeiten einer Person, nach der Kennung ihres Benutzers. Wer hier fehlt, folgt "times"
+        vol.Optional("people", default=dict): {IDENT: PERSON},
+        vol.Optional("general", default=lambda: GENERAL({})): GENERAL,
+    }
+)
 GROUP = vol.Schema({vol.Optional("id", default=lambda: uuid4().hex): IDENT, vol.Required("name"): NAME, vol.Required("phones"): vol.All([PHONE], vol.Length(min=1, max=30), vol.Unique())})
 
 
@@ -247,8 +263,13 @@ class Settings:
         return next(slug for slug in (base, *(f"{base}_{number}" for number in range(2, 10000))) if slug not in self.slugs.values())
 
     def effective(self, plant: dict[str, Any], block: str) -> dict[str, Any]:
-        """Der eigene Block der Pflanze, sonst der des Hauses."""
-        return plant["own"].get(block) or self.house["defaults"][block]
+        """Der eigene Block der Pflanze, sonst der des Hauses. Regeln gelten einzeln: eigene je Messwert, der Rest vom Haus."""
+        own, standard = plant["own"].get(block), self.house["defaults"][block]
+        return {**standard, **(own or {})} if block == "rules" else own or standard
+
+    def times(self, user: str | None) -> dict[str, Any]:
+        """Wann eine Person ihre Mitteilungen bekommt. Ohne Benutzer (Notify-Gruppe, geteilter Name) gilt der Standard."""
+        return {**self.house["times"], **self.house["people"].get(user, {})}
 
     async def _save(self, **changes: Any) -> None:
         new = {"plants": self.plants, "slugs": self.slugs, "order": self.order, "areas": self.areas, "groups": self.groups, "house": self.house, **changes}

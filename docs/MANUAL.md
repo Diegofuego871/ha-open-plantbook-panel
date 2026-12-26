@@ -102,7 +102,9 @@ Then the reminder ends, the message disappears from the phones, the schedule sta
 
 ## Notifications
 
-The bell at the top of the panel opens what applies to the whole house: recipients, defaults and times. The defaults are split into "Recipients", "When", "Repeat" and "Text". Each plant follows the default or has its own values. Every block shows which one applies; "Back to default" resets it.
+The gear at the top of the panel opens what applies to the whole house: recipients, default, times and general. "Default" is split into "Recipients", "What", "Repeat" and "Text". It says "As delivered" or "Changed" there, and "Reset" brings back the delivered values. "Save" keeps the window open.
+
+Each plant follows the default or has its own values. It also shows which one applies; "Back to default" resets it.
 
 ### Recipients
 
@@ -116,18 +118,30 @@ The bell at the top of the panel opens what applies to the whole house: recipien
 
 Buttons only work for users who own one of the receiving phones. Home Assistant does not reveal the members of notify groups, so messages arrive there without buttons.
 
-### When you are notified
+### What is reported
 
-- **Per reading** below the minimum, above the maximum or both, and after how long. A value that wavers around the limit does not notify each time.
-- **Battery weak** and **sensor lost** are separate messages and come once each. A lost sensor never counts as "all good" nor as "too dry".
-- **Fixed times:** 09:00 and 18:00 by default. Cold and heat can skip the wait. Messages go out within a minute.
+Under "Notifications" each plant has one switch per reading, plus switches for a weak battery, a lost sensor and tasks that are due. A plant can report soil moisture but not temperature, for example. The pencil opens the details: below the minimum, above the maximum or both, and after how long.
+
+- What is off is not reported and does not count as a problem. The value stays coloured in the panel, and a task that is due stays visible.
+- An own switch only affects this reading. All others keep following the default.
+- A value that wavers around the limit does not notify each time.
+- **Battery weak** and **sensor lost** come once each. A lost sensor never counts as "all good" nor as "too dry".
+
+### Times per person
+
+"Times" lists the default for all and every person who owns a phone with the Home Assistant app. Tap to open the times; "Save" applies at once and returns to the list. "Like default" discards the own times.
+
+- **At fixed times:** 09:00 and 18:00 by default, up to twelve times. Cold and heat can skip the wait. Messages go out within a minute.
+- **At once:** every message arrives as soon as it is due.
 - **Quiet hours:** 21:30 to 07:30 by default. Whatever piles up arrives once afterwards.
 - **Combined message:** from two plants on, one message instead of many. Can be switched off.
+
+Notify groups and phones without a clear user follow the default.
 
 ### Buttons
 
 - **"Watered"** or **"Done"** records what the message asks for and removes it on all phones.
-- **"Remind me later"** postpones by 3 hours, adjustable.
+- **"Remind me later"** postpones by 3 hours, for all recipients. Adjustable under "Times".
 
 ### Text and picture
 
@@ -141,6 +155,15 @@ For the picture the phone needs an address of Home Assistant that is reachable f
 
 - **While the problem lasts:** every 24 hours by default, three times at most.
 - **By schedule:** water, fertilize, repot, prune or your own tasks, every 1 to 1095 days from the last time. This works without a sensor.
+
+## Translating care tips
+
+OpenPlantbook provides the care tips in English. Under gear > "General" you can have them translated into the language of your panel by an AI from Home Assistant. This is off by default.
+
+- It needs an integration in Home Assistant that offers AI tasks (`ai_task`). Choose a specific one or the one preferred in Home Assistant.
+- Only the Latin name of the species and its tips are sent. Each species is translated once and then kept. Depending on the AI, this costs something.
+- If it fails, the original stays. It is only tried again when you press the button or after a restart.
+- The "Care" tab says that the text comes from an AI. "Show original" shows the English text. An AI can be wrong.
 
 ## Entities
 

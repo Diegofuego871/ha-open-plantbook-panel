@@ -51,6 +51,7 @@ COMMANDS: dict[str, dict] = {
     "test_target": {"target": "notify.mobile_app_x"},
     "book_search": {"text": "monstera"},
     "book_species": {"pid": "x", "lang": "de"},
+    "translate": {},
 }
 # Kacheln und Protokoll darf jeder Benutzer sehen, rein lesend. "done" prüft selbst, was ein Benutzer ohne Administratorrechte darf (eigener Test)
 READING = {"subscribe", "log"}

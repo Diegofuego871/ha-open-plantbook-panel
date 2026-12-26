@@ -82,6 +82,8 @@ export function localContext(hass) {
     value: (k, value) => (value === null || value === undefined ? "–" : `${local.plain(k, value)}\u00a0${local.unit(k)}`),
     range: (k, [min, max]) => `${local.plain(k, min)}–${local.plain(k, max)}\u00a0${local.unit(k)}`,
     metric: (k) => t(`m_${k}`),
+    // Zweistelliges Kürzel, wie es OpenPlantbook und die Übersetzungen verwenden
+    lang: () => tag().slice(0, 2).toLowerCase(),
     task: (task) => task.name || t(`task_${task.kind}`),
   };
   return local;
@@ -123,7 +125,7 @@ export function verdict(ctx, plant) {
 // Der Entwurf einer Pflanze, wie ihn der Server beschreiben würde: für die Vorschau, solange nichts gespeichert ist
 export function preview(ctx, draft, { live = null, area = null, house } = {}) {
   const hass = ctx.hass();
-  const rules = draft.own.rules || house.defaults.rules;
+  const rules = { ...house.defaults.rules, ...draft.own.rules };
   const readings = {};
   for (const [k, entity] of Object.entries(draft.sensors)) {
     const [min, max] = draft.limits[k] || METRICS[k].def;

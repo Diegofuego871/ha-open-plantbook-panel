@@ -1,6 +1,6 @@
 // Fenster einer Pflanze zum Nachsehen: Statistik, Übersicht, Protokoll, Pflege. Für alle Benutzer; ausser "Gegossen" sehen die Knöpfe nur Administratoren.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, verdict }, { bar, batteryIcon, paintFace, reallyWatered }, { picture }, { statsPane }, { info, line }, { careRows, credit }] = await Promise.all(
+const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, same, verdict }, { bar, batteryIcon, paintFace, reallyWatered }, { picture }, { statsPane }, { info, line }, { careRows, credit }] = await Promise.all(
   ["ui", "metrics", "tiles", "pictures", "stats", "parts", "species"].map((name) => import(`./${name}.js${V}`)));
 
 const PAGE = 60;
@@ -130,8 +130,15 @@ export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } 
       return h("div", { class: "pb-view" }, chips({ label: t("filter"), value: part, items: [["", "logAll"], ["logCare", "logCare"], ["logProblems", "logProblems"], ["logSent", "logSent"]].map(([key, label]) => ({ id: key, label: t(label) })), onChange: (v) => { part = v; shown = PAGE; if (entries) draw(); } }), list, h("p", { class: "pb-sub pb-lead" }, t("logKept")));
     },
     care: () => {
-      const rows = careRows(ctx, live().species?.care);
-      return rows.length ? [rows, h("p", { class: "pb-sub pb-lead" }, t("careSource"))] : info(t("careNone"));
+      const { care, translated } = live().species || {};
+      // Eine Übersetzung in eine andere Sprache als die des Lesers hilft ihm nicht
+      const other = translated?.lang === ctx.lang() && translated;
+      const said = other && !choice.original;
+      const rows = careRows(ctx, said ? other.care : care);
+      pane.refresh = () => { if (now === "care" && !same(live().species, shown)) show("care"); };
+      const shown = live().species;
+      return rows.length ? [rows, h("p", { class: "pb-sub pb-lead" }, t(said ? "careTranslated" : "careSource")),
+        other && h("div", { class: "pb-actions" }, button(t(said ? "careOriginal" : "careBack"), { iconName: "text", "data-key": "original", onclick: () => { choice.original = said; show("care"); } }))] : info(t("careNone"));
     },
   };
   const show = (next) => {

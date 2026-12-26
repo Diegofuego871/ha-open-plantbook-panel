@@ -22,7 +22,7 @@
 - **Eine Pflanze in vier Schritten.** Name, Sensoren, Grenzwerte, Mitteilungen. Jeder Messwert hat seinen eigenen Sensor: die Erde vom Topf, das Klima vom Raumfühler, der Akku von wo du willst.
 - **Du bestimmst, was auf der Karte steht.** Messwerte, Reihenfolge, grosser Wert, Akku, Einheiten, Farbe, Bild, Darstellung.
 - **OpenPlantbook eingebaut.** Art mit Vorschaubildern suchen, Bild, Grenzwerte und Pflegetipps übernehmen. Oder eigenes Foto und eigene Grenzwerte.
-- **Mitteilungen, die helfen.** An Telefone, eigene Gruppen oder Notify-Gruppen, zu deinen Uhrzeiten, mit Ruhezeit und einer Sammelmeldung, wenn mehrere Pflanzen Durst haben.
+- **Mitteilungen, die helfen.** An Telefone, eigene Gruppen oder Notify-Gruppen, für jede Person zu ihren Uhrzeiten, mit Ruhezeit und einer Sammelmeldung, wenn mehrere Pflanzen Durst haben.
 - **Giessen wird bemerkt.** Steigt die Bodenfeuchte deutlich und bleibt oben, endet die Erinnerung und die Meldung verschwindet von den Telefonen.
 - **Geht auch ohne Sensoren.** Ein Zeitplan erinnert ans Giessen, Düngen oder Umtopfen.
 - **Alles als Entitäten.** Status, Grund, Grenzwerte, Knöpfe und eine Aufgabenliste für deine Automationen.

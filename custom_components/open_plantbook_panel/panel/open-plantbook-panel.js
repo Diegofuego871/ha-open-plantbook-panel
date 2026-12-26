@@ -15,7 +15,7 @@ class OpenPlantbookPanel extends HTMLElement {
     this._headed = null; // Sprache, in der der Kopf beschriftet ist
     this._menu = iconButton("menu", "", () => this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })), { extra: "pb-menu", hidden: true });
     this._add = iconButton("plus", "", () => this._ctx.busy(this._add, () => openAdd(this._ctx)), { hidden: true, "data-key": "add" });
-    this._bell = iconButton("bell", "", () => this._ctx.busy(this._bell, () => openHub(this._ctx)), { hidden: true, "data-key": "hub" });
+    this._gear = iconButton("cog", "", () => this._ctx.busy(this._gear, () => openHub(this._ctx)), { hidden: true, "data-key": "hub" });
     this._order = iconButton("order", "", () => this._setOrdering(true), { hidden: true, "data-key": "order" });
     this._ready = button("", { iconName: "check", primary: true, hidden: true, "data-key": "ready", onclick: () => this._setOrdering(false) });
     this._logo = h("span", { class: "pb-logo" });
@@ -28,7 +28,7 @@ class OpenPlantbookPanel extends HTMLElement {
     this._areaSorter = sorter(this._content, (frames) => this._saveAreas(frames));
     const style = document.createElement("style");
     style.textContent = STYLES;
-    this._head = h("header", { class: "pb-head" }, this._menu, this._logo, this._title, h("span", { class: "pb-headacts" }, this._order, this._bell, this._add, this._ready));
+    this._head = h("header", { class: "pb-head" }, this._menu, this._logo, this._title, h("span", { class: "pb-headacts" }, this._order, this._gear, this._add, this._ready));
     this.shadowRoot.append(style, this._head, this._content);
     this._ctx = panelContext({ root: this.shadowRoot, hass: () => this._hass, data: () => this._data });
   }
@@ -92,7 +92,7 @@ class OpenPlantbookPanel extends HTMLElement {
     this._headed = this._language;
     const { t } = this._ctx;
     this._title.textContent = t("title");
-    for (const [el, key] of [[this._menu, "menu"], [this._order, "order"], [this._bell, "hub"], [this._add, "add"]]) {
+    for (const [el, key] of [[this._menu, "menu"], [this._order, "order"], [this._gear, "hub"], [this._add, "add"]]) {
       el.setAttribute("aria-label", t(key));
       el.title = t(key);
     }
@@ -154,7 +154,7 @@ class OpenPlantbookPanel extends HTMLElement {
     if (!sortable) this._ordering = false;
     this._ready.hidden = !this._ordering;
     this._order.hidden = !sortable || !!this._ordering;
-    this._add.hidden = this._bell.hidden = !!this._error || !this._data?.admin || !!this._ordering;
+    this._add.hidden = this._gear.hidden = !!this._error || !this._data?.admin || !!this._ordering;
     this._content.classList.toggle("pb-ordering", !!this._ordering);
   }
 

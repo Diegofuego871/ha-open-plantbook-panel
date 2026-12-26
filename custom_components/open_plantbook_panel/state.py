@@ -30,6 +30,8 @@ def _stamp(value: Any) -> str:
 
 WHEN = vol.Any(None, _stamp)
 NUMBER = vol.Any(int, float)
+# Je Empfänger, weil jede Person ihre eigenen Zeiten haben kann. Wer hier fehlt, für den gilt der gemeinsame Stand darüber
+BY = {vol.Optional("by", default=dict): {str: vol.Schema({vol.Required("told"): WHEN, vol.Required("count"): int})}}
 # told: wann zuletzt gemeldet, count: wie oft. acked: jemand hat "Gegossen" oder "Erledigt" gedrückt
 CONDITION = vol.Schema(
     {
@@ -37,9 +39,10 @@ CONDITION = vol.Schema(
         vol.Optional("acked", default=None): WHEN, vol.Optional("logged", default=False): bool,
         # Wann ein Ausfall bemerkt wurde; since ist dort die letzte Meldung des Sensors
         vol.Optional("seen", default=None): WHEN,
+        **BY,
     }
 )
-TASK = vol.Schema({vol.Required("last"): _stamp, vol.Optional("told", default=None): WHEN, vol.Optional("count", default=0): int})
+TASK = vol.Schema({vol.Required("last"): _stamp, vol.Optional("told", default=None): WHEN, vol.Optional("count", default=0): int, **BY})
 STATE = vol.Schema(
     {
         # Ein Eintrag je laufendem Problem: "<messwert>_low", "<messwert>_high", "battery", "lost"

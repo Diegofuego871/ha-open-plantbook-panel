@@ -16,6 +16,7 @@ STORE_SETTINGS = f"{DOMAIN}.settings"
 STORE_STATE = f"{DOMAIN}.state"
 STORE_LOG = f"{DOMAIN}.log"
 STORE_BOOK = f"{DOMAIN}.book"
+STORE_CARE = f"{DOMAIN}.care"
 
 # Zugangsdaten zu OpenPlantbook, nur im Konfigurationseintrag
 CONF_CLIENT_ID = "client_id"
@@ -70,7 +71,7 @@ PANEL_ICON = "mdi:flower"
 PANEL_STATIC_URL_PATH = f"/{DOMAIN}_files"
 PANEL_URL_PATH = "open-plantbook-panel"
 # Cache-Buster: erhöhen, sobald sich nach einer Veröffentlichung eine Datei unter panel/ ändert
-PANEL_VERSION = "5"
+PANEL_VERSION = "6"
 DATA_STATIC = f"{DOMAIN}_static"
 
 # Eigene Bilder: Ordner unter .storage, höchste Grösse beim Hochladen, Kantenlänge nach dem Verkleinern

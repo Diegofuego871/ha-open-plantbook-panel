@@ -1,17 +1,17 @@
-// Fenster "Mitteilungen" fürs ganze Haus: Empfänger und Gruppen, Standardwerte, Zeiten.
+// Fenster "Einstellungen" fürs ganze Haus: Empfänger und Gruppen, Standard, Zeiten, Allgemeines.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, toggle, stepper, tabs, openDialog, toast }, { SHOW, same }, { block, discard, info, line, slot, withPreview }, push] = await Promise.all(["ui", "metrics", "parts", "push"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, button, badge, field, toggle, stepper, tabs, openDialog, toast }, { SHOW, same }, { block, discard, info, line, origin, slot, withPreview }, push, { timesList }] = await Promise.all(["ui", "metrics", "parts", "push", "times"].map((name) => import(`./${name}.js${V}`)));
 const { nameOf, notePreview, openGroup, recipientsEdit, repeatEdit, rulesEdit, textEdit, told, usersOf } = push;
 
-// onDone: das Fenster darunter zeigt Standardwerte und muss sie nachführen
-export async function openHub(ctx, tab = "people", onDone = () => {}) {
+// onDone: das Fenster einer Pflanze darunter zeigt den Standard und muss ihn nachführen. Nur dann schliesst "Speichern": es führt dorthin zurück
+export async function openHub(ctx, tab = "people", onDone = null) {
   const { t, root } = ctx;
   const choices = await ctx.call("choices");
   let base = structuredClone(ctx.data().house);
-  const [house, before] = [structuredClone(base), structuredClone(base)];
-  const { defaults, times } = house;
+  let before = structuredClone(base);
+  const house = structuredClone(base);
+  const { defaults, times, general } = house;
   const pane = h("div", { class: "pb-pane" });
-  const paint = () => {};
   const differs = (key) => {
     const names = ctx.data().plants.filter((plant) => key in plant.options.own).map((plant) => plant.name);
     return names.length > 0 && h("p", { class: "pb-sub pb-lead" }, t("ownOnes", { names: names.join(", ") }));
@@ -47,47 +47,81 @@ export async function openHub(ctx, tab = "people", onDone = () => {}) {
     const plant = first ? structuredClone(first.options) : { name: t("newPlant"), species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, sensors: {}, battery: [], limits: {}, show: SHOW, own: {}, tasks: [], detect: true, detect_points: 10, detect_confirm: 3 };
     return { plant: { ...plant, own: { ...plant.own, text: defaults.text, recipients: defaults.recipients } }, area_id: first?.area_id || null, ...(first && { plant_id: first.id }) };
   };
+  // Woher ein Wert kommt und der Weg zurück. Ohne Empfänger ab Werk gibt es nichts zurückzusetzen
+  const heading = (key, title, reset) => {
+    const el = h("div", { class: "pb-bh" });
+    const update = () => {
+      const own = !same(defaults[key], choices.factory.defaults[key]);
+      el.replaceChildren(...[h("h3", {}, title), key !== "recipients" && origin(own, t(own ? "changedValues" : "factoryValues")), key !== "recipients" && own && button(t("toFactory"), { iconName: "restore", extra: "pb-sm", "data-key": `factory:${key}`, onclick: () => { defaults[key] = structuredClone(choices.factory.defaults[key]); reset(); } })].filter(Boolean));
+    };
+    update();
+    return { el, update };
+  };
   // Vier Themen, je eines auf einmal: untereinander waren es am Telefon fast fünf Bildschirme (Wunsch des Nutzers)
   let topic = "recipients";
+  const rules = { get: (id) => defaults.rules[id], base: (id) => choices.factory.defaults.rules[id] };
   const TOPICS = {
-    recipients: ["group", "topicRecipients", () => recipientsEdit(ctx, choices, defaults.recipients, paint)],
-    rules: ["bell", "topicRules", () => rulesEdit(ctx, null, defaults.rules, paint)],
-    repeat: ["repeat", "topicRepeat", () => repeatEdit(ctx, defaults.repeat, paint)],
+    recipients: ["group", "topicRecipients", (paint) => recipientsEdit(ctx, choices, defaults.recipients, paint)],
+    rules: ["bell", "topicRules", (paint) => rulesEdit(ctx, null, { ...rules, set: (id, value) => { defaults.rules[id] = value; paint(); } })],
+    repeat: ["repeat", "topicRepeat", (paint) => repeatEdit(ctx, defaults.repeat, paint)],
     text: ["text", "topicText"],
   };
   const topics = () => h("div", { class: "pb-tabs pb-sub2" }, tabs(Object.entries(TOPICS).map(([id, [iconName, label]]) => ({ id: `basis:${id}`, iconName, label: t(label) })), `basis:${topic}`, (next) => { topic = next.slice(6); draw(); }));
   const basis = () => {
     const lead = h("p", { class: "pb-sub pb-lead" }, t("basisText"));
-    if (topic !== "text") return h("div", {}, lead, block(t(`block_${topic}`), "", TOPICS[topic][2](), differs(topic)));
+    const head = heading(topic, t(`block_${topic}`), draw);
+    if (topic !== "text") return h("div", {}, lead, h("div", { class: "pb-blockcard" }, head.el, TOPICS[topic][2](head.update), differs(topic)));
     let refresh = () => {};
     const note = notePreview(ctx, sample, () => refresh());
     note.update();
-    return withPreview(t("notePreview"), [lead, block(t("block_text"), "", textEdit(ctx, defaults.text, note.update, note, (fn) => { refresh = fn; }), differs("text"))], note.el);
+    return withPreview(t("notePreview"), [lead, h("div", { class: "pb-blockcard" }, head.el, textEdit(ctx, defaults.text, () => { note.update(); head.update(); }, note, (fn) => { refresh = fn; }), differs("text"))], note.el);
   };
 
-  const clock = (value, label, key, set) => h("input", { type: "time", class: "pb-input", "aria-label": label, value, required: true, "data-key": key, onchange: (e) => { if (e.target.value) set(e.target.value); else e.target.value = value; } });
-  const when = () => slot((redraw) => [
-    h("p", { class: "pb-sub pb-lead" }, t("whenText")),
-    block(t("preferred"), t("preferredText"),
-      // Einzelne Punkte: zwei Uhrzeiten untereinander lasen sich wie "von bis" (Rückmeldung des Nutzers)
-      times.at.length > 0 && h("ul", { class: "pb-at" }, times.at.map((value, i) => h("li", {}, h("span", {}, t("timeAt")), clock(value, t("timeNumber", { number: i + 1 }), `at:${i}`, (now) => { times.at[i] = now; }), iconButton("trash", t("timeRemove"), () => { times.at.splice(i, 1); redraw(); })))),
-      !times.at.length && h("p", { class: "pb-sub pb-lead" }, t("timesNow")),
-      times.at.length < 12 && h("div", { class: "pb-actions" }, button(t("timeAdd"), { iconName: "plus", "data-key": "addtime", onclick: () => { times.at.push(["09:00", "18:00", "12:00", "15:00", "07:00", "20:00"].find((x) => !times.at.includes(x)) || "10:00"); redraw(); } })),
-      times.at.length > 0 && line(badge("temp", "#dc2626"), t("urgent"), t("urgentText"), toggle(t("urgent"), times.urgent, (v) => { times.urgent = v; }, { "data-key": "urgent" }))),
-    block(t("quiet"), "", line(badge("moon", "#6366f1"), t("quietOn"), t("quietText"), toggle(t("quietOn"), times.quiet, (v) => { times.quiet = v; redraw(); }, { "data-key": "quiet" })),
-      times.quiet && h("div", { class: "pb-times pb-between" }, h("span", {}, h("span", {}, t("betweenFrom")), clock(times.quiet_from, t("quietFrom"), "from", (now) => { times.quiet_from = now; })), h("span", {}, h("span", {}, t("betweenTo")), clock(times.quiet_to, t("quietTo"), "to", (now) => { times.quiet_to = now; })))),
-    block(t("bundle"), "", line(badge("list"), t("bundleOn"), t("bundleText"), toggle(t("bundleOn"), times.bundle, (v) => { times.bundle = v; }, { "data-key": "bundle" }))),
-    block(t("snooze"), t("snoozeText"), stepper(t, { label: t("snooze"), value: times.snooze, min: 1, max: 72, step: 6, unit: t("hoursUnit"), key: "snooze", onChange: (n) => { times.snooze = n; } })),
-  ]);
+  // Eine einzelne Änderung sofort speichern, ohne die übrigen, noch offenen mitzunehmen
+  const store = async (change) => {
+    const live = structuredClone(ctx.data().house);
+    const next = structuredClone(live);
+    change(next);
+    await ctx.call("save_house", { house: next, base: live });
+    await ctx.settled(() => same(ctx.data().house, next));
+    for (const item of [base, before, house]) change(item);
+    // change() ersetzt "times": der Schrittzähler darunter arbeitet auf demselben Objekt weiter
+    house.times = Object.assign(times, house.times);
+  };
+  const when = () => h("div", {}, timesList(ctx, choices, { house: () => ctx.data().house, store }), h("div", { class: "pb-gap" }),
+    block(t("snooze"), t("snoozeText"), stepper(t, { label: t("snooze"), value: times.snooze, min: 1, max: 72, step: 6, unit: t("hoursUnit"), key: "snooze", onChange: (n) => { times.snooze = n; } })));
 
-  const panes = { people, basis, times: when };
+  // Wie es um die Übersetzungen steht, sagt der Server: er kennt den gespeicherten Stand
+  const progress = () => slot((redraw) => {
+    const care = ctx.data().care;
+    refreshCare = redraw;
+    if (!ctx.data().house.general.translate) return h("p", { class: "pb-sub pb-lead" }, t("aiSaveFirst"));
+    const all = button(t(care.missing === 1 ? "aiOne" : "aiMany", { count: care.missing }), { iconName: "sync", "data-key": "translate", onclick: () => ctx.busy(all, () => ctx.call("translate")) });
+    return [care.problem && info(t(care.problem === "ai_missing" ? "ai_missing" : "ai_failed"), "alert", true), care.busy ? h("p", { class: "pb-sub pb-lead", role: "status" }, t("aiBusy", { count: care.missing })) : care.missing ? h("div", { class: "pb-actions" }, all) : h("p", { class: "pb-sub pb-lead", role: "status" }, t("aiDone"))];
+  });
+  let refreshCare = () => {};
+  const common = () => slot((redraw) => {
+    const { book } = ctx.data();
+    const language = new Intl.DisplayNames([ctx.lang()], { type: "language" }).of(general.translate ? general.lang : ctx.lang());
+    const english = !general.translate && ctx.lang() === "en";
+    const known = [{ id: "", name: t("aiPreferred") }, ...choices.ai, ...(general.entity && !choices.ai.some((x) => x.id === general.entity) ? [{ id: general.entity, name: t("missing", { name: general.entity }) }] : [])];
+    return [
+      block(t("aiTitle"), "", english ? info(t("aiEnglish")) : line(badge("text", "#7c3aed"), t("aiOn", { language }), t("aiOnText"), toggle(t("aiOn", { language }), general.translate, (v) => { general.translate = v; general.lang = ctx.lang(); redraw(); }, { "data-key": "ai" })),
+        general.translate && [
+          !choices.ai.length && info(t("ai_missing"), "alert", true),
+          field(t("aiWhich"), h("select", { class: "pb-select pb-wide", "aria-label": t("aiWhich"), "data-key": "aientity", onchange: (e) => { general.entity = e.target.value; } }, known.map(({ id, name }) => h("option", { value: id, ...(id === general.entity && { selected: true }) }, name)))),
+          info(t("aiInfo")), progress(),
+        ]),
+      block("OpenPlantbook", "", line(badge(book.account ? "link" : "offline"), t(book.account ? "bookLinked" : "bookUnlinked"), t("bookWhere"), h("a", { class: "pb-btn", href: "/config/integrations/integration/open_plantbook_panel", target: "_top" }, t("change")))),
+    ];
+  });
+
+  const panes = { people, basis, times: when, general: common };
   let now = tab;
   const draw = () => { pane.replaceChildren(panes[now]()); dialog.content.scrollTop = 0; };
   const second = h("div");
   const show = (next) => { now = next; second.replaceChildren(...(now === "basis" ? [topics()] : [])); draw(); };
   const save = button(t("save"), { iconName: "check", primary: true, "data-key": "save", onclick: () => ctx.busy(save, async () => {
-    // Zweimal dieselbe Uhrzeit ist eine
-    times.at = [...new Set(times.at)].sort();
     try {
       if (!same(house, before)) {
         await ctx.call("save_house", { house, base });
@@ -97,13 +131,18 @@ export async function openHub(ctx, tab = "people", onDone = () => {}) {
       if (err?.code === "conflict") base = structuredClone(ctx.data().house);
       throw err;
     }
-    dialog.close();
     toast(root, t("saved"));
+    if (onDone) return void dialog.close();
+    // Offen bleiben: wer hier speichert, ist oft noch nicht fertig (Rückmeldung des Nutzers)
+    base = structuredClone(house);
+    before = structuredClone(house);
+    refreshCare();
   }) });
   const dialog = openDialog(root, t, {
-    title: t("hub"), body: pane, bar: h("div", {}, h("div", { class: "pb-tabs" }, tabs([["people", "group", "hubPeople"], ["basis", "bell", "hubBasis"], ["times", "clock", "hubTimes"]].map(([id, iconName, label]) => ({ id, iconName, label: t(label) })), tab, show)), second),
-    footer: [button(t("cancel"), { iconName: "close", onclick: () => dialog.ask() }), save], canClose: async () => same(house, before) || discard(ctx), onClose: () => onDone(),
+    title: t("hub"), body: pane, bar: h("div", {}, h("div", { class: "pb-tabs" }, tabs([["people", "group", "hubPeople"], ["basis", "bell", "hubBasis"], ["times", "clock", "hubTimes"], ["general", "cog", "hubGeneral"]].map(([id, iconName, label]) => ({ id, iconName, label: t(label) })), tab, show)), second),
+    footer: [button(t("close"), { iconName: "close", "data-key": "close", onclick: () => dialog.ask() }), save], canClose: async () => same(house, before) || discard(ctx), onClose: () => { stop(); onDone?.(); },
   });
+  const stop = ctx.onData(() => now === "general" && refreshCare());
   show(tab);
   return dialog;
 }

@@ -139,8 +139,8 @@ async def test_choices_preview_and_test_message(hass: HomeAssistant, garden: Gar
     hass.services.async_register("notify", "group_all_mobile", lambda call: sent.append(call.data))
     MockConfigEntry(domain="mobile_app", data={"device_name": "Anna", "user_id": hass_admin_user.id}).add_to_hass(hass)
     assert (await ask("choices"))["notify"] == [
-        {"id": "notify.group_all_mobile", "name": "Group all mobile", "phone": False, "owner": None},
-        {"id": "notify.mobile_app_anna", "name": "Anna", "phone": True, "owner": hass_admin_user.name},
+        {"id": "notify.group_all_mobile", "name": "Group all mobile", "phone": False, "owner": None, "owner_id": None},
+        {"id": "notify.mobile_app_anna", "name": "Anna", "phone": True, "owner": hass_admin_user.name, "owner_id": hass_admin_user.id},
     ]
     room = ar.async_get(hass).async_create("Büro")
     sensor = await garden.sense("moisture", 33)

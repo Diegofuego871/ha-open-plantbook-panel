@@ -28,6 +28,7 @@ from .phones import PHONE, name_of, owners, targets
 from .readings import sensors
 from .settings import GROUP, HOUSE, IDENT, PLANT, TARGET, Conflict, Unknown, complete
 from .state import parse
+from .translate import choices as ai_choices
 
 type Connection = websocket_api.ActiveConnection
 type Msg = dict[str, Any]
@@ -40,7 +41,7 @@ PUBLIC = ("reason", "reasons", "value", "limit", "metrics", "how", "from", "to",
 def async_register(hass: HomeAssistant) -> None:
     for command in (
         ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_save_areas, ws_done, ws_undo, ws_save_house, ws_save_group, ws_delete_group,
-        ws_preview, ws_test_plant, ws_test_target, ws_book_search, ws_book_species,
+        ws_preview, ws_test_plant, ws_test_target, ws_book_search, ws_book_species, ws_translate,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -124,14 +125,14 @@ async def ws_log(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_choices(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
-    """Auswahl für die Fenster des Panels: Sensoren, Telefone mit ihrem Benutzer und Notify-Gruppen."""
+    """Auswahl für die Fenster des Panels: Sensoren, Telefone mit ihrem Benutzer, Notify-Gruppen, KI-Aufgaben und die Werte ab Werk."""
     if _manager(hass, connection, msg) is None:
         return
     people, found = owners(hass), []
     for target in targets(hass):
         user = await hass.auth.async_get_user(people[target]) if target in people else None
-        found.append({"id": target, "name": name_of(hass, target), "phone": target.startswith(PHONE), "owner": user.name if user else None})
-    connection.send_result(msg["id"], {"sensors": sensors(hass), "notify": found})
+        found.append({"id": target, "name": name_of(hass, target), "phone": target.startswith(PHONE), "owner": user.name if user else None, "owner_id": user.id if user else None})
+    connection.send_result(msg["id"], {"sensors": sensors(hass), "notify": found, "ai": ai_choices(hass), "factory": HOUSE({})})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/add_plant", vol.Required("plant"): PLANT, vol.Optional("area_id", default=None): vol.Any(None, str)})
@@ -332,3 +333,13 @@ async def ws_book_species(hass: HomeAssistant, connection: Connection, msg: Msg)
         connection.send_result(msg["id"], {"species": await manager.book.async_species(msg["pid"], msg["lang"])})
     except BookError as err:
         connection.send_error(msg["id"], err.key, err.key)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/translate"})
+@websocket_api.require_admin
+@callback
+def ws_translate(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """Fehlende Übersetzungen der Pflegetipps nachholen, auch was schon einmal scheiterte. Wie es steht, sagt der Stand für die Panels."""
+    if (manager := _manager(hass, connection, msg)) is not None:
+        manager.translator.async_wake(again=True)
+        connection.send_result(msg["id"])

@@ -102,7 +102,9 @@ Danach endet die Erinnerung, die Meldung verschwindet von den Telefonen, der Zei
 
 ## Mitteilungen
 
-Die Glocke oben im Panel öffnet, was fürs ganze Haus gilt: Empfänger, Standardwerte und Zeiten. Die Standardwerte sind in "Empfänger", "Wann", "Wiederholen" und "Text" aufgeteilt. Jede Pflanze übernimmt den Standard oder hat eigene Werte. An jedem Block steht, was gilt; "Auf Standard" setzt zurück.
+Das Zahnrad oben im Panel öffnet, was fürs ganze Haus gilt: Empfänger, Standard, Zeiten und Allgemein. "Standard" ist in "Empfänger", "Was", "Wiederholen" und "Text" aufgeteilt. Dort steht "Ab Werk" oder "Geändert", "Zurücksetzen" holt die Werte ab Werk zurück. "Speichern" lässt das Fenster offen.
+
+Jede Pflanze übernimmt den Standard oder hat eigene Werte. Auch dort steht, was gilt; "Auf Standard" setzt zurück.
 
 ### Empfänger
 
@@ -116,18 +118,30 @@ Die Glocke oben im Panel öffnet, was fürs ganze Haus gilt: Empfänger, Standar
 
 Knöpfe wirken nur für Benutzer, denen ein Telefon unter den Empfängern gehört. Bei Notify-Gruppen verrät Home Assistant nicht, wer dazugehört, darum kommen sie dort ohne Knöpfe.
 
-### Wann gemeldet wird
+### Was gemeldet wird
 
-- **Je Messwert** unter dem Minimum, über dem Maximum oder beides, und nach welcher Dauer. Ein Wert, der um die Grenze schwankt, meldet sich nicht jedes Mal neu.
-- **Akku schwach** und **Sensor ausgefallen** sind eigene Meldungen und kommen je einmal. Ein ausgefallener Sensor gilt weder als "alles gut" noch als "zu trocken".
-- **Feste Uhrzeiten:** ab Werk 09:00 und 18:00. Kälte und Hitze warten auf Wunsch nicht darauf. Gesendet wird innert einer Minute.
+Unter "Mitteilungen" hat jede Pflanze einen Schalter je Messwert, dazu für schwachen Akku, ausgefallenen Sensor und fällige Aufgaben. So meldet sich eine Pflanze zum Beispiel bei der Bodenfeuchte, aber nicht bei der Temperatur. Der Stift öffnet die Einzelheiten: unter dem Minimum, über dem Maximum oder beides, und nach welcher Dauer.
+
+- Was aus ist, wird nicht gemeldet und zählt nicht als Problem. Im Panel bleibt der Wert farbig, eine fällige Aufgabe bleibt sichtbar.
+- Ein eigener Schalter betrifft nur diesen Messwert. Alle anderen folgen weiter dem Standard.
+- Ein Wert, der um die Grenze schwankt, meldet sich nicht jedes Mal neu.
+- **Akku schwach** und **Sensor ausgefallen** kommen je einmal. Ein ausgefallener Sensor gilt weder als "alles gut" noch als "zu trocken".
+
+### Zeiten je Person
+
+Unter "Zeiten" stehen der Standard für alle und jede Person, der ein Telefon mit der Home Assistant App gehört. Antippen öffnet die Zeiten, "Speichern" gilt sofort und führt zurück zur Liste. "Wie Standard" verwirft die eigenen Zeiten.
+
+- **Zu festen Zeiten:** ab Werk 09:00 und 18:00, bis zu zwölf Uhrzeiten. Kälte und Hitze warten auf Wunsch nicht darauf. Gesendet wird innert einer Minute.
+- **Sofort:** Jede Meldung kommt, sobald sie fällig ist.
 - **Ruhezeit:** ab Werk 21:30 bis 07:30. Was sich ansammelt, kommt danach einmal.
 - **Sammelmeldung:** Ab zwei Pflanzen steht eine Meldung statt vieler auf dem Telefon. Abschaltbar.
+
+Notify-Gruppen und Telefone ohne eindeutigen Benutzer folgen dem Standard.
 
 ### Knöpfe
 
 - **"Gegossen"** oder **"Erledigt"** trägt ein, was die Meldung verlangt, und entfernt sie auf allen Telefonen.
-- **"Später erinnern"** verschiebt um 3 Stunden, einstellbar.
+- **"Später erinnern"** verschiebt um 3 Stunden, für alle Empfänger. Einstellbar unter "Zeiten".
 
 ### Text und Bild
 
@@ -141,6 +155,15 @@ Für das Bild braucht das Telefon eine von aussen erreichbare Adresse von Home A
 
 - **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens drei Mal.
 - **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden oder eigene Aufgaben, alle 1 bis 1095 Tage ab der letzten Erledigung. Das geht auch ohne Sensor.
+
+## Pflegetipps übersetzen
+
+OpenPlantbook liefert die Pflegetipps auf Englisch. Unter Zahnrad > "Allgemein" lässt du sie mit einer KI aus Home Assistant in die Sprache deines Panels übersetzen. Ab Werk ist das aus.
+
+- Es braucht eine Integration in Home Assistant, die KI-Aufgaben anbietet (`ai_task`). Du wählst eine bestimmte oder die in Home Assistant bevorzugte.
+- Gesendet werden nur der lateinische Name der Art und ihre Tipps. Jede Art wird einmal übersetzt und dann behalten. Je nach KI kostet das etwas.
+- Schlägt es fehl, bleibt das Original stehen. Versucht wird es erst wieder auf Knopfdruck oder nach einem Neustart.
+- Im Reiter "Pflege" steht, dass der Text von einer KI stammt. "Original anzeigen" zeigt den englischen Text. Eine KI kann sich irren.
 
 ## Entitäten
 
