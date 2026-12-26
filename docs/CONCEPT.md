@@ -1,0 +1,228 @@
+# Konzept
+
+Stand 2026-12-26. Noch nichts ist gebaut. "Offen" heisst: der Nutzer hat noch nicht entschieden. "Annahme" heisst: begründet, aber nicht belegt.
+Mockup zum Ausprobieren: [mockups/grundlage-v1](mockups/grundlage-v1/README.md).
+
+## Ziel
+
+Eine Installation statt drei. Sie ersetzt Plant Monitor (mit Flower Card) und die OpenPlantbook-Integration, kann aber daneben laufen. Einrichten ohne YAML.
+
+## Offene Entscheide
+
+| Nr. | Frage | Empfehlung | Warum |
+|---|---|---|---|
+| 1 | Varianten im Mockup (sechs Themen) | überall A | [README des Mockups](mockups/grundlage-v1/README.md) |
+| 2 | "Mindestens so viel wie heute" widerspricht "nicht in Version 1" bei Lichtsumme (DLI) und Upload von Messwerten | Version 1.0 ohne beide, direkt danach 1.1 mit DLI, 1.2 mit Upload | Beide hängen nicht an der Oberfläche. Wer sie heute braucht, lässt den Plant Monitor bis dahin weiterlaufen |
+| 3 | Dürfen Benutzer ohne Administratorrechte im Panel "Gegossen" drücken? | vorerst nein | Deine Regel lautet: ändern nur Administratoren. Der Knopf in der Mitteilung geht für jeden Empfänger, die Knopf-Entität und die Karte folgen den Rechten von Home Assistant |
+| 4 | Bilder von OpenPlantbook: direkt laden oder auf Home Assistant kopieren? | direkt laden, bis die Bedingungen geklärt sind | Beim direkten Laden sieht deren Bildserver die IP-Adresse des Browsers oder Telefons. Eine Kopie vermeidet das, ist rechtlich aber ungeklärt |
+| 5 | Name "Open Plantbook Panel" | behalten, mit Hinweis "inoffizielles Projekt" | Siehe "Nutzungsbedingungen" |
+
+## Aufbau
+
+Ein einziger Konfigurationseintrag. Er enthält nur die Zugangsdaten zu OpenPlantbook, und auch die sind freiwillig. Pflanzen und Einstellungen liegen in einem eigenen Speicher (`Store`): Speichern lädt die Integration nicht neu, Entitäten kommen und gehen im laufenden Betrieb.
+
+Verworfen: ein Eintrag oder Untereintrag je Pflanze. Beides führt Einstellungen über die Dialoge von Home Assistant statt über das Panel und lädt bei jeder Änderung neu.
+
+| Datei | Aufgabe |
+|---|---|
+| `config_flow.py` | Eintrag anlegen, Zugangsdaten eingeben, ändern, erneuern |
+| `settings.py` | Pflanzen, Gruppen, Standardwerte, Anzeige: Schema, Speicher, Vererbung |
+| `readings.py` | Messwerte lesen, Einheiten umrechnen, Ausfall erkennen |
+| `judge.py` | Beurteilen: Grenzwert, Hysterese, Dauer, Giessen erkennen. Ohne Home Assistant testbar |
+| `manager.py` | Verbindet alles, Stand für offene Panels |
+| `book.py` | OpenPlantbook: Hülle um das SDK, Zwischenspeicher, Kontingent |
+| `pictures.py` | Eigene Bilder prüfen, verkleinern, ausliefern |
+| `entity.py`, `sensor.py`, `binary_sensor.py`, `number.py`, `button.py`, `todo.py` | Entitäten |
+| `notifier.py`, `queue.py`, `texts.py`, `content.py` | Mitteilungen, Warteschlange, Texte, Bausteine |
+| `log.py` | Protokoll je Pflanze, ein Jahr |
+| `websocket_api.py`, `panel.py`, `panel/*.js` | Befehle, Panel, Karte |
+
+## Datenmodell
+
+```
+Pflanze   id, Name, Bereich, Art (pid), Bild {Quelle, Adresse, Ausschnitt}
+          sensors {Messwert: Entität}      je Messwert frei wählbar, auch aus verschiedenen Geräten
+          battery [Entität]                mehrere möglich, der schwächste zählt
+          limits {Messwert: min, max, Herkunft}
+          show {Darstellung, Reihenfolge, Ausgeblendetes, grosser Wert, Akku, Zusatzwerte, Knopf, Farbe}
+          own {recipients?, rules?, repeat?, text?}      nur was vom Standard abweicht
+          tasks [{Art, alle N Tage, zuletzt}]
+          watered, fertilized
+Gruppe    id, Name, Telefone
+Haus      Standardwerte (recipients, rules, repeat, text), Uhrzeiten, Ruhezeit, Sammelmeldung, "Später erinnern"
+Meldung   je Pflanze und Grund: Zustand, seit wann, gemeldet am, Anzahl, nächste Fälligkeit
+```
+
+- **Messwerte:** Bodenfeuchte, Leitfähigkeit, Bodentemperatur, Temperatur, Luftfeuchte, Helligkeit, CO₂. Alle freiwillig.
+- **Sensor wählen:** Jeder Messwert hat seine eigene Auswahl. "Aus Gerät übernehmen" gibt es getrennt für "Erde" und "Raumklima" und füllt nur vor. Fehlt einem Sensor die passende Geräteklasse, zeigt "Alle anzeigen" ihn trotzdem.
+- **Umbenannte Entität:** Gespeichert wird die Kennung aus der Registry, nicht die Entity-ID.
+- **Karte:** Übernimmt die Anzeige aus dem Panel oder hat eine eigene Auswahl je Karte.
+
+### Vererbung
+
+Standardwerte gelten für das Haus, eine Pflanze übersteuert blockweise: Empfänger, Regeln, Erinnerung, Text. Beim Anpassen wird der Standard kopiert. Spätere Änderungen am Standard erreichen diese Pflanze dann nicht mehr. Darum steht an jedem Block "Standard" oder "Eigene Werte", mit "Auf Standard" zum Zurücksetzen, und unter "Standardwerte" steht, welche Pflanzen abweichen.
+
+Uhrzeiten, Ruhezeit und Sammelmeldung gelten nur für das ganze Haus: Eine Sammelmeldung über Pflanzen mit verschiedenen Zeiten wäre nicht möglich.
+
+### Entitäten je Pflanze
+
+Entity-IDs entstehen aus einem festen englischen Schlüssel, z. B. `sensor.plant_monstera_status`. Nachgesehen in Home Assistant 2026.12.1: Eine Entität darf ihre Entity-ID vorschlagen, wenn sie gültig ist und die richtige Domain hat.
+
+| Entität | Inhalt |
+|---|---|
+| `sensor.plant_<name>_status` | `ok`, `problem`, `no_data` |
+| `sensor.plant_<name>_reason` | wichtigster Grund, z. B. `moisture_low`; alle Gründe als Attribut |
+| `binary_sensor.plant_<name>_problem` | für einfache Automationen |
+| `number.plant_<name>_<messwert>_min` / `_max` | Grenzwerte, nur für zugeordnete Messwerte |
+| `sensor.plant_<name>_last_watered`, `_next_care` | Zeitpunkte |
+| `button.plant_<name>_watered`, `_fertilized` | bestätigen, auch von der Karte |
+| `sensor.plant_<name>_card` | Daten für die Karte, wie im V-ZUG Panel |
+
+Dazu ein Gerät fürs Haus: Pflanzen mit Problem, fällige Aufgaben, Aufgabenliste (`todo`). Messwerte werden nicht als eigene Entitäten gespiegelt: Sie stehen schon beim Sensor, eine Kopie verdoppelte nur die Datenbank.
+
+## Meldungslogik
+
+Ein Programmende ist ein Zeitpunkt, der Zustand einer Pflanze hält Tage an. Darum gibt es keine Meldung je Ereignis, sondern je Pflanze und Grund einen Zustand:
+
+```
+gut ──Grenze verletzt──> wartet ──Dauer um──> gemeldet ──wieder gut──> gut
+                           │                     │
+                           └──wieder gut──> gut  └──Erinnerung nach Abstand, bis Höchstzahl
+```
+
+- **Status und Mitteilung sind zweierlei.** Der Status wechselt sofort mit dem Grenzwert, die Mitteilung kommt erst nach der eingestellten Dauer. Was unter "Wann melden" nicht gewählt ist, gilt auch nicht als Problem, wird auf der Karte aber gefärbt.
+- **Hysterese:** Zurück auf "gut" erst, wenn der Wert die Grenze deutlich hinter sich hat: 5 % der Spanne zwischen Minimum und Maximum, bei Bodenfeuchte mindestens 2 Punkte, bei Temperatur mindestens 0.5 °C. Gilt auch, solange erst gewartet wird.
+- **Ausfall:** `unavailable`, `unknown`, kein Zahlenwert, unmöglicher Wert oder 24 Stunden ohne neue Meldung des Geräts. Dann friert die Beurteilung ein: kein "gut", kein "zu trocken", keine Erinnerung zu diesem Messwert. Status `no_data`, sofern kein anderer Messwert ein Problem hat. Nach der eingestellten Dauer (ab Werk 12 Stunden) kommt eine eigene Mitteilung. Verglichen wird `last_reported`, nicht `last_changed`: Ein gleichbleibender Wert ist kein Ausfall.
+- **Akku:** eigene Mitteilung unter dem Grenzwert (ab Werk 15 %), einmal, bis der Akku wieder mindestens 10 Punkte darüber liegt.
+- **Leitfähigkeit** hängt von der Feuchte ab und sinkt in trockener Erde. Sie wird nur beurteilt, wenn die Bodenfeuchte mindestens 10 Punkte über dem Minimum liegt.
+
+### Giessen erkennen
+
+Als gegossen gilt ein Anstieg der Bodenfeuchte von
+
+- mindestens **10 Prozentpunkten innert 4 Stunden**, oder
+- mindestens **5 Prozentpunkten**, wenn die Erde vorher zu trocken war und nachher über Minimum plus Hysterese liegt.
+
+Der höhere Wert muss sich mit einer zweiten Meldung oder nach 10 Minuten bestätigen.
+
+**Begründung (Annahme, nicht gemessen):** Übliche Topfsensoren melden ganze Prozente und schwanken um 1 bis 3 Punkte. 10 Punkte liegen klar darüber, Giessen hebt den Wert meist um 15 und mehr. 4 Stunden, weil Wasser im Topf langsam zum Sensor sickert und manche Sensoren selten melden. Die zweite Regel fängt vorsichtiges Giessen auf. Die Schwelle ist je Pflanze einstellbar, die Erkennung abschaltbar.
+
+**Fehlerfälle:** Sensor umgesteckt oder Batterie gewechselt sieht aus wie Giessen. Nach einer Lücke beginnt der Vergleich darum neu, und das Ereignis lässt sich im Protokoll rückgängig machen. Regen auf dem Balkon zählt absichtlich als Giessen.
+
+**Danach:** Erinnerung beendet, Mitteilung auf den Telefonen entfernt, Frist im Zeitplan beginnt neu, Eintrag im Protokoll. Meldet jemand "Gegossen" und der Sensor bleibt 12 Stunden zu trocken, beginnt das Problem von vorn.
+
+### Erinnerungen
+
+1. **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens 3 Mal.
+2. **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden, eigene. Alle N Tage ab der letzten Erledigung, auch ohne Sensor.
+
+"Später erinnern" gilt für die ganze Pflanze und verschiebt um 3 Stunden (einstellbar).
+
+### Zustellen
+
+1. Fällige Meldungen kommen in eine Warteschlange und warten auf die nächste bevorzugte Uhrzeit (ab Werk 09:00 und 18:00). Kälte und Hitze warten nicht darauf.
+2. In der Ruhezeit geht nichts hinaus. Danach alles einmal.
+3. Vor dem Senden wird neu geprüft: Was sich erledigt hat, fällt weg.
+4. Ab zwei Pflanzen je Empfänger eine Sammelmeldung mit "Alle erledigt" und "Später erinnern". Wird eine Pflanze erledigt, wird die Sammelmeldung nachgeführt. Abschaltbar.
+5. **Nichts doppelt:** Zuerst wird gespeichert, dann gesendet. Bricht Home Assistant dazwischen ab, fällt diese eine Mitteilung aus, die nächste Erinnerung kommt trotzdem. Wiederholt wird nur bei einem eindeutigen Fehler, nicht bei Zeitüberschreitung.
+6. Nach dem Start wartet die Beurteilung, bis die Sensoren da sind.
+
+### Empfänger
+
+| Art | Knöpfe | Entfernen, wenn erledigt |
+|---|---|---|
+| Telefon (`notify.mobile_app_*`) | ja | ja |
+| Eigene Gruppe | ja, sie besteht aus Telefonen | ja |
+| Notify-Gruppe (`notify.group_all_mobile`) | nein: Mitglieder sind nicht auslesbar, der Absender wäre nicht prüfbar | ja, über dieselbe Kennung |
+
+Doppelt gewählte Telefone bekommen eine Mitteilung. Ist ein Telefon einzeln und über eine Notify-Gruppe gewählt, lässt sich das nicht erkennen. Darum geht zuerst die Gruppe hinaus und danach das Telefon mit derselben Kennung: Die Fassung mit Knöpfen ersetzt die andere.
+
+**Einschränkung:** Laut Companion-Doku lassen sich Mitteilungen auf dem iPhone nur entfernen, wenn die App vor Kurzem benutzt wurde.
+
+### Bild in der Mitteilung
+
+Das Telefon lädt das Bild selbst. Es braucht dafür eine von aussen erreichbare Adresse von Home Assistant, erlaubt sind JPEG, PNG und GIF bis 10 MB (Companion-Doku). Geplant ist eine signierte, kurz gültige Adresse. Ob beide Apps das zuverlässig laden, ist erst am echten Telefon prüfbar.
+
+## OpenPlantbook
+
+- **Paket:** `openplantbook-sdk` 0.6.1 (MIT). Verlangt wird ein Bereich statt einer festen Version, weil Olens Integration dieselbe Version festlegt und beide in derselben Umgebung liegen. Die Prüfung hassfest 2026.12.1 erlaubt Bereiche für eigene Integrationen (nachgesehen).
+- **Hülle nötig.** Laut Quelltext des SDK: 429 beim Anmelden erscheint als "falsche Zugangsdaten", Netzfehler und "nicht gefunden" sind nicht unterscheidbar, Suchtext geht unkodiert in die Adresse, beim Anmelden fehlt ein Zeitlimit.
+- **Kontingent:** Die offizielle Anleitung nennt ein tägliches Kontingent je Konto. Rund 110 Aufrufe in wenigen Minuten hätten ein Konto etwa 15 Stunden gesperrt, auch für andere Programme mit denselben Zugangsdaten. Die genaue Zahl ist nicht bestätigt.
+- **Darum:** Suche ab drei Buchstaben und erst nach kurzer Pause, jede Antwort wird gespeichert, nichts wird regelmässig abgefragt. Bei 429 ruht alles bis zum angegebenen Zeitpunkt, sonst eine Stunde, danach länger. Das Panel zeigt "wieder möglich ab ...". Gespeicherte Arten gehen weiter.
+- **Zusammen mit Olens Integration** und denselben Zugangsdaten teilen sich beide das Kontingent.
+- **Bilder beim Aussuchen:** Suchergebnisse enthalten kein Bild. Laut offizieller Doku lässt sich die Adresse aus dem Namen der Art bilden, so braucht ein Vorschaubild keinen Aufruf. Noch nicht am echten Server geprüft.
+- **Ohne Konto:** Art, Grenzwerte und Bild von Hand. Alles andere bleibt gleich.
+
+### Nutzungsbedingungen (offen)
+
+Gesucht in den offiziellen Repositories, im Wiki und in der API-Doku auf GitHub: nichts zu Zwischenspeichern, Bildrechten oder Verwendung des Namens gefunden. Die Seite open.plantbook.io selbst war aus der Entwicklungsumgebung nicht erreichbar. Bis zur Klärung gilt: Antworten nur für die eigenen Pflanzen speichern, Bilder direkt laden und nicht kopieren, Name mit Hinweis "inoffizielles Projekt", Quelle bei Pflegetipps und Bildern nennen.
+
+## Eigene Bilder
+
+Hochladen, am Telefon aufnehmen oder Adresse angeben. Hochgeladenes wird im Hintergrund geöffnet, verkleinert und neu geschrieben: Das entfernt Aufnahmeort und andere Zusatzdaten und lässt nur echte Bilder durch. `image_upload` von Home Assistant kommt nicht in Frage, weil es Bilder ohne Anmeldung ausliefert.
+
+## Sicherheit
+
+| Weg | Schutz |
+|---|---|
+| Panel | jeder Benutzer. Ohne Administratorrechte nur Übersicht, Detail und Protokoll |
+| WebSocket-Befehle | nur Administratoren, je Befehl getestet. Ausnahmen: `subscribe` und `log`, ohne Empfänger, Gruppen und Personen |
+| Dateien des Panels | ohne Anmeldung, weil der Browser Module ohne Token lädt. Feste Namensliste, nur `*.js`, keine Daten |
+| Eigene Bilder | Hochladen nur Administratoren, laden mit Anmeldung oder signierter Adresse |
+| Bildadresse von Hand | nur `https`, `/local/` und Mediathek. Home Assistant ruft sie nicht selbst ab |
+| Knöpfe in Mitteilungen | `event.context.user_id` muss einem Empfänger gehören. Kennungen im Knopf sind zufällig |
+| Zugangsdaten | nur im Konfigurationseintrag, dort im Klartext wie bei jeder Integration. Ein Test sucht sie in Panel, Zuständen, Fehlern, Diagnose und Log |
+
+## Was aus dem V-ZUG Panel kommt
+
+| Teil | |
+|---|---|
+| Bausteine, Stile, Ordnen (`ui.js`, `styles.js`, `order.js`), Fenster mit Reitern, Rahmen je Bereich | übernommen, Präfix `pb` statt `vz` |
+| Auslieferung des Panels, Module mit `?v=`, Speicher ohne Neuladen, Konflikt beim Speichern | übernommen |
+| Rechte, Sicherheitstests, CI (HACS, hassfest, pytest, Playwright) | übernommen |
+| Empfänger, Ruhezeit, Zuordnung Telefon zu Benutzer, Knöpfe, Aufrufe mit Zeitlimit | übernommen, erweitert um eigene Gruppen |
+| Kachel | angepasst: Ring zeigt Bodenfeuchte mit gutem Bereich um das Bild der Pflanze, Balken für die übrigen Werte |
+| Details der Meldung ordnen | angepasst: wird zu "Werte und Reihenfolge" auf der Karte |
+| Text mit Bausteinen, Vorschau, Test | angepasst: Pflanze, Bereich, Messwert, Sollwert, letzte Bewässerung, Bild |
+| Erinnerung | angepasst: Zustand über Tage statt Zeitpunkt, Höchstzahl, Zeitplan, Sammelmeldung, Uhrzeiten |
+| Vorschau unter "Anzeige" | angepasst: am Desktop daneben, weil die Liste der Optionen länger ist (Variante B zeigt sie wie bisher unten) |
+| Protokoll | angepasst: Ereignisse statt Läufe, dazu Verlauf der Messwerte |
+| Geräteverbindung, Suche im Netz, Trommel, Programmlauf, Live-Aktivität, Routinen, Töne, Easter Egg | weggelassen |
+
+## Abgleich mit der heutigen Lösung
+
+Quelle: README der drei Projekte, nur Funktionsumfang.
+
+| Heute möglich | Hier |
+|---|---|
+| Geführt einrichten, Art suchen, Sensoren aus Gerät füllen, Sensoren im Betrieb ersetzen | Version 1 |
+| Alle sieben Messwerte, Grenzwerte als Entitäten, Problem je Messwert ein- und ausschalten | Version 1, zusätzlich getrennt nach unter und über |
+| Hysterese, Leitfähigkeit nur bei feuchter Erde, Sensor ohne Meldung | Version 1 |
+| Bild von OpenPlantbook, Adresse, `/local/`, Mediathek | Version 1, zusätzlich hochladen und aufnehmen |
+| Karte ausführlich oder kompakt, Balken wählen, Einheiten, Balken pro Zeile, Name der Art, Bild, Akku, Zusatzwerte | Version 1, zusätzlich Reihenfolge, grosser Wert, Farbe |
+| Pflegeaufgaben giessen, düngen, umtopfen, schneiden, Aufgabenliste | Version 1, eigene Aufgabenliste statt einer fremden |
+| Zähler über das ganze Haus, Pflegetipps, Namen in der eigenen Sprache | Version 1 |
+| Eigene Auslöser und Bedingungen in Automationen | über die Entitäten möglich, eigene Auslöser später |
+| Dampfdruckdefizit (VPD), Vorhersage der nächsten Bewässerung | 1.1 |
+| Lichtsumme (DLI) | 1.1, siehe offener Entscheid 2 |
+| Messwerte zu OpenPlantbook hochladen | 1.2, siehe offener Entscheid 2 |
+| Neu: Mitteilungen ohne YAML mit Empfängern, Gruppen, Zeiten, Knöpfen, Sammelmeldung | Version 1 |
+
+## Etappen nach der Freigabe
+
+1. Pflanzen und Sensoren: Speicher, Beurteilung, Entitäten, Konfigurationsdialog, CI.
+2. Panel und Karte: Übersicht, Detail, Einstellungen, Anzeige, eigene Bilder.
+3. OpenPlantbook: Suche, Grenzwerte, Bilder, Kontingent.
+4. Mitteilungen und Erinnerungen: Warteschlange, Gruppen, Knöpfe, Zeitplan, Sammelmeldung, Aufgabenliste.
+
+Jede Etappe mit Tests, HACS und hassfest laufen in GitHub Actions.
+
+## Später
+
+- 1.1: Lichtsumme (DLI), VPD, Vorhersage der nächsten Bewässerung, eigene Auslöser für Automationen.
+- 1.2: Upload von Messwerten zu OpenPlantbook, nur nach ausdrücklicher Zustimmung.
+- Import aus dem Plant Monitor. Routinen mit Tönen und Aktionen.
+
+## Nur am echten Gerät prüfbar
+
+Knöpfe und Bilder auf iPhone und Android, Entfernen von Mitteilungen auf dem iPhone, Giess-Schwelle mit echten Sensoren.
