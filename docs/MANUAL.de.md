@@ -1,0 +1,160 @@
+# Open Plantbook Panel: Handbuch
+
+[English](MANUAL.md) · [README](../README.de.md)
+
+## Voraussetzungen
+
+- Home Assistant 2026.12.1 oder neuer
+- Für Mitteilungen: die Home Assistant App auf den Telefonen
+- Freiwillig: ein kostenloses Konto bei OpenPlantbook und beliebige Sensoren. Beides lässt sich nachtragen
+
+## Installation
+
+1. In HACS `https://github.com/Diegofuego871/ha-open-plantbook-panel` als benutzerdefiniertes Repository vom Typ "Integration" hinzufügen.
+2. "Open Plantbook Panel" herunterladen und Home Assistant neu starten.
+3. Unter Einstellungen > Geräte & Dienste "Open Plantbook Panel" hinzufügen. Der Assistent führt durch den Rest.
+
+## Mit OpenPlantbook verbinden
+
+OpenPlantbook ist eine freie Datenbank mit Pflanzenarten. Der Assistent erklärt dieselben Schritte:
+
+1. **Konto anlegen** auf [open.plantbook.io/register](https://open.plantbook.io/register/) oder mit Google oder GitHub [anmelden](https://open.plantbook.io/login/).
+2. **Zugangsdaten erstellen:** Nach dem Anmelden [API keys](https://open.plantbook.io/apikey/show/) öffnen, die Seite steht auch im Menü links. Dort Zugangsdaten für OAuth2 erzeugen, falls noch keine da sind.
+3. **"client_id" und "client_secret" kopieren** und im Assistenten einfügen. Beim Absenden wird die Anmeldung geprüft.
+
+Ein Token musst du nicht erstellen: Das holt sich die Integration mit diesen beiden Werten selbst und erneuert es. Einen einzelnen API-Schlüssel, den die Seite daneben zeigt, nimmt der Assistent nicht an.
+
+**Später nachtragen, ändern oder entfernen:** Einstellungen > Geräte & Dienste > Open Plantbook Panel > drei Punkte > "Neu konfigurieren".
+
+**Kontingent:** OpenPlantbook erlaubt je Konto nur eine begrenzte Zahl Anfragen. Darum fragt das Panel nur, wenn du suchst, und merkt sich die Antworten. Ist das Kontingent aufgebraucht, steht da, wann es weitergeht. Eine andere Integration mit denselben Zugangsdaten zählt mit.
+
+## Pflanze hinzufügen
+
+Im Panel "Pflanzen" auf "+" tippen. Nur der Name ist Pflicht.
+
+1. **Pflanze:** Name, Bereich, Art und Bild. Die Art suchst du bei OpenPlantbook oder gibst sie selbst ein.
+2. **Sensoren:** Jeder Messwert hat seine eigene Auswahl. Bodenfeuchte, Leitfähigkeit und Bodentemperatur kommen meist vom Sensor im Topf, Temperatur, Luftfeuchte, Helligkeit und CO₂ dürfen von einem anderen Gerät stammen. "Aus Gerät übernehmen" füllt mehrere auf einmal. Fehlt ein Sensor in der Liste, hilft "Sensor fehlt? Alle anzeigen".
+3. **Grenzwerte:** aus OpenPlantbook, allgemeine Werte oder eigene. Die Herkunft steht dabei.
+4. **Mitteilungen:** wer sie bekommt, dazu Aufgaben nach Zeitplan.
+
+![Sensoren einer Pflanze, Erde und Raumklima getrennt](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/sensors-de.jpg)
+
+**Akku:** Mehrere Sensoren sind möglich, der schwächste zählt. Ob er immer, nur wenn schwach oder nie auf der Karte steht, wählst du unter "Anzeige".
+
+## Bilder
+
+Von OpenPlantbook, als Foto hochgeladen oder mit der Kamera aufgenommen, oder über eine Adresse. Den Ausschnitt verschiebst du mit dem Finger. Hochgeladene Bilder werden verkleinert und neu gespeichert, Aufnahmeort und andere Zusatzdaten fallen dabei weg.
+
+Bilder von OpenPlantbook lädt der Browser direkt von dort. Quelle und Lizenz stehen beim Bild.
+
+## Anzeige
+
+![Einstellungen der Anzeige mit Vorschau](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/display-de.jpg)
+
+Für jede Pflanze einstellbar, mit Vorschau: ausführlich oder kompakt, Bild, lateinischer Name, Einheiten, grosser Wert, Balken, welche Werte in welcher Reihenfolge, Akku, Zusatzwerte aus beliebigen Entitäten, wann der Knopf "Gegossen" erscheint und die Farbe.
+
+## Dashboard-Karte
+
+Dashboard bearbeiten, "Karte hinzufügen", nach dem Namen der Pflanze oder "Open Plantbook" suchen. Die Karte übernimmt die Anzeige aus dem Panel oder hat eine eigene.
+
+```yaml
+type: custom:open-plantbook-card
+device_id: 0123456789abcdef0123456789abcdef
+```
+
+Fehlt die Karte nach einem Update, die Seite neu laden, in der App unter "Companion App" > "Fehlerbehebung" den Frontend-Cache leeren.
+
+## Giessen automatisch erkennen
+
+Als gegossen gilt eine Pflanze, wenn die Bodenfeuchte innert vier Stunden um mindestens 10 Prozentpunkte steigt, oder um mindestens 5, wenn die Erde vorher zu trocken war und danach wieder im guten Bereich liegt.
+
+Damit ein einzelner falscher Wert nicht zählt:
+
+- Mindestens **drei Messwerte hintereinander** müssen höher sein, über mindestens 10 Minuten.
+- Fällt einer zurück, beginnt die Prüfung von vorn.
+- Wird der Sensor nur herausgezogen und wieder eingesteckt, zählt das nicht: Die Feuchte war kurz vorher schon so hoch.
+- Meldet der Sensor nach dem Anstieg nichts mehr, gilt der Wert erst nach zwei Stunden.
+
+Danach endet die Erinnerung, die Meldung verschwindet von den Telefonen, der Zeitplan beginnt neu, und im Protokoll steht "erkannt" mit den Werten vorher und nachher. War es falsch, nimmst du es im Protokoll zurück. Schwelle und Anzahl Messwerte stellst du je Pflanze unter "Sensoren" ein, die Erkennung lässt sich auch ausschalten.
+
+## Mitteilungen
+
+Die Glocke oben im Panel öffnet, was fürs ganze Haus gilt: Empfänger, Standardwerte und Zeiten. Jede Pflanze übernimmt den Standard oder hat eigene Werte. An jedem Block steht, was gilt; "Auf Standard" setzt zurück.
+
+### Empfänger
+
+![Eigene Gruppen, Telefone und Notify-Gruppen](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/recipients-de.jpg)
+
+| Art | Knöpfe | Wozu |
+|---|---|---|
+| Telefon | ja | eine Person |
+| Eigene Gruppe | ja | einmal anlegen, bei jeder Pflanze wählen |
+| Notify-Gruppe, z. B. `notify.group_all_mobile` | nein | bestehende Gruppen weiterverwenden |
+
+Knöpfe wirken nur für Benutzer, denen ein Telefon unter den Empfängern gehört. Bei Notify-Gruppen verrät Home Assistant nicht, wer dazugehört, darum kommen sie dort ohne Knöpfe.
+
+### Wann gemeldet wird
+
+- **Je Messwert** unter dem Minimum, über dem Maximum oder beides, und nach welcher Dauer. Ein Wert, der um die Grenze schwankt, meldet sich nicht jedes Mal neu.
+- **Akku schwach** und **Sensor ausgefallen** sind eigene Meldungen und kommen je einmal. Ein ausgefallener Sensor gilt weder als "alles gut" noch als "zu trocken".
+- **Bevorzugte Uhrzeiten:** ab Werk 09:00 und 18:00. Kälte und Hitze warten auf Wunsch nicht darauf. Gesendet wird innert einer Minute.
+- **Ruhezeit:** ab Werk 21:30 bis 07:30. Was sich ansammelt, kommt danach einmal.
+- **Sammelmeldung:** Ab zwei Pflanzen steht eine Meldung statt vieler auf dem Telefon. Abschaltbar.
+
+### Knöpfe
+
+- **"Gegossen"** oder **"Erledigt"** trägt ein, was die Meldung verlangt, und entfernt sie auf allen Telefonen.
+- **"Später erinnern"** verschiebt um 3 Stunden, einstellbar.
+
+### Text und Bild
+
+![Text mit Bausteinen und Vorschau](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/message-de.jpg)
+
+Ohne eigenen Text steht der Satz da, der zum Problem passt. Sonst schreibst du selbst und fügst Bausteine ein: Pflanze, Bereich, Messwert, Sollwert, letzte Bewässerung. "Test senden" schickt den jetzigen Entwurf sofort, ohne Knöpfe.
+
+Für das Bild braucht das Telefon eine von aussen erreichbare Adresse von Home Assistant. Bilder von OpenPlantbook lädt es direkt dort.
+
+## Erinnerungen
+
+- **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens drei Mal.
+- **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden oder eigene Aufgaben, alle 1 bis 1095 Tage ab der letzten Erledigung. Das geht auch ohne Sensor.
+
+## Entitäten
+
+Für jede Pflanze gibt es ein Gerät. Die Kennungen sind in jeder Sprache gleich.
+
+| Entität | Inhalt |
+|---|---|
+| `sensor.plant_<name>_status` | `ok`, `problem`, `no_data` |
+| `sensor.plant_<name>_reason` | wichtigster Grund, z. B. `moisture_low`; alle als Attribut |
+| `binary_sensor.plant_<name>_problem`, `_care_due` | für einfache Automationen |
+| `number.plant_<name>_<messwert>_min`, `_max` | Grenzwerte, einstellbar |
+| `sensor.plant_<name>_last_watered`, `_last_fertilized`, `_next_care` | Zeitpunkte |
+| `button.plant_<name>_watered`, `_fertilized` | bestätigen |
+| `sensor.plant_<name>_card` | Daten der Dashboard-Karte |
+| `todo.plant_care` | was gerade zu tun ist, für alle Pflanzen. Abhaken heisst erledigt |
+
+Dazu kommen Zähler fürs ganze Haus: Pflanzen mit Problem, ohne Messwerte und mit fälliger Pflege.
+
+## Neben dem Plant Monitor
+
+Beide Integrationen laufen nebeneinander, diese ändert nichts an fremden Entitäten. Einen Import gibt es noch nicht: Pflanzen legst du neu an und wählst dieselben Sensoren. Schalte dann die Automationen der alten Lösung aus, sonst meldet sich beides.
+
+## Grenzen
+
+- **Zustellung:** Die Integration erfährt, ob die Mitteilung übergeben wurde, nicht ob sie ankam. Einen Fehler beim Push-Dienst schreibt Home Assistant nur ins Log.
+- **iPhone:** Laut Doku der App lassen sich Meldungen nur entfernen, wenn die App vor Kurzem benutzt wurde.
+- **Absturz beim Senden:** Zuerst wird gespeichert, dann gesendet. Im Zweifel fällt eine Mitteilung aus, statt doppelt zu kommen. Die nächste Erinnerung kommt trotzdem.
+- **Leitfähigkeit** wird nur beurteilt, wenn die Erde feucht genug ist. In trockener Erde messen die Sensoren zu tief.
+- **Regen** auf dem Balkon zählt als Giessen.
+- **Nach dem Start** gilt bis zu 10 Minuten der letzte bekannte Stand, bis die Sensoren sich melden.
+- **Gruppen aus der Oberfläche** von Home Assistant nehmen nur Text an und stehen nicht zur Wahl. Notify-Gruppen aus der Konfigurationsdatei gehen.
+- **Verlauf** kommt aus der Datenbank von Home Assistant und reicht so weit wie sie.
+
+## Sicherheit
+
+- Ansehen dürfen alle Benutzer, ändern und testen nur Administratoren. Das prüft der Server bei jedem Befehl. Empfänger, Gruppen und Namen von Personen bekommen andere gar nicht zu sehen.
+- "Gegossen" und "Gedüngt" sind Knöpfe von Home Assistant: Sie wirken für jeden, der die Entität bedienen darf.
+- Die Zugangsdaten zu OpenPlantbook stehen nur im Eintrag der Integration, dort im Klartext wie bei jeder Integration. Sie erscheinen nie im Panel, in Zuständen oder im Log.
+- Eigene Bilder gibt es nur mit Anmeldung oder über eine signierte Adresse. In Mitteilungen gilt sie 24 Stunden.
+- An OpenPlantbook gehen nur deine Suche und die gewählte Art, keine Messwerte. Beim Laden der Bilder sieht der Dienst die IP-Adresse des Geräts, das sie anzeigt.

@@ -45,6 +45,27 @@ export function syncTheme(win) {
   style.colorScheme = cs.colorScheme || "";
 }
 
+// Schriften gelten nur im Dokument, das sie lädt. Ohne diese Übernahme stünde das Panel überall dort in einer Ersatzschrift, wo "Roboto" nicht
+// installiert ist (iPhone, Mac, Windows). Geladen wird nichts Neues: dieselben Dateien liegen schon im Zwischenspeicher des Browsers.
+export function shareFonts(win) {
+  try {
+    const faces = [...win.parent.document.styleSheets].flatMap((sheet) => {
+      let rules;
+      try {
+        rules = [...sheet.cssRules];
+      } catch (err) {
+        return []; // Stile von fremden Adressen sind nicht lesbar
+      }
+      return rules.filter((rule) => rule.constructor.name === "CSSFontFaceRule").map((rule) => rule.cssText.replace(/url\("([^"]+)"\)/g, (_, url) => `url("${new URL(url, sheet.href || win.parent.location.href)}")`));
+    });
+    const style = win.document.createElement("style");
+    style.textContent = faces.join("\n");
+    win.document.head.appendChild(style);
+  } catch (err) {
+    // Ohne Zugriff aufs Elternfenster bleibt die Ersatzschrift
+  }
+}
+
 // Ein Designwechsel in Home Assistant ändert Attribute am <html> des Elternfensters: der Beobachter übernimmt ihn sofort, das Intervall fängt alles
 // andere ab
 export function watchTheme(win) {

@@ -1,0 +1,160 @@
+# Open Plantbook Panel: Manual
+
+[Deutsch](MANUAL.de.md) · [README](../README.md)
+
+## Requirements
+
+- Home Assistant 2026.12.1 or newer
+- For notifications: the Home Assistant app on the phones
+- Optional: a free OpenPlantbook account and any sensors. Both can be added later
+
+## Installation
+
+1. In HACS add `https://github.com/Diegofuego871/ha-open-plantbook-panel` as a custom repository of type "Integration".
+2. Download "Open Plantbook Panel" and restart Home Assistant.
+3. Add "Open Plantbook Panel" under Settings > Devices & services. The wizard guides you through the rest.
+
+## Connect to OpenPlantbook
+
+OpenPlantbook is a free database of plant species. The wizard explains the same steps:
+
+1. **Create an account** at [open.plantbook.io/register](https://open.plantbook.io/register/), or [sign in](https://open.plantbook.io/login/) with Google or GitHub.
+2. **Create credentials:** after signing in, open [API keys](https://open.plantbook.io/apikey/show/); the page is also in the menu on the left. Generate credentials for OAuth2 there if there are none yet.
+3. **Copy "client_id" and "client_secret"** into the wizard. The sign-in is checked when you submit.
+
+You do not need to create a token: the integration fetches and renews it with these two values. The wizard does not accept the single API key that the page may show next to them.
+
+**Add, change or remove it later:** Settings > Devices & services > Open Plantbook Panel > three dots > "Reconfigure".
+
+**Quota:** OpenPlantbook allows a limited number of requests per account. The panel therefore only asks when you search and keeps the answers. When the quota is used up, it says when it goes on. Another integration with the same credentials counts too.
+
+## Add a plant
+
+Tap "+" in the "Plants" panel. Only the name is required.
+
+1. **Plant:** name, area, species and picture. Search the species in OpenPlantbook or enter it yourself.
+2. **Sensors:** each reading has its own choice. Soil moisture, conductivity and soil temperature usually come from the sensor in the pot; temperature, humidity, light and CO₂ may come from another device. "Take from device" fills several at once. If a sensor is missing from the list, tap "Sensor missing? Show all".
+3. **Limits:** from OpenPlantbook, general values or your own. The origin is shown.
+4. **Notifications:** who gets them, plus tasks by schedule.
+
+![Sensors of a plant, soil and room climate separated](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/sensors-en.jpg)
+
+**Battery:** several sensors are possible, the weakest counts. Under "Display" you choose whether it is shown always, only when weak or never.
+
+## Pictures
+
+From OpenPlantbook, uploaded or taken with the camera, or by address. Move the crop with your finger. Uploaded pictures are scaled down and saved anew, which removes the location and other metadata.
+
+The browser loads OpenPlantbook pictures directly from there. Source and licence are shown with the picture.
+
+## Display
+
+![Display settings with preview](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/display-en.jpg)
+
+For each plant, with preview: full or compact, picture, Latin name, units, big value, bars, which readings in which order, battery, extra values from any entity, when the "Watered" button appears, and the colour.
+
+## Dashboard card
+
+Edit the dashboard, "Add card", search for the name of the plant or "Open Plantbook". The card uses the display from the panel or has its own.
+
+```yaml
+type: custom:open-plantbook-card
+device_id: 0123456789abcdef0123456789abcdef
+```
+
+If the card is missing after an update, reload the page; in the app reset the frontend cache under "Companion app" > "Troubleshooting".
+
+## Detecting watering
+
+A plant counts as watered when the soil moisture rises by at least 10 percentage points within four hours, or by at least 5 when the soil was too dry before and is back in the good range afterwards.
+
+So that a single wrong value does not count:
+
+- At least **three readings in a row** must be higher, over at least 10 minutes.
+- If one falls back, the check starts again.
+- Pulling the sensor out and putting it back does not count: the moisture had been that high shortly before.
+- If the sensor stops reporting after the rise, the value counts only after two hours.
+
+Then the reminder ends, the message disappears from the phones, the schedule starts anew, and the log shows it as detected with the values before and after. If it was wrong, undo it in the log. Threshold and number of readings are set per plant under "Sensors"; the detection can also be switched off.
+
+## Notifications
+
+The bell at the top of the panel opens what applies to the whole house: recipients, defaults and times. Each plant follows the default or has its own values. Every block shows which one applies; "Back to default" resets it.
+
+### Recipients
+
+![Own groups, phones and notify groups](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/recipients-en.jpg)
+
+| Kind | Buttons | For |
+|---|---|---|
+| Phone | yes | one person |
+| Own group | yes | create once, choose for every plant |
+| Notify group, e.g. `notify.group_all_mobile` | no | keep using existing groups |
+
+Buttons only work for users who own one of the receiving phones. Home Assistant does not reveal the members of notify groups, so messages arrive there without buttons.
+
+### When you are notified
+
+- **Per reading** below the minimum, above the maximum or both, and after how long. A value that wavers around the limit does not notify each time.
+- **Battery weak** and **sensor lost** are separate messages and come once each. A lost sensor never counts as "all good" nor as "too dry".
+- **Preferred times:** 09:00 and 18:00 by default. Cold and heat can skip the wait. Messages go out within a minute.
+- **Quiet hours:** 21:30 to 07:30 by default. Whatever piles up arrives once afterwards.
+- **Combined message:** from two plants on, one message instead of many. Can be switched off.
+
+### Buttons
+
+- **"Watered"** or **"Done"** records what the message asks for and removes it on all phones.
+- **"Remind me later"** postpones by 3 hours, adjustable.
+
+### Text and picture
+
+![Text with building blocks and preview](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/message-en.jpg)
+
+Without your own text you get the sentence that fits the problem. Otherwise write and insert pieces: plant, area, reading, target, last watering. "Send test" sends the current draft at once, without buttons.
+
+For the picture the phone needs an address of Home Assistant that is reachable from outside. It loads OpenPlantbook pictures directly from there.
+
+## Reminders
+
+- **While the problem lasts:** every 24 hours by default, three times at most.
+- **By schedule:** water, fertilize, repot, prune or your own tasks, every 1 to 1095 days from the last time. This works without a sensor.
+
+## Entities
+
+Each plant is a device. The IDs are the same in every language.
+
+| Entity | Content |
+|---|---|
+| `sensor.plant_<name>_status` | `ok`, `problem`, `no_data` |
+| `sensor.plant_<name>_reason` | most important reason, e.g. `moisture_low`; all of them as an attribute |
+| `binary_sensor.plant_<name>_problem`, `_care_due` | for simple automations |
+| `number.plant_<name>_<reading>_min`, `_max` | limits, adjustable |
+| `sensor.plant_<name>_last_watered`, `_last_fertilized`, `_next_care` | times |
+| `button.plant_<name>_watered`, `_fertilized` | confirm |
+| `sensor.plant_<name>_card` | data of the dashboard card |
+| `todo.plant_care` | what needs doing now, for all plants. Ticking off means done |
+
+There are also counters for the whole house: plants with a problem, without readings and with care due.
+
+## Next to Plant Monitor
+
+Both integrations run side by side; this one changes nothing on other entities. There is no import yet: add your plants again and choose the same sensors. Then switch off the automations of the old solution, otherwise both will notify you.
+
+## Limits
+
+- **Delivery:** the integration learns whether a notification was handed over, not whether it arrived. Home Assistant only logs an error of the push service.
+- **iPhone:** according to the app's documentation, messages can only be removed if the app was used recently.
+- **Crash while sending:** saved first, then sent. In doubt a notification is dropped rather than sent twice. The next reminder still comes.
+- **Conductivity** is only judged when the soil is moist enough. In dry soil the sensors read too low.
+- **Rain** on the balcony counts as watering.
+- **After a start** the last known state applies for up to 10 minutes until the sensors report.
+- **Groups created in the interface** of Home Assistant only accept text and are not offered. Notify groups from the configuration file work.
+- **History** comes from the Home Assistant database and goes back as far as it does.
+
+## Security
+
+- All users may look; only administrators may change and test. The server checks this for every command. Others never receive recipients, groups or names of persons.
+- "Watered" and "Fertilized" are buttons of Home Assistant: they work for everyone who may operate the entity.
+- The OpenPlantbook credentials are only stored in the entry of the integration, in plain text like for any integration. They never appear in the panel, in states or in the log.
+- Own pictures require a sign-in or a signed address. In notifications it is valid for 24 hours.
+- OpenPlantbook only receives your search and the chosen species, no readings. When pictures load, the service sees the IP address of the device showing them.

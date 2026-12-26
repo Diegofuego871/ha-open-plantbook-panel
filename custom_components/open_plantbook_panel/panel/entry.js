@@ -2,7 +2,7 @@
 // <open-plantbook-panel>; hass, narrow, route und panel setzt es als Eigenschaften, bei jeder Änderung neu.
 // Setzt es sie, bevor das Element definiert ist, holt connectedCallback das nach.
 const V = new URL(import.meta.url).search;
-const { preload, watchTheme } = await import(`./frame.js${V}`);
+const { preload, shareFonts, watchTheme } = await import(`./frame.js${V}`);
 
 // Das Dokument scrollt nie selbst, nur .pb-content im Panel
 const style = document.createElement("style");
@@ -12,5 +12,6 @@ style.textContent = `
 `;
 document.head.appendChild(style);
 watchTheme(window);
+shareFonts(window);
 preload(document, import.meta.url, V);
 await import(`./open-plantbook-panel.js${V}`);

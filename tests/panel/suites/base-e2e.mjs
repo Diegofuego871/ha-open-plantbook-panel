@@ -7,6 +7,8 @@ for (const mobile of devices) {
   const tile = (name) => frame.locator(".pb-tile", { hasText: name });
   check("Titel und fünf Kacheln", (await frame.locator(".pb-title").textContent()) === "Pflanzen" && (await frame.locator(".pb-tile").count()) === 5);
   check("Bereiche in der Reihenfolge von Home Assistant, ohne Bereich zuletzt", (await frame.locator(".pb-frame h2").allTextContents()).join("|") === "Wohnzimmer|Balkon <u>oben</u>|Ohne Bereich", (await frame.locator(".pb-frame h2").allTextContents()).join("|"));
+  const fonts = await page.evaluate(() => [...document.querySelector("#panel-frame").contentDocument.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule instanceof CSSFontFaceRule || rule.constructor.name === "CSSFontFaceRule").map((rule) => rule.cssText).join());
+  check("Schrift von Home Assistant gilt auch im Rahmen", /Nachbau/.test(fonts) && /127\.0\.0\.1:\d+\/local\/nachbau\.woff2/.test(fonts), fonts);
   check("Namen bleiben Text", (await frame.locator(".pb-tile h3 *, .pb-tile .pb-sub *, h2 *").count()) === 0 && (await tile("Monstera <b>EG</b>").count()) === 1);
   const monstera = tile("Monstera");
   check("Urteil, grosser Wert und Soll", /Braucht Wasser/.test(await monstera.locator(".pb-state").textContent()) && /^14%$/.test((await monstera.locator(".pb-big").textContent()).replace(/\s/g, "")) && /20–60/.test(await monstera.locator(".pb-info").textContent()));

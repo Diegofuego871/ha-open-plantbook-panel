@@ -77,6 +77,7 @@ export class House {
       [ID.olive]: plant("Olivenbaum", { sensors: from(3), show: { color: "#64748b" } }),
       [ID.long]: plant("Donaudampfschifffahrtsgesellschaftskapitänspflanze im Treppenhaus", { sensors: from(4), show: { color: "#db2777" } }),
     };
+    if (this.case === "demo") this.demo();
     this.order = Object.keys(this.plants);
     this.done = { [ID.monstera]: { watered: ago(9), tasks: { [hex("1")]: ago(12) } }, [ID.fig]: { watered: ago(1) }, [ID.pothos]: { watered: ago(8), tasks: { [hex("2")]: ago(8), [hex("3")]: ago(2) } } };
     this.logs = { [ID.monstera]: [
@@ -85,6 +86,33 @@ export class House {
       { id: "l7", at: ago(0.5), kind: "start", data: { reason: "battery", value: 11 } }, { id: "l8", at: ago(0.1), kind: "end", data: { reason: "battery", value: 78 } },
     ] };
     this.rename();
+  }
+
+  // Gefällige Beispiele für die Bilder in README und Handbuch (shots.mjs)
+  demo() {
+    const en = this.language !== "de";
+    const say = (de, eng) => (en ? eng : de);
+    const own = (name) => ({ picture: { from: "url", url: `/local/demo/${name}.svg`, file: "", pos: [50, 50] } });
+    this.areas = { wohnen: { area_id: "wohnen", name: say("Wohnzimmer", "Living room") }, kueche: { area_id: "kueche", name: say("Küche", "Kitchen") }, balkon: { area_id: "balkon", name: say("Balkon", "Balcony") } };
+    Object.assign(AREAS, this.areas);
+    if (en) {
+      const words = { Topfsensor: "Pot sensor", Raumklima: "Room climate", Bodenfeuchte: "soil moisture", Leitfähigkeit: "conductivity", Temperatur: "temperature", Helligkeit: "light", Luftfeuchte: "humidity", Akku: "battery" };
+      const turn = (text) => Object.entries(words).reduce((now, [de, eng]) => now.replace(de, eng), text);
+      for (const x of Object.values(this.states)) this.states[x.entity_id] = { ...x, attributes: { ...x.attributes, friendly_name: turn(x.attributes.friendly_name) } };
+      for (const x of SENSORS) Object.assign(x, { name: turn(x.name), device: x.device && turn(x.device), area: x.area_id && AREAS[x.area_id].name });
+    }
+    for (const [id, value] of [["topf_3_feuchte", 44], ["topf_3_leitwert", 760], ["topf_3_licht", 21400], ["topf_3_akku", 64], ["topf_2_akku", 81]]) this.states[`sensor.${id}`] = { ...this.states[`sensor.${id}`], state: String(value) };
+    for (const [id, name] of [["notify.mobile_app_pixel_kim", "Pixel Kim"], ["notify.group_all_mobile", "Group all mobile"]]) NOTIFY.find((x) => x.id === id).name = name;
+    this.plants = {
+      [ID.monstera]: plant("Monstera", { species: species("Monstera deliciosa", say("Fensterblatt", "Swiss cheese plant")), sensors: { ...from(1), ...ROOM }, battery: ["sensor.topf_1_akku"], tasks: [task("1", "feed", 30)], show: { battery: "always" }, ...own("monstera") }),
+      [ID.fig]: plant(say("Geigenfeige", "Fiddle-leaf fig"), { species: species("Ficus lyrata", ""), sensors: { ...from(2), ...ROOM }, battery: ["sensor.topf_2_akku"], show: { color: "#0d9488", battery: "always" }, ...own("fig") }),
+      [ID.pothos]: plant(say("Ufopflanze", "Chinese money plant"), { species: species("Pilea peperomioides", ""), sensors: from(4), show: { color: "#db6a86" }, ...own("pilea") }),
+      [ID.olive]: plant(say("Olivenbaum", "Olive tree"), { species: species("Olea europaea", ""), sensors: from(3), battery: ["sensor.topf_3_akku"], show: { color: "#4b83a6" }, ...own("olive") }),
+      [ID.long]: plant(say("Kaktus", "Cactus"), { species: species("Echinopsis", ""), tasks: [task("2", "water", 21)], show: { color: "#d97706" }, ...own("cactus") }),
+    };
+    this.seats = { [ID.monstera]: "wohnen", [ID.fig]: "wohnen", [ID.pothos]: "kueche", [ID.olive]: "balkon", [ID.long]: "kueche" };
+    this.groups = [{ id: hex("f"), name: say("Haushalt", "Household"), phones: ["notify.mobile_app_pixel_kim", "notify.mobile_app_iphone_alex"] }];
+    this.house.defaults.recipients.list = [`group:${hex("f")}`];
   }
 
   // Jede Pflanze hat ihren Sensor "Dashboard-Karte" und ihre zwei Knöpfe
@@ -164,8 +192,9 @@ export class House {
         const { plant: p } = msg;
         const { parts } = p.own.text || this.house.defaults.text;
         const has = !!p.sensors.moisture;
-        const pieces = { sentence: has ? "Bodenfeuchte 14 %, Soll 20–60 %." : "Giessen ist fällig.", plant: p.name, area: AREAS[msg.area_id]?.name || null, value: has ? "14 %" : null, target: has ? "20–60 %" : null, watered: "vor 9 Tagen" };
-        return { title: `${p.name}: ${has ? "Braucht Wasser" : "Giessen fällig"}`, message: parts.length ? parts.map((x) => (typeof x === "string" ? x : pieces[x.key] || "")).join("") : pieces.sentence, actions: ["Gegossen", "Später erinnern"], pieces };
+        const say = (de, en) => (this.language === "de" ? de : en);
+        const pieces = { sentence: has ? say("Bodenfeuchte 14 %, Soll 20–60 %.", "Soil moisture 14 %, target 20–60 %.") : say("Giessen ist fällig.", "Watering is due."), plant: p.name, area: AREAS[msg.area_id]?.name || null, value: has ? "14 %" : null, target: has ? "20–60 %" : null, watered: say("vor 9 Tagen", "9 days ago") };
+        return { title: `${p.name}: ${has ? say("Braucht Wasser", "Needs water") : say("Giessen fällig", "Watering due")}`, message: parts.length ? parts.map((x) => (typeof x === "string" ? x : pieces[x.key] || "")).join("") : pieces.sentence, actions: [say("Gegossen", "Watered"), say("Später erinnern", "Remind me later")], pieces };
       },
       test_plant: () => {
         const { list } = msg.plant.own.recipients || this.house.defaults.recipients;

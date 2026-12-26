@@ -34,7 +34,7 @@ b { font-weight: 600; }
 .pb-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 0 var(--pb-px); }
 .pb-head h1 { flex: 1; font-size: 22px; font-weight: 600; white-space: nowrap; }
 /* Tippfläche 44 px */
-.pb-logo { flex: none; margin: -4px; padding: 4px; user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.pb-logo { flex: none; display: flex; margin: -4px; padding: 4px; user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 /* Easter Egg: Tönung über dem ganzen Panel (die Unschärfe setzt egg.js), davor die Karte */
 .pb-headacts { display: flex; gap: var(--pb-gap); }
 .pb-menu { margin-left: -8px; background: none !important; }
@@ -276,7 +276,6 @@ section + .pb-frame { margin-top: 18px; }
 :host { --pb-dry: light-dark(#c2410c, #fb923c); --pb-wet: light-dark(#1d4ed8, #7db0ff); --pb-lost: light-dark(#64748b, #a3aebc); --pb-good: light-dark(#2f7d3b, #7ccf86); }
 .pb-pic { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--pb-soft); }
 .pb-latin { font-style: italic; }
-.pb-logo { width: 40px; height: 40px; margin: 0; border-radius: 12px; overflow: hidden; }
 .pb-needs { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
 .pb-needs .pb-chip b { font-variant-numeric: tabular-nums; }
 /* Zustand: Farbe, Symbol und Wort, nie nur Farbe */
