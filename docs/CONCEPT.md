@@ -248,6 +248,10 @@ Jede Etappe mit Tests, HACS und hassfest laufen in GitHub Actions.
 - 1.2: Upload von Messwerten zu OpenPlantbook, nur nach ausdrücklicher Zustimmung.
 - Import aus dem Plant Monitor. Routinen mit Tönen und Aktionen.
 
+## Geprüft in einem echten Home Assistant (2026.12.1, 2026-12-26)
+
+Mit Template-Sensoren und einem nachgestellten Push-Dienst: Assistent, Pflanze im Panel anlegen, Test, Meldung zur bevorzugten Uhrzeit, Neustart ohne zweite Meldung, Knopf "Gegossen" über den Webhook der App, Entfernen auf dem Telefon, Aufgabenliste, Karte auf einem Dashboard, Verlauf und Protokoll. Der Server von OpenPlantbook lehnt falsche Zugangsdaten mit 401 ab, wie der Assistent es erwartet. Mit gültigen Zugangsdaten ist nichts geprüft.
+
 ## Nur am echten Gerät prüfbar
 
 Knöpfe und Bilder auf iPhone und Android, Entfernen von Mitteilungen auf dem iPhone, Giess-Schwelle mit echten Sensoren.
