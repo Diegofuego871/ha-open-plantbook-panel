@@ -150,7 +150,8 @@ Das Telefon lädt das Bild selbst. Es braucht dafür eine von aussen erreichbare
 - **Kontingent:** Die offizielle Anleitung nennt ein tägliches Kontingent je Konto. Rund 110 Aufrufe in wenigen Minuten hätten ein Konto etwa 15 Stunden gesperrt, auch für andere Programme mit denselben Zugangsdaten. Die genaue Zahl ist nicht bestätigt.
 - **Darum:** Suche ab drei Buchstaben und erst nach kurzer Pause, jede Antwort wird gespeichert, nichts wird regelmässig abgefragt. Bei 429 ruht alles bis zum angegebenen Zeitpunkt, sonst eine Stunde, danach länger. Das Panel zeigt "wieder möglich ab ...". Gespeicherte Arten gehen weiter.
 - **Zusammen mit Olens Integration** und denselben Zugangsdaten teilen sich beide das Kontingent.
-- **Bilder beim Aussuchen:** Suchergebnisse enthalten kein Bild. Laut offizieller Doku lässt sich die Adresse aus dem Namen der Art bilden, so braucht ein Vorschaubild keinen Aufruf. Noch nicht am echten Server geprüft.
+- **Bilder beim Aussuchen:** Suchergebnisse enthalten kein Bild. Die Adresse lässt sich aus dem Namen der Art bilden. Geprüft mit drei Arten: Das Bild kommt ohne Anmeldung und ohne API-Aufruf (JPEG, 640 × 640, rund 50 kB), der Browser darf es ein Jahr behalten. Ein Vorschaubild kostet also kein Kontingent. Fehlt ein Bild, antwortet der Server mit 404, dann zeigt das Panel ein Symbol.
+- **Quelle und Lizenz:** Laut API-Schema (Version 202610) liefert jede Art `image_source` und `image_license`. Beides steht beim Bild. Was die Felder in der Praxis enthalten, ist ohne Konto nicht prüfbar.
 - **Ohne Konto:** Art, Grenzwerte und Bild von Hand. Alles andere bleibt gleich.
 
 ### Nutzungsbedingungen (offen)

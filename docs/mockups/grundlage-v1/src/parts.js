@@ -65,6 +65,7 @@ function openImage(p, onDone) {
       const s = species(p.pid);
       const more = SPECIES.filter((x) => x.pid !== p.pid && x.pid.split(" ")[0] === p.pid.split(" ")[0]);
       return [h("div", { class: "pb-cards" }, [s, ...more].map((x) => h("button", { type: "button", "aria-pressed": String(pic.url === x.pic()), onclick: () => { pic = { from: "opb", url: x.pic() }; draw(); } }, h("img", { class: "pb-pic", src: x.pic(), alt: "" }), h("b", {}, x.common), h("span", { class: "pb-sub pb-latin" }, x.latin)))),
+        h("p", { class: "pb-sub pb-lead" }, "Quelle und Lizenz des Bildes: hier steht, was OpenPlantbook dazu liefert."),
         h("div", { class: "pb-actions" }, button("Bild einer anderen Art", { iconName: "search", onclick: () => openSpecies({ onPick: (x) => { pic = { from: "opb", url: x.pic() }; draw(); } }) }))];
     },
     own: () => {
