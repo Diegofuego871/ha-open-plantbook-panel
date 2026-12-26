@@ -138,14 +138,22 @@ b { font-weight: 600; }
 .pb-open:disabled { opacity: 1; }
 .pb-ordering .pb-open { display: none; }
 .pb-tile > .pb-btn { position: relative; }
-.pb-tile > .pb-facerow { pointer-events: none; }
+.pb-tile > .pb-ringrow { pointer-events: none; }
 .pb-tl { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .pb-tile h3 { font-size: 17px; font-weight: 600; }
-.pb-facerow { display: flex; align-items: center; gap: 16px; }
+.pb-ringrow { display: flex; align-items: center; gap: 16px; }
+.pb-ring { position: relative; flex: none; width: 136px; height: 136px; }
+.pb-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pb-ring > svg circle { fill: none; stroke-width: 8; }
+.pb-track { stroke: color-mix(in srgb, var(--c) 20%, transparent); }
+.pb-arc { stroke: var(--c); stroke-linecap: round; transition: stroke-dasharray .8s ease, opacity .3s; }
+.pb-off .pb-track { stroke: var(--pb-soft); }
 .pb-info { flex: 1; min-width: 0; display: grid; gap: 5px; }
 .pb-state { display: inline-flex; align-items: center; gap: 6px; color: var(--ct); font-size: 13px; font-weight: 600; }
 .pb-state i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .pb-off .pb-state { color: var(--pb-muted); }
+.pb-big { font-size: 32px; font-weight: 600; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.pb-small-unit { margin-left: 6px; color: var(--pb-muted); font-size: 14px; font-weight: 500; letter-spacing: 0; }
 /* Farbe und Symbol des Geräts: der Verlauf läuft von links nach rechts aus, wie bei den Aktionen in Alarmageddon */
 .pb-tile { border-color: color-mix(in srgb, var(--c) 30%, var(--pb-line)); background: linear-gradient(100deg, color-mix(in srgb, var(--c) 22%, var(--pb-card)) 0%, var(--pb-card) 70%); }
 .pb-sym { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; }
@@ -283,6 +291,15 @@ section + .pb-frame { margin-top: 18px; }
 .pb-field { display: block; padding: 10px 0 4px; }
 .pb-times { display: flex; align-items: center; gap: 10px; }
 .pb-times + .pb-times { margin-top: 8px; }
+.pb-at { margin: 0; padding: 0; list-style: none; }
+.pb-at li { display: flex; align-items: center; gap: 10px; min-height: 56px; }
+.pb-at li + li { border-top: 1px solid var(--pb-line); }
+.pb-at li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--pb-accent); }
+.pb-at .pb-input { flex: 0 1 152px; min-width: 0; }
+.pb-between { flex-wrap: wrap; }
+.pb-between > span { display: flex; align-items: center; gap: 10px; }
+.pb-between .pb-input { width: 152px; }
+.pb-between > span > span { min-width: 26px; }
 .pb-times .pb-input { flex: 0 1 152px; min-width: 0; }
 .pb-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; }
 .pb-stepper { display: flex; align-items: center; gap: 8px; }
@@ -343,7 +360,7 @@ section + .pb-frame { margin-top: 18px; }
   .pb-dh { padding-inline: 12px; }
 }
 @media (max-width: 360px) {
-  .pb-facerow { flex-wrap: wrap; }
+  .pb-ringrow { flex-wrap: wrap; }
 }
 :host { --pb-dry: light-dark(#c2410c, #fb923c); --pb-wet: light-dark(#1d4ed8, #7db0ff); --pb-lost: light-dark(#64748b, #a3aebc); --pb-good: light-dark(#2f7d3b, #7ccf86); }
 .pb-pic { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--pb-soft); }
@@ -358,7 +375,14 @@ section + .pb-frame { margin-top: 18px; }
 .pb-tile .pb-state { color: var(--state); font-size: 14px; }
 .pb-tile h3 { line-height: 1.25; }
 .pb-tl .pb-ib:not(.pb-move) { background: none; margin: -4px -8px -4px 0; }
-.pb-facerow { pointer-events: none; }
+.pb-ring { width: 128px; height: 128px; }
+.pb-ring path, .pb-ring circle { fill: none; stroke-width: 8; }
+.pb-ring .pb-track { stroke: color-mix(in srgb, var(--pb-text) 10%, transparent); }
+.pb-ring .pb-zone { stroke: color-mix(in srgb, var(--state) 32%, var(--pb-card)); }
+.pb-ring .pb-arc { stroke: var(--state); stroke-linecap: round; }
+.pb-ring .pb-pic { position: absolute; inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px); border-radius: 50%; }
+.pb-ringrow { pointer-events: none; }
+.pb-big { font-size: 34px; font-variant-numeric: tabular-nums; }
 .pb-meters { position: relative; display: grid; gap: 12px 20px; pointer-events: none; }
 .pb-per2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pb-meter { min-width: 0; display: grid; gap: 6px; }
@@ -382,6 +406,7 @@ section + .pb-frame { margin-top: 18px; }
 .pb-grid { align-items: stretch; }
 /* Kompakt */
 .pb-cr { flex: none; max-width: 46%; display: grid; justify-items: end; text-align: right; pointer-events: none; }
+.pb-cr .pb-big { font-size: 22px; }
 .pb-cr .pb-state { font-size: 13px; }
 .pb-mini { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--pb-muted); font-size: 13.5px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .pb-mini > span { display: inline-flex; align-items: center; gap: 4px; }
@@ -465,6 +490,8 @@ section + .pb-frame { margin-top: 18px; }
 div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-blockcard, .pb-blockcard + .pb-info2, .pb-block + .pb-blockcard, .pb-row + .pb-blockcard { margin-top: 12px; }
 .pb-dlg { overflow: clip; }
 .pb-backbtn { margin-right: auto; }
+.pb-ring.pb-out .pb-arc { stroke: var(--pb-dry); }
+.pb-s-wet .pb-ring.pb-out .pb-arc { stroke: var(--state); }
 .pb-pane > div + div:has(> .pb-blockcard:first-child) { border-top: 0 !important; margin-top: 12px; }
 .pb-pane > .pb-blockcard { border-top: 1px solid var(--pb-line) !important; }
 .pb-bh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; }
@@ -538,6 +565,7 @@ div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-
   .pb-line.pb-wrap > .pb-tx { flex: 1 0 calc(100% - 48px); }
   .pb-line.pb-wrap > .pb-stepper { flex: 1; padding: 0 0 8px 48px; }
   .pb-line.pb-wrap > .pb-chips { width: 100%; justify-content: flex-start; padding-bottom: 6px; }
+  .pb-ring { width: 122px; height: 122px; }
   .pb-steps button { font-size: 12.5px; }
 }
 /* Panel */
@@ -562,12 +590,9 @@ button.pb-read { cursor: pointer; }
 .pb-flat { overflow: visible; padding: 0; }
 /* Kompakt: eine Zeile, in einer Reihe mit hohen Kacheln nicht mitgezogen */
 .pb-compact { gap: 8px; padding: 12px 14px; align-self: start; }
+.pb-compact .pb-ring { width: 60px; height: 60px; }
+.pb-compact .pb-ring .pb-pic { inset: 7px; width: 46px; height: 46px; }
 .pb-compact .pb-tl { gap: 12px; }
-.pb-face { flex: none; width: 96px; height: 96px; border-radius: 20px; overflow: hidden; }
-.pb-facerow .pb-info { gap: 8px; }
-.pb-facerow .pb-state { font-size: 16px; }
-.pb-facerow .pb-facts2 { display: grid; gap: 4px; }
-.pb-compact .pb-face { width: 48px; height: 48px; border-radius: 14px; }
 .pb-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .pb-view > .pb-log { border-top: 1px solid var(--pb-line); }
 .pb-title { margin: 0; }
@@ -979,6 +1004,7 @@ const STRINGS = {
     is_lost: "No readings",
     is_wait: "Waiting for readings",
     is_idle: "Not judged: the soil is too dry for that",
+    goal: "Target {range}",
     // Aufgaben
     task_water: "Watering",
     task_feed: "Fertilizing",
@@ -994,6 +1020,11 @@ const STRINGS = {
     lastWatered: "Watered {when}",
     neverWatered: "Not watered yet",
     nextTask: "{name} {when}",
+    untilWater: "until watering",
+    waterNow: "water",
+    dayUnit: "days",
+    todayBig: "Today",
+    tomorrowBig: "Tomorrow",
     // Einstellungen einer Pflanze
     settings: "Settings",
     tabLook: "Display",
@@ -1097,6 +1128,9 @@ const STRINGS = {
     showLatin: "Latin name",
     showUnits: "Units",
     showUnitsText: "Behind the numbers",
+    bigValue: "Big value",
+    bigValueText: "Large on the card and as a ring around the picture.",
+    bigDays: "Days until watering",
     none: "None",
     values: "Values and order",
     valuesText: "Switch on what the card should show. Drag the handle to arrange.",
@@ -1310,16 +1344,19 @@ const STRINGS = {
     timesNow: "Messages arrive as soon as they are due.",
     timesQuiet: "Quiet from {from} to {to}.",
     whenText: "Applies to the whole house, so that several plants can be reported together.",
-    preferred: "Preferred times",
-    preferredText: "Messages wait until then",
+    preferred: "Fixed times",
+    preferredText: "At each of these times you get what is due by then",
+    timeAt: "Message at",
     timeNumber: "Time {number}",
-    timeAdd: "Time",
+    timeAdd: "Another time",
     timeRemove: "Remove time",
     urgent: "Report cold and heat at once",
     urgentText: "Does not wait for the time, but for the end of the quiet hours",
     quiet: "Quiet hours",
     quietOn: "Send nothing at night",
     quietText: "What piles up arrives once afterwards",
+    betweenFrom: "from",
+    betweenTo: "to",
     quietFrom: "Quiet from",
     quietTo: "Quiet until",
     bundle: "Combined message",
@@ -1461,6 +1498,7 @@ const STRINGS = {
     is_lost: "Keine Messwerte",
     is_wait: "Wartet auf Messwerte",
     is_idle: "Nicht beurteilt: dafür ist die Erde zu trocken",
+    goal: "Soll {range}",
     task_water: "Giessen",
     task_feed: "Düngen",
     task_repot: "Umtopfen",
@@ -1475,6 +1513,11 @@ const STRINGS = {
     lastWatered: "Gegossen {when}",
     neverWatered: "Noch nie gegossen",
     nextTask: "{name} {when}",
+    untilWater: "bis zum Giessen",
+    waterNow: "giessen",
+    dayUnit: "Tage",
+    todayBig: "Heute",
+    tomorrowBig: "Morgen",
     settings: "Einstellungen",
     tabLook: "Anzeige",
     tabSensors: "Sensoren",
@@ -1574,6 +1617,9 @@ const STRINGS = {
     showLatin: "Lateinischer Name",
     showUnits: "Einheiten",
     showUnitsText: "Hinter den Zahlen",
+    bigValue: "Grosser Wert",
+    bigValueText: "Steht gross auf der Karte und als Ring um das Bild.",
+    bigDays: "Tage bis zum Giessen",
     none: "Keiner",
     values: "Werte und Reihenfolge",
     valuesText: "Einschalten, was auf der Karte stehen soll. Am Griff ziehen ordnet.",
@@ -1783,16 +1829,19 @@ const STRINGS = {
     timesNow: "Meldungen kommen, sobald sie fällig sind.",
     timesQuiet: "Von {from} bis {to} ist Ruhe.",
     whenText: "Gilt für das ganze Haus, damit mehrere Pflanzen zusammen gemeldet werden können.",
-    preferred: "Bevorzugte Uhrzeiten",
-    preferredText: "Meldungen warten bis dahin",
+    preferred: "Feste Uhrzeiten",
+    preferredText: "Zu jeder dieser Uhrzeiten kommt, was bis dahin fällig ist",
+    timeAt: "Meldung um",
     timeNumber: "Uhrzeit {number}",
-    timeAdd: "Uhrzeit",
+    timeAdd: "Weitere Uhrzeit",
     timeRemove: "Uhrzeit entfernen",
     urgent: "Kälte und Hitze sofort melden",
     urgentText: "Wartet nicht auf die Uhrzeit, aber auf das Ende der Ruhezeit",
     quiet: "Ruhezeit",
     quietOn: "Nachts nichts senden",
     quietText: "Was sich ansammelt, kommt danach einmal",
+    betweenFrom: "von",
+    betweenTo: "bis",
     quietFrom: "Ruhe von",
     quietTo: "Ruhe bis",
     bundle: "Sammelmeldung",
@@ -1862,7 +1911,7 @@ const TASKS = { water: ["can", "#2563eb", 7], feed: ["feed", "#a16207", 30], rep
 
 // Neue Pflanze: Anzeige ab Werk, gleich wie SHOW in settings.py (Test)
 const SHOW = {
-  layout: "full", image: true, latin: true, units: true, bars: 2, order: [...NAMES, "watered", "due"], hide: ["soil_temperature", "co2"],
+  layout: "full", image: true, latin: true, units: true, bars: 2, ring: "moisture", order: [...NAMES, "watered", "due"], hide: ["soil_temperature", "co2"],
   battery: "low", water: "due", extra: [], color: "#3f8f4f",
 };
 const COLORS = ["#3f8f4f", "#0d9488", "#2563eb", "#9333ea", "#db2777", "#d97706", "#64748b"];
@@ -2056,13 +2105,13 @@ const nextTime = (x) => ["08:00", "18:00", "12:00", "15:00", "20:00", "10:00"].f
 const timesEdit = (x, redraw) => [
   h("div", { class: "sum", role: "status" }, long(x)),
   block("Wann melden", "", chips({ label: "Wann melden", value: x.fixed ? "fixed" : "now", items: [{ id: "fixed", label: "Zu festen Zeiten", iconName: "clock" }, { id: "now", label: "Sofort", iconName: "bell" }], onChange: (v) => { x.fixed = v === "fixed"; redraw(); } }),
-    x.fixed && h("div", { style: "margin-top:12px" }, x.at.map((at, i) => h("div", { class: "pb-times" }, clock(at, `Uhrzeit ${i + 1}`, (now) => { x.at[i] = now; x.at = [...new Set(x.at)].sort(); redraw(); }), x.at.length > 1 && iconButton("trash", `${at} entfernen`, () => { x.at.splice(i, 1); redraw(); }))),
-      h("div", { class: "pb-actions" }, button("Uhrzeit hinzufügen", { iconName: "plus", "data-key": "addtime", onclick: () => { x.at = [...x.at, nextTime(x)].sort(); redraw(); } }))),
+    x.fixed && h("div", { style: "margin-top:12px" }, h("ul", { class: "pb-at" }, x.at.map((at, i) => h("li", {}, h("span", {}, "Meldung um"), clock(at, `Uhrzeit ${i + 1}`, (now) => { x.at[i] = now; x.at = [...new Set(x.at)].sort(); redraw(); }), x.at.length > 1 && iconButton("trash", `${at} entfernen`, () => { x.at.splice(i, 1); redraw(); })))),
+      h("div", { class: "pb-actions" }, button("Weitere Uhrzeit", { iconName: "plus", "data-key": "addtime", onclick: () => { x.at = [...x.at, nextTime(x)].sort(); redraw(); } }))),
     x.fixed && x.at.some((at) => inQuiet(x, at)) && info(`${words(x.at.filter((at) => inQuiet(x, at)))} liegt in der Ruhezeit. Diese Meldung kommt erst um ${x.to}.`, true),
     x.fixed && line(badge("temp", "#dc2626"), "Kälte und Hitze trotzdem sofort", "Aus: auch das wartet auf die nächste Uhrzeit", toggle("Kälte und Hitze trotzdem sofort", x.urgent, (v) => { x.urgent = v; redraw(); }, { "data-key": "urgent" }))),
   block("Sammelmeldung", "", line(badge("list"), "Mehrere Pflanzen zusammenfassen", "Eine Meldung mit allem, was fällig ist", toggle("Mehrere Pflanzen zusammenfassen", x.bundle, (v) => { x.bundle = v; redraw(); }))),
   block("Ruhezeit", "", line(badge("moon", "#6366f1"), "Nachts nichts senden", "Was sich ansammelt, kommt danach einmal", toggle("Nachts nichts senden", x.quiet, (v) => { x.quiet = v; redraw(); })),
-    x.quiet && h("div", { class: "pb-times" }, clock(x.from, "Ruhe von", (v) => { x.from = v; redraw(); }), h("span", {}, "–"), clock(x.to, "Ruhe bis", (v) => { x.to = v; redraw(); }))),
+    x.quiet && h("div", { class: "pb-times pb-between" }, h("span", {}, h("span", {}, "von"), clock(x.from, "Ruhe von", (v) => { x.from = v; redraw(); })), h("span", {}, h("span", {}, "bis"), clock(x.to, "Ruhe bis", (v) => { x.to = v; redraw(); })))),
 ];
 const ownSwitch = (person, redraw) => chips({ label: "Zeiten", value: person.own ? "own" : "all", items: [{ id: "all", label: "Wie Standard" }, { id: "own", label: "Eigene Zeiten" }], onChange: (v) => { person.own = v === "own" ? structuredClone(all) : null; redraw(); } });
 

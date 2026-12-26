@@ -18,7 +18,7 @@ export const TASKS = { water: ["can", "#2563eb", 7], feed: ["feed", "#a16207", 3
 
 // Neue Pflanze: Anzeige ab Werk, gleich wie SHOW in settings.py (Test)
 export const SHOW = {
-  layout: "full", image: true, latin: true, units: true, bars: 2, order: [...NAMES, "watered", "due"], hide: ["soil_temperature", "co2"],
+  layout: "full", image: true, latin: true, units: true, bars: 2, ring: "moisture", order: [...NAMES, "watered", "due"], hide: ["soil_temperature", "co2"],
   battery: "low", water: "due", extra: [], color: "#3f8f4f",
 };
 export const COLORS = ["#3f8f4f", "#0d9488", "#2563eb", "#9333ea", "#db2777", "#d97706", "#64748b"];

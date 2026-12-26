@@ -40,7 +40,7 @@ const HOUSE = {
   },
   times: { at: ["09:00", "18:00"], urgent: true, quiet: true, quiet_from: "21:30", quiet_to: "07:30", bundle: true, snooze: 3 },
 };
-const SHOW = { layout: "full", image: true, latin: true, units: true, bars: 2, order: [...Object.keys(DEF), "watered", "due"], hide: ["soil_temperature", "co2"], battery: "low", water: "due", extra: [], color: "#3f8f4f" };
+const SHOW = { layout: "full", image: true, latin: true, units: true, bars: 2, ring: "moisture", order: [...Object.keys(DEF), "watered", "due"], hide: ["soil_temperature", "co2"], battery: "low", water: "due", extra: [], color: "#3f8f4f" };
 const plant = (name, more = {}) => {
   const sensors = more.sensors || {};
   return { name, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, battery: [], own: {}, tasks: [], detect: true, detect_points: 10, detect_confirm: 3, ...more, sensors, limits: { ...Object.fromEntries(Object.keys(sensors).map((k) => [k, [...DEF[k]]])), ...more.limits }, show: { ...structuredClone(SHOW), ...more.show } };

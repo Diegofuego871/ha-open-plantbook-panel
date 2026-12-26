@@ -62,12 +62,13 @@ export async function openHub(ctx, tab = "people", onDone = () => {}) {
   const when = () => slot((redraw) => [
     h("p", { class: "pb-sub pb-lead" }, t("whenText")),
     block(t("preferred"), t("preferredText"),
-      times.at.map((value, i) => h("div", { class: "pb-times" }, clock(value, t("timeNumber", { number: i + 1 }), `at:${i}`, (now) => { times.at[i] = now; }), iconButton("trash", t("timeRemove"), () => { times.at.splice(i, 1); redraw(); }))),
+      // Einzelne Punkte: zwei Uhrzeiten untereinander lasen sich wie "von bis" (Rückmeldung des Nutzers)
+      times.at.length > 0 && h("ul", { class: "pb-at" }, times.at.map((value, i) => h("li", {}, h("span", {}, t("timeAt")), clock(value, t("timeNumber", { number: i + 1 }), `at:${i}`, (now) => { times.at[i] = now; }), iconButton("trash", t("timeRemove"), () => { times.at.splice(i, 1); redraw(); })))),
       !times.at.length && h("p", { class: "pb-sub pb-lead" }, t("timesNow")),
       times.at.length < 12 && h("div", { class: "pb-actions" }, button(t("timeAdd"), { iconName: "plus", "data-key": "addtime", onclick: () => { times.at.push(["09:00", "18:00", "12:00", "15:00", "07:00", "20:00"].find((x) => !times.at.includes(x)) || "10:00"); redraw(); } })),
       times.at.length > 0 && line(badge("temp", "#dc2626"), t("urgent"), t("urgentText"), toggle(t("urgent"), times.urgent, (v) => { times.urgent = v; }, { "data-key": "urgent" }))),
     block(t("quiet"), "", line(badge("moon", "#6366f1"), t("quietOn"), t("quietText"), toggle(t("quietOn"), times.quiet, (v) => { times.quiet = v; redraw(); }, { "data-key": "quiet" })),
-      times.quiet && h("div", { class: "pb-times" }, clock(times.quiet_from, t("quietFrom"), "from", (now) => { times.quiet_from = now; }), h("span", {}, "–"), clock(times.quiet_to, t("quietTo"), "to", (now) => { times.quiet_to = now; }))),
+      times.quiet && h("div", { class: "pb-times pb-between" }, h("span", {}, h("span", {}, t("betweenFrom")), clock(times.quiet_from, t("quietFrom"), "from", (now) => { times.quiet_from = now; })), h("span", {}, h("span", {}, t("betweenTo")), clock(times.quiet_to, t("quietTo"), "to", (now) => { times.quiet_to = now; })))),
     block(t("bundle"), "", line(badge("list"), t("bundleOn"), t("bundleText"), toggle(t("bundleOn"), times.bundle, (v) => { times.bundle = v; }, { "data-key": "bundle" }))),
     block(t("snooze"), t("snoozeText"), stepper(t, { label: t("snooze"), value: times.snooze, min: 1, max: 72, step: 6, unit: t("hoursUnit"), key: "snooze", onChange: (n) => { times.snooze = n; } })),
   ]);

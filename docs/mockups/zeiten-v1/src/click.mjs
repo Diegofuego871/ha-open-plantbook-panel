@@ -18,8 +18,8 @@ const run = async (viewport) => {
   await click('[data-key="addtime"]');
   await click('[data-key="urgent"]');
   ok("Ben: drei eigene Zeiten, nichts dazwischen", /3-mal am Tag, um 08:00, 09:00 und 18:00\. Dazwischen kommt nichts/.test(await text(".sum")));
-  await page.locator('.pb-times input[type="time"]').first().fill("06:30");
-  await page.locator('.pb-times input[type="time"]').first().blur();
+  await page.locator('.pb-at input[type="time"]').first().fill("06:30");
+  await page.locator('.pb-at input[type="time"]').first().blur();
   ok("Hinweis bei Uhrzeit in der Ruhezeit", /06:30 liegt in der Ruhezeit/.test(await text(".pb-amber")));
   await click('[data-id="now"]');
   ok("Sofort", /sobald sie fällig ist/.test(await text(".sum")));

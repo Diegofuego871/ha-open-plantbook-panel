@@ -51,7 +51,7 @@ The browser loads OpenPlantbook pictures directly from there. Source and licence
 
 ![Display settings with preview](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/display-en.jpg)
 
-For each plant, with preview: full or compact, picture, Latin name, units, bars, which readings in which order, battery, extra values from any entity, when the "Watered" button appears, and the colour.
+For each plant, with preview: full or compact, picture, Latin name, units, big value, bars, which readings in which order, battery, extra values from any entity, when the "Watered" button appears, and the colour.
 
 ## Dashboard card
 
@@ -97,7 +97,7 @@ Buttons only work for users who own one of the receiving phones. Home Assistant 
 
 - **Per reading** below the minimum, above the maximum or both, and after how long. A value that wavers around the limit does not notify each time.
 - **Battery weak** and **sensor lost** are separate messages and come once each. A lost sensor never counts as "all good" nor as "too dry".
-- **Preferred times:** 09:00 and 18:00 by default. Cold and heat can skip the wait. Messages go out within a minute.
+- **Fixed times:** 09:00 and 18:00 by default. Cold and heat can skip the wait. Messages go out within a minute.
 - **Quiet hours:** 21:30 to 07:30 by default. Whatever piles up arrives once afterwards.
 - **Combined message:** from two plants on, one message instead of many. Can be switched off.
 

@@ -61,13 +61,13 @@ const nextTime = (x) => ["08:00", "18:00", "12:00", "15:00", "20:00", "10:00"].f
 const timesEdit = (x, redraw) => [
   h("div", { class: "sum", role: "status" }, long(x)),
   block("Wann melden", "", chips({ label: "Wann melden", value: x.fixed ? "fixed" : "now", items: [{ id: "fixed", label: "Zu festen Zeiten", iconName: "clock" }, { id: "now", label: "Sofort", iconName: "bell" }], onChange: (v) => { x.fixed = v === "fixed"; redraw(); } }),
-    x.fixed && h("div", { style: "margin-top:12px" }, x.at.map((at, i) => h("div", { class: "pb-times" }, clock(at, `Uhrzeit ${i + 1}`, (now) => { x.at[i] = now; x.at = [...new Set(x.at)].sort(); redraw(); }), x.at.length > 1 && iconButton("trash", `${at} entfernen`, () => { x.at.splice(i, 1); redraw(); }))),
-      h("div", { class: "pb-actions" }, button("Uhrzeit hinzufügen", { iconName: "plus", "data-key": "addtime", onclick: () => { x.at = [...x.at, nextTime(x)].sort(); redraw(); } }))),
+    x.fixed && h("div", { style: "margin-top:12px" }, h("ul", { class: "pb-at" }, x.at.map((at, i) => h("li", {}, h("span", {}, "Meldung um"), clock(at, `Uhrzeit ${i + 1}`, (now) => { x.at[i] = now; x.at = [...new Set(x.at)].sort(); redraw(); }), x.at.length > 1 && iconButton("trash", `${at} entfernen`, () => { x.at.splice(i, 1); redraw(); })))),
+      h("div", { class: "pb-actions" }, button("Weitere Uhrzeit", { iconName: "plus", "data-key": "addtime", onclick: () => { x.at = [...x.at, nextTime(x)].sort(); redraw(); } }))),
     x.fixed && x.at.some((at) => inQuiet(x, at)) && info(`${words(x.at.filter((at) => inQuiet(x, at)))} liegt in der Ruhezeit. Diese Meldung kommt erst um ${x.to}.`, true),
     x.fixed && line(badge("temp", "#dc2626"), "Kälte und Hitze trotzdem sofort", "Aus: auch das wartet auf die nächste Uhrzeit", toggle("Kälte und Hitze trotzdem sofort", x.urgent, (v) => { x.urgent = v; redraw(); }, { "data-key": "urgent" }))),
   block("Sammelmeldung", "", line(badge("list"), "Mehrere Pflanzen zusammenfassen", "Eine Meldung mit allem, was fällig ist", toggle("Mehrere Pflanzen zusammenfassen", x.bundle, (v) => { x.bundle = v; redraw(); }))),
   block("Ruhezeit", "", line(badge("moon", "#6366f1"), "Nachts nichts senden", "Was sich ansammelt, kommt danach einmal", toggle("Nachts nichts senden", x.quiet, (v) => { x.quiet = v; redraw(); })),
-    x.quiet && h("div", { class: "pb-times" }, clock(x.from, "Ruhe von", (v) => { x.from = v; redraw(); }), h("span", {}, "–"), clock(x.to, "Ruhe bis", (v) => { x.to = v; redraw(); }))),
+    x.quiet && h("div", { class: "pb-times pb-between" }, h("span", {}, h("span", {}, "von"), clock(x.from, "Ruhe von", (v) => { x.from = v; redraw(); })), h("span", {}, h("span", {}, "bis"), clock(x.to, "Ruhe bis", (v) => { x.to = v; redraw(); })))),
 ];
 const ownSwitch = (person, redraw) => chips({ label: "Zeiten", value: person.own ? "own" : "all", items: [{ id: "all", label: "Wie Standard" }, { id: "own", label: "Eigene Zeiten" }], onChange: (v) => { person.own = v === "own" ? structuredClone(all) : null; redraw(); } });
 

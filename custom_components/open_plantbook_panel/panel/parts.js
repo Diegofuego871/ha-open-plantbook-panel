@@ -336,10 +336,13 @@ export function displayPart(ctx, plant, show, paint) {
         footer: [button(t("cancel"), { onclick: () => dialog.close() }), button(t("apply"), { primary: true, iconName: "check", "data-key": "apply", onclick: () => { if (chosen.length > 10) return void toast(ctx.root, t("extraMax"), true); show.extra = chosen; dialog.close(); redraw(); paint(); } })] });
     } })),
   ]);
+  const big = Object.keys(plant.readings).map((k) => ({ id: k, label: ctx.metric(k), iconName: METRICS[k].icon }));
+  if (!plant.readings.moisture && plant.tasks.some((task) => task.kind === "water")) big.push({ id: "moisture", label: t("bigDays"), iconName: "calendar" });
   const colors = [...new Set([...COLORS, show.color])];
   return [
     choice(t("layout"), "layout", [{ id: "full", label: t("layout_full"), iconName: "grid" }, { id: "compact", label: t("layout_compact"), iconName: "list" }]),
     h("div", { class: "pb-list" }, sw("image", t("showImage"), t("showImageText"), "image"), sw("latin", t("showLatin"), plant.species?.latin || t("noSpecies"), "leaf"), sw("units", t("showUnits"), t("showUnitsText"), "temp")),
+    choice(t("bigValue"), "ring", [...big, { id: "none", label: t("none") }], t("bigValueText")),
     part(t("values"), t("valuesText"), list),
     choice(t("perRow"), "bars", [{ id: 1, label: t("one") }, { id: 2, label: t("two") }]),
     choice(t("battery"), "battery", ["low", "always", "icon", "never"].map((id) => ({ id, label: t(`battery_${id}`) })), plant.battery.length ? t("batteryChosen", { names: plant.battery.map((b) => nameOf(b.entity)).join(", ") }) : t("batteryNone")),

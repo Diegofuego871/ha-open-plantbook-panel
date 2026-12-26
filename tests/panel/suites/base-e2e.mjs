@@ -11,13 +11,11 @@ for (const mobile of devices) {
   check("Schrift von Home Assistant gilt auch im Rahmen", /Nachbau/.test(fonts) && /127\.0\.0\.1:\d+\/local\/nachbau\.woff2/.test(fonts), fonts);
   check("Namen bleiben Text", (await frame.locator(".pb-tile h3 *, .pb-tile .pb-sub *, h2 *").count()) === 0 && (await tile("Monstera <b>EG</b>").count()) === 1);
   const monstera = tile("Monstera");
-  const moisture = monstera.locator(".pb-meter").first();
-  check("Urteil und Bodenfeuchte mit Soll", /Braucht Wasser/.test(await monstera.locator(".pb-state").textContent()) && /^14%↓$/.test((await moisture.textContent()).replace(/\s/g, "")) && /20–60/.test(await moisture.getAttribute("title")));
-  check("Kein Ring ums Bild", (await monstera.locator(".pb-pic").count()) === 1 && (await frame.locator(".pb-tile svg circle, .pb-ring").count()) === 0);
+  check("Urteil, grosser Wert und Soll", /Braucht Wasser/.test(await monstera.locator(".pb-state").textContent()) && /^14%$/.test((await monstera.locator(".pb-big").textContent()).replace(/\s/g, "")) && /20–60/.test(await monstera.locator(".pb-info").textContent()));
   check("Der schwächste Akku zählt", /71/.test(await monstera.locator(".pb-batt").textContent()) && /9/.test(await tile("Geigenfeige").locator(".pb-batt.pb-weak").textContent()));
   check("Ausgefallener Sensor ist weder gut noch trocken", /Sensor meldet nichts/.test(await tile("Olivenbaum").locator(".pb-state").textContent()) && (await tile("Olivenbaum").getAttribute("class")).includes("pb-s-lost") && (await tile("Olivenbaum").locator(".pb-do").count()) === 0);
-  check("Pflanze ohne Sensor zeigt die nächste Aufgabe", /Giessen seit gestern fällig/.test(await tile("Efeutute").locator(".pb-facts2").textContent()) && /Giessen fällig/.test(await tile("Efeutute").textContent()));
-  check("Weitere Werte aus Home Assistant", /Ein/.test(await tile("Geigenfeige").locator(".pb-facts2").last().textContent()));
+  check("Pflanze ohne Sensor zeigt die Tage", /Heute/.test(await tile("Efeutute").locator(".pb-big").textContent()) && /Giessen fällig/.test(await tile("Efeutute").textContent()));
+  check("Weitere Werte aus Home Assistant", /Ein/.test(await tile("Geigenfeige").locator(".pb-facts2").textContent()));
 
   await frame.getByRole("radio", { name: /Brauchen dich/ }).click();
   check("Filter: brauchen dich", (await frame.locator(".pb-tile").count()) === 2);

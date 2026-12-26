@@ -51,7 +51,7 @@ Bilder von OpenPlantbook lädt der Browser direkt von dort. Quelle und Lizenz st
 
 ![Einstellungen der Anzeige mit Vorschau](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/display-de.jpg)
 
-Für jede Pflanze einstellbar, mit Vorschau: ausführlich oder kompakt, Bild, lateinischer Name, Einheiten, Balken, welche Werte in welcher Reihenfolge, Akku, Zusatzwerte aus beliebigen Entitäten, wann der Knopf "Gegossen" erscheint und die Farbe.
+Für jede Pflanze einstellbar, mit Vorschau: ausführlich oder kompakt, Bild, lateinischer Name, Einheiten, grosser Wert, Balken, welche Werte in welcher Reihenfolge, Akku, Zusatzwerte aus beliebigen Entitäten, wann der Knopf "Gegossen" erscheint und die Farbe.
 
 ## Dashboard-Karte
 
@@ -97,7 +97,7 @@ Knöpfe wirken nur für Benutzer, denen ein Telefon unter den Empfängern gehör
 
 - **Je Messwert** unter dem Minimum, über dem Maximum oder beides, und nach welcher Dauer. Ein Wert, der um die Grenze schwankt, meldet sich nicht jedes Mal neu.
 - **Akku schwach** und **Sensor ausgefallen** sind eigene Meldungen und kommen je einmal. Ein ausgefallener Sensor gilt weder als "alles gut" noch als "zu trocken".
-- **Bevorzugte Uhrzeiten:** ab Werk 09:00 und 18:00. Kälte und Hitze warten auf Wunsch nicht darauf. Gesendet wird innert einer Minute.
+- **Feste Uhrzeiten:** ab Werk 09:00 und 18:00. Kälte und Hitze warten auf Wunsch nicht darauf. Gesendet wird innert einer Minute.
 - **Ruhezeit:** ab Werk 21:30 bis 07:30. Was sich ansammelt, kommt danach einmal.
 - **Sammelmeldung:** Ab zwei Pflanzen steht eine Meldung statt vieler auf dem Telefon. Abschaltbar.
 

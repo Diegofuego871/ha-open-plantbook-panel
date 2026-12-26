@@ -50,6 +50,7 @@ for (const mobile of devices) {
 
   // Zeiten
   await dialog.getByRole("tab", { name: "Zeiten" }).click();
+  check("Jede Uhrzeit ein eigener Punkt", (await dialog.locator(".pb-at li").count()) === 2 && /Meldung um/.test(await dialog.locator(".pb-at li").first().textContent()));
   await dialog.locator('[data-key="addtime"]').click();
   check("Neue Uhrzeit, die es noch nicht gibt", (await dialog.locator('[data-key="at:2"]').inputValue()) === "12:00");
   await dialog.locator('[data-key="at:0"]').fill("08:15");

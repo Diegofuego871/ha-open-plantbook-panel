@@ -62,15 +62,6 @@ async def test_deleting_a_group_removes_it_everywhere(garden: Garden) -> None:
     assert settings.plants[key]["own"]["recipients"]["list"] == ["notify.mobile_app_b"]
 
 
-async def test_plants_from_the_time_of_the_ring_stay(hass: HomeAssistant, hass_storage) -> None:
-    """Den Ring gibt es nicht mehr. Seine Einstellung steht noch in gespeicherten Pflanzen und darf sie nicht als beschädigt gelten lassen."""
-    key = "a" * 32
-    hass_storage["open_plantbook_panel.settings"] = {"version": 1, "data": {"plants": {key: {"name": "Monstera", "show": {"layout": "compact", "ring": "moisture"}}}}}
-    settings = Settings(hass)
-    await settings.async_load()
-    assert settings.plants[key]["show"]["layout"] == "compact" and "ring" not in settings.plants[key]["show"]
-
-
 async def test_one_damaged_entry_does_not_take_the_rest_along(hass: HomeAssistant, hass_storage) -> None:
     good, bad = "a" * 32, "b" * 32
     hass_storage["open_plantbook_panel.settings"] = {"version": 1, "data": {

@@ -179,4 +179,4 @@ def test_foreign_text_never_becomes_html() -> None:
     """innerHTML nur dort, wo ausschliesslich eigene, feste Grafiken entstehen; jede neue Stelle muss hier bewusst eingetragen werden."""
     code = {path.name: path.read_text(encoding="utf-8") for path in (INTEGRATION / "panel").glob("*.js")}
     found = {name: len(re.findall(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write", text)) for name, text in code.items()}
-    assert {name: count for name, count in found.items() if count} == {"ui.js": 1, "chart.js": 3, "open-plantbook-panel.js": 1}
+    assert {name: count for name, count in found.items() if count} == {"ui.js": 1, "tiles.js": 1, "chart.js": 3, "open-plantbook-panel.js": 1}

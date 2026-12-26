@@ -23,7 +23,7 @@ const CARD = `
 :host { display: block; height: 100%; padding: 0; container-type: inline-size; }
 .pb-tile { height: 100%; }
 .pb-none { padding: 20px 16px; border: 1px solid var(--pb-line); border-radius: 22px; background: var(--pb-card); color: var(--pb-muted); }
-@container (max-width: 290px) { .pb-facerow { flex-direction: column; align-items: flex-start; } }`;
+@container (max-width: 290px) { .pb-ringrow { flex-direction: column; align-items: flex-start; } }`;
 
 class PlantCard extends HTMLElement {
   constructor() {
