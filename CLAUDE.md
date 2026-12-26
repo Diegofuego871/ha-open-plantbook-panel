@@ -36,7 +36,8 @@ Verbindliche Vorlage für Aussehen, Bedienung, Aufbau, Tests und CI: [ha-vzug-pa
 - Oberfläche zuerst als Mockup unter `docs/mockups/<thema>-vN/` (Desktop und Telefon 390 × 844, 2 bis 4 Varianten mit Empfehlung). Der Nutzer entscheidet.
 - Fehler zuerst mit einem roten Test nachstellen, dann beheben.
 - In Etappen arbeiten (Liste in `docs/CONCEPT.md`), jede mit Tests.
-- Kein Pull Request, kein Tag und kein Release ohne ausdrücklichen Auftrag. Nie mit Force pushen.
+- Nach "main" darf ohne Rückfrage gepusht werden (Entscheid des Nutzers, 2026-12-26), aber nur mit bestandenen Prüfungen und nie mit Force.
+- Kein Pull Request, kein Tag und kein Release ohne ausdrücklichen Auftrag.
 
 ## Prüfen
 
