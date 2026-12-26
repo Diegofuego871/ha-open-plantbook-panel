@@ -6,7 +6,7 @@ const { translate } = await import(`./strings.js${V}`);
 
 // Home Assistant lädt dieses Modul auf jeder Seite: den Rest erst, wenn eine Karte zu sehen ist
 let parts;
-const load = () => (parts ||= Promise.all(["styles", "tiles", "metrics"].map((name) => import(`./${name}.js${V}`))).then(([{ STYLES }, { createTile }, { localContext }]) => ({ STYLES, createTile, localContext })).catch(() => { parts = null; }));
+const load = () => (parts ||= Promise.all(["styles", "tiles", "metrics"].map((name) => import(`./${name}.js${V}`))).then(([{ STYLES }, { createTile, reallyWatered }, { localContext }]) => ({ STYLES, createTile, reallyWatered, localContext })).catch(() => { parts = null; }));
 const say = (hass, key) => translate(hass?.locale?.language || hass?.language || "en", key);
 
 const PLATFORM = "open_plantbook_panel";
@@ -43,6 +43,7 @@ class PlantCard extends HTMLElement {
     if (!found) return; // ohne Verbindung: der nächste Stand von Home Assistant versucht es nochmals
     this._ctx = found.localContext(() => this._hass);
     this._create = found.createTile;
+    this._ask = found.reallyWatered;
     const style = document.createElement("style");
     style.textContent = found.STYLES + CARD;
     this.shadowRoot.append(style, this._none);
@@ -131,6 +132,7 @@ class PlantCard extends HTMLElement {
 
   async _done(kind, task, el) {
     if (this.preview || el.disabled) return;
+    if (kind === "water" && !await this._ask(this._ctx, this.shadowRoot, viewOf(this._hass, this._config.device_id))) return;
     el.disabled = true;
     try {
       const entity_id = this._button(kind);

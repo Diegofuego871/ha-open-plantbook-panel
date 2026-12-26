@@ -81,6 +81,15 @@ async def test_order(garden: Garden, ask) -> None:
     assert await ask("save_order", plant_ids=["fehlt"]) == "unknown_plant"
 
 
+async def test_order_of_areas(hass: HomeAssistant, garden: Garden, ask) -> None:
+    kitchen, living = [ar.async_get(hass).async_create(name).id for name in ("Küche", "Wohnzimmer")]
+    assert garden.manager.snapshot()["areas"] == []
+    assert await ask("save_areas", area_ids=[living, "", kitchen]) is None
+    await garden.restart()
+    assert garden.manager.snapshot()["areas"] == [living, "", kitchen]
+    assert await ask("save_areas", area_ids=["fehlt"]) == "unknown_area"
+
+
 async def test_done_earlier_and_undo(garden: Garden, ask) -> None:
     key = await garden.plant()
     now = dt_util.utcnow()

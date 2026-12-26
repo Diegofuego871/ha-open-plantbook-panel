@@ -525,4 +525,23 @@ button.pb-read { cursor: pointer; }
 .pb-credit { margin: 8px 0 0; overflow-wrap: anywhere; }
 .pb-art > div > .pb-pic { width: 100%; height: auto; aspect-ratio: 1; border-radius: 22px; }
 a.pb-btn { color: var(--pb-text); }
+@media (max-width: 480px) { .pb-compact .pb-tl { gap: 8px; } }
+/* Bereiche verschieben: beim Ziehen bleibt von jedem nur der Name */
+.pb-areas { position: relative; }
+.pb-fh .pb-move { background: var(--pb-soft); margin-right: -4px; }
+.pb-frame.pb-lift { position: relative; z-index: 4; background: var(--primary-background-color, #fafafa); box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
+.pb-folded .pb-grid { display: none; }
+.pb-folded.pb-sorting::before { border-radius: 26px; }
+/* Kompakte Kachel: Balken für den grossen Wert und der Abstand bis zur Grenze (Entscheid "Kachel A") */
+.pb-lead2 { position: relative; display: grid; gap: 7px; margin: 2px 0; pointer-events: none; }
+.pb-far { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.pb-lead2 .pb-bar { height: 10px; }
+.pb-lead2 .pb-bar b { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+/* Die Grenzen liegen im Balken immer an denselben Stellen (bar in tiles.js) */
+.pb-ends { position: relative; height: 16px; color: var(--pb-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.pb-ends span { position: absolute; left: 23.7%; transform: translateX(-50%); white-space: nowrap; }
+.pb-ends span + span { left: 76.3%; }
+.pb-near .pb-far { color: light-dark(#a16207, #fbbf24); }
+.pb-near .pb-bar b { background: light-dark(#ca8a04, #fbbf24); }
+.pb-dry .pb-far { color: var(--pb-dry); }
 `;

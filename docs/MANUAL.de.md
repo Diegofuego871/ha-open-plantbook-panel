@@ -53,6 +53,16 @@ Bilder von OpenPlantbook lädt der Browser direkt von dort. Quelle und Lizenz st
 
 Für jede Pflanze einstellbar, mit Vorschau: ausführlich oder kompakt, Bild, lateinischer Name, Einheiten, grosser Wert, Balken, welche Werte in welcher Reihenfolge, Akku, Zusatzwerte aus beliebigen Entitäten, wann der Knopf "Gegossen" erscheint und die Farbe.
 
+**Kompakt** zeigt für den grossen Wert einen Balken mit beiden Grenzen und den Abstand in Worten, zum Beispiel "noch 8 % bis zum Giessen". Im letzten Zehntel des guten Bereichs wird er gelb, darunter orange.
+
+## Reihenfolge
+
+Der Knopf mit den Pfeilen oben im Panel schaltet das Ordnen ein. Am Griff verschiebst du Pflanzen innerhalb ihres Bereichs und ganze Bereiche, mit dem Finger, der Maus oder den Pfeiltasten. Die Bereiche von Home Assistant bleiben, wie sie sind.
+
+## Gegossen
+
+Der Knopf steht allen Benutzern zur Verfügung. Hat der Sensor in den letzten 12 Stunden kein Giessen erkannt, fragt er zuerst nach. In einer Mitteilung geht das nicht, dort gilt der Tipp sofort.
+
 ## Dashboard-Karte
 
 Dashboard bearbeiten, "Karte hinzufügen", nach dem Namen der Pflanze oder "Open Plantbook" suchen. Die Karte übernimmt die Anzeige aus dem Panel oder hat eine eigene.
@@ -153,7 +163,7 @@ Beide Integrationen laufen nebeneinander, diese ändert nichts an fremden Entit�
 
 ## Sicherheit
 
-- Ansehen dürfen alle Benutzer, ändern und testen nur Administratoren. Das prüft der Server bei jedem Befehl. Empfänger, Gruppen und Namen von Personen bekommen andere gar nicht zu sehen.
+- Ansehen und "Gegossen" eintragen dürfen alle Benutzer, alles andere nur Administratoren. Das prüft der Server bei jedem Befehl. Empfänger, Gruppen und Namen von Personen bekommen andere gar nicht zu sehen.
 - "Gegossen" und "Gedüngt" sind Knöpfe von Home Assistant: Sie wirken für jeden, der die Entität bedienen darf.
 - Die Zugangsdaten zu OpenPlantbook stehen nur im Eintrag der Integration, dort im Klartext wie bei jeder Integration. Sie erscheinen nie im Panel, in Zuständen oder im Log.
 - Eigene Bilder gibt es nur mit Anmeldung oder über eine signierte Adresse. In Mitteilungen gilt sie 24 Stunden.

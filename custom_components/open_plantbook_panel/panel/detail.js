@@ -1,13 +1,17 @@
-// Fenster einer Pflanze zum Nachsehen: Übersicht, Verlauf, Protokoll, Pflege. Für alle Benutzer; Knöpfe sehen nur Administratoren.
+// Fenster einer Pflanze zum Nachsehen: Übersicht, Verlauf, Protokoll, Pflege. Für alle Benutzer; ausser "Gegossen" sehen die Knöpfe nur Administratoren.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, verdict }, { bar, batteryIcon, paintFace }, { picture }, { PERIODS, chart, load }, { info, line }, { careRows, credit }] = await Promise.all(
+const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, verdict }, { bar, batteryIcon, paintFace, reallyWatered }, { picture }, { PERIODS, chart, load }, { info, line }, { careRows, credit }] = await Promise.all(
   ["ui", "metrics", "tiles", "pictures", "chart", "parts", "species"].map((name) => import(`./${name}.js${V}`)));
 
 const PAGE = 60;
 const GROUPS = { logCare: ["watered", "fertilized", "done", "added"], logProblems: ["start", "end"], logSent: ["sent"] };
 const DO = { watered: "water", fertilized: "feed" };
 
+// "Gegossen" darf jeder eintragen, alles andere nur ein Administrator (Entscheid des Nutzers); der Server prüft es selbst
+export const mayDo = (ctx, kind) => ctx.data().admin || (kind === "water" && !!ctx.data().water);
+
 export async function markDone(ctx, plant, kind, task, el, at) {
+  if (kind === "water" && !at && !await reallyWatered(ctx, ctx.root, plant)) return false;
   const ok = await ctx.busy(el, () => ctx.call("done", { plant_id: plant.id, kind, ...(task && { task_id: task.id }), ...(at && { at }) }));
   if (ok) toast(ctx.root, ctx.t("doneToast", { name: plant.name }));
   return ok;
@@ -80,13 +84,13 @@ export async function openDetail(ctx, id, { tab = "now", onClose = () => {} } = 
       const reads = NAMES.filter((k) => plant.readings[k]);
       return h("div", { class: `pb-hero2 pb-s-${state.tone}` },
         h("div", { class: "pb-lefty" }, image, plant.picture.from === "opb" && plant.picture.url === plant.species?.image && credit(plant.species), h("div", { class: "pb-verdict" }, icon(state.icon, 22), h("span", {}, state.text)), h("span", { class: "pb-sub" }, plant.watered ? t("lastWatered", { when: ctx.ago(plant.watered) }) : t("neverWatered")),
-          admin() && h("div", { class: "pb-actions" }, act("water"), act("feed"), button(t("earlier"), { iconName: "calendar", "data-key": "earlier", onclick: () => openEarlier(ctx, live()) }))),
+          h("div", { class: "pb-actions" }, mayDo(ctx, "water") && act("water"), admin() && [act("feed"), button(t("earlier"), { iconName: "calendar", "data-key": "earlier", onclick: () => openEarlier(ctx, live()) })])),
         h("div", {}, h("div", { class: "pb-reads" },
           reads.map((k) => { const r = plant.readings[k]; return h("button", { type: "button", class: "pb-read", "data-key": `read:${k}`, onclick: () => { metric = k; bars.querySelector('[data-tab="chart"]').click(); } }, icon(METRICS[k].icon, 22), h("span", { class: "pb-tx" }, h("b", {}, ctx.metric(k)), h("span", { class: "pb-sub" }, `${t(`is_${r.is}`)} (${ctx.range(k, [r.min, r.max])})`), h("span", { class: "pb-sub" }, source(r.entity))), h("span", { class: `pb-now pb-${r.is}` }, ctx.value(k, r.value)), bar(k, r)); }),
           plant.battery.map((b) => h("div", { class: "pb-read" }, icon(batteryIcon(b.value), 22), h("span", { class: "pb-tx" }, h("b", {}, t("battery")), h("span", { class: "pb-sub" }, source(b.entity))), h("span", { class: "pb-now" }, b.value === null ? "–" : `${ctx.number(b.value, 0)}\u00a0%`)))),
         !reads.length && info(t("noReadings")),
         plant.tasks.length > 0 && [h("div", { class: "pb-grouphead" }, h("h3", {}, t("tasks"))), plant.tasks.map((task) => line(badge(TASKS[task.kind][0], TASKS[task.kind][1]), ctx.task(task), `${ctx.ahead(task.next)}, ${task.every === 1 ? t("everyDay") : t("everyShort", { count: task.every })}`,
-          admin() && button(t("done_own"), { iconName: "check", "data-key": `task:${task.id}`, onclick: (e) => markDone(ctx, plant, task.kind, task, e.currentTarget) })))]));
+          mayDo(ctx, task.kind) && button(t("done_own"), { iconName: "check", "data-key": `task:${task.id}`, onclick: (e) => markDone(ctx, plant, task.kind, task, e.currentTarget) })))]));
     },
     chart: () => {
       const plant = live();

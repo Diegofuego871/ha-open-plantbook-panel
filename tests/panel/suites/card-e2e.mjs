@@ -29,6 +29,8 @@ for (const mobile of devices) {
   check("Folgt dem Zustand", /45/.test(await card.locator(".pb-big").textContent()));
   await page.evaluate(() => window.__server.set("sensor.topf_1_feuchte", 14));
   await card.locator(".pb-do").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Ja, gegossen" }).click();
+  await page.waitForFunction(() => window.__server.calls.some((c) => c.type === "service"));
   check("Knopf drückt die Knopf-Entität", (await page.evaluate(() => window.__server.calls.find((c) => c.type === "service"))).entity_id === "button.plant_aaaa_watered");
   check("Karte passt in ihre Spalte", await card.evaluate((el) => el.shadowRoot.querySelector(".pb-tile").scrollWidth <= el.clientWidth));
   await page.screenshot({ path: `${outDir}card-${mobile ? "mobile" : "desktop"}.png` });
@@ -64,10 +66,12 @@ for (const mobile of devices) {
   const tile = late.page.locator("open-plantbook-card .pb-tile");
   await tile.waitFor();
   await tile.locator(".pb-do").click();
+  await late.page.getByRole("dialog").getByRole("button", { name: "Ja, gegossen" }).click();
+  await late.page.waitForFunction(() => window.__server.calls.length > 0);
   check("Ohne Rechte: Giessen über die Knopf-Entität, kein Befehl des Panels", (await late.page.evaluate(() => window.__server.calls.map((c) => c.type).join())) === "service");
   await tile.locator(".pb-open").click();
   await late.page.locator(".pb-hero2").waitFor();
-  check("Ohne Rechte: Fenster nur zum Lesen", (await late.page.locator('[data-key^="do:"]').count()) === 0);
+  check("Ohne Rechte: im Fenster nur \"Gegossen\"", (await late.page.locator('[data-key^="do:"]').count()) === 1 && (await late.page.locator('[data-key="do:water"]').count()) === 1);
   check("Keine Fehler ohne Rechte", !late.errors.length, late.errors.join("; "));
   await late.ctx.close();
 }

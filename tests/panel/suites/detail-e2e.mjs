@@ -90,15 +90,19 @@ for (const mobile of devices) {
   await ctx.close();
 
   const reader = await open(browser, { mobile, admin: 0 });
-  check("Ohne Rechte: kein Zahnrad, kein Knopf, kein Griff", (await reader.frame.locator('[data-key="settings"], .pb-do, .pb-move').count()) === 0);
+  check("Ohne Rechte: \"Gegossen\" ja, Zahnrad und Griff nein", (await reader.frame.locator(".pb-do").count()) === 2 && (await reader.frame.locator('.pb-tile :is([data-key="settings"], .pb-move)').count()) === 0 && await reader.frame.locator('[data-key="order"]').isHidden());
   await reader.frame.getByRole("button", { name: /Monstera.*öffnen/ }).click();
   const seen = reader.frame.getByRole("dialog");
   await seen.waitFor();
-  check("Ohne Rechte: Fenster nur zum Lesen", (await seen.locator('[data-key^="do:"], [data-key="earlier"], [data-key^="task:"]').count()) === 0 && (await seen.locator('[data-key="gear"]').isHidden()));
+  check("Ohne Rechte: im Fenster nur \"Gegossen\"", (await seen.locator('[data-key^="do:"], [data-key="earlier"], [data-key^="task:"]').count()) === 1 && (await seen.locator('[data-key="gear"]').isHidden()));
+  await seen.locator('[data-key="do:water"]').click();
+  await reader.frame.getByRole("dialog").last().getByRole("button", { name: "Ja, gegossen" }).click();
+  await seen.getByText("Gegossen heute").or(seen.getByText("Gegossen gerade eben")).first().waitFor();
+  check("Ohne Rechte: Giessen eingetragen", (await calls(reader.page, "done")).length === 1);
   await seen.getByRole("tab", { name: "Protokoll" }).click();
   await seen.locator(".pb-ev").first().waitFor();
   check("Ohne Rechte: Protokoll ohne Namen und ohne Zurücknehmen", !(await seen.textContent()).includes("Kim") && (await seen.getByRole("button", { name: "Zurücknehmen" }).count()) === 0);
-  check("Ohne Rechte: kein ändernder Befehl", (await reader.page.evaluate(() => window.__server.calls.map((c) => c.type).filter((x) => x.startsWith("open_plantbook_panel/")))).join() === "open_plantbook_panel/log");
+  check("Ohne Rechte: kein ändernder Befehl", (await reader.page.evaluate(() => window.__server.calls.map((c) => c.type).filter((x) => x.startsWith("open_plantbook_panel/")))).join() === "open_plantbook_panel/done,open_plantbook_panel/log");
   await reader.ctx.close();
 }
 await browser.close();

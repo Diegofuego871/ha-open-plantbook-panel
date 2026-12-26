@@ -213,6 +213,8 @@ class Settings:
         self.plants: dict[str, dict[str, Any]] = {}
         self.slugs: dict[str, str] = {}
         self.order: list[str] = []
+        # Reihenfolge der Bereiche im Panel, "" für Pflanzen ohne Bereich. Was fehlt, folgt der Reihenfolge von Home Assistant
+        self.areas: list[str] = []
         self.groups: list[dict[str, Any]] = []
         self.house: dict[str, Any] = HOUSE({})
         self._listeners: list[CALLBACK_TYPE] = []
@@ -229,6 +231,7 @@ class Settings:
         for key, plant in self.plants.items():
             self.slugs[key] = slugs[key] if isinstance(slugs.get(key), str) else self._new_slug(plant["name"])
         self.order = [item for item in data.get("order") or [] if isinstance(item, str)]
+        self.areas = [item for item in data.get("areas") or [] if isinstance(item, str)]
         for value in data.get("groups") or []:
             try:
                 self.groups.append(GROUP(value))
@@ -248,7 +251,7 @@ class Settings:
         return plant["own"].get(block) or self.house["defaults"][block]
 
     async def _save(self, **changes: Any) -> None:
-        new = {"plants": self.plants, "slugs": self.slugs, "order": self.order, "groups": self.groups, "house": self.house, **changes}
+        new = {"plants": self.plants, "slugs": self.slugs, "order": self.order, "areas": self.areas, "groups": self.groups, "house": self.house, **changes}
         # Erst schreiben, dann übernehmen: scheitert das Schreiben, gilt weiter der alte Stand
         await self._store.async_save(new)
         for key, value in new.items():
@@ -298,6 +301,11 @@ class Settings:
         """Reihenfolge der Kacheln eines Bereichs. Die anderen Bereiche behalten ihre."""
         async with self._lock:
             await self._save(order=[*(item for item in self.order if item not in keys), *keys])
+
+    async def async_save_areas(self, areas: list[str]) -> None:
+        """Reihenfolge der gezeigten Bereiche. Andere, etwa gerade ohne Pflanze, behalten ihren Platz davor."""
+        async with self._lock:
+            await self._save(areas=[*(item for item in self.areas if item not in areas), *areas])
 
     async def async_save_house(self, house: dict[str, Any], base: dict[str, Any] | None = None) -> None:
         async with self._lock:

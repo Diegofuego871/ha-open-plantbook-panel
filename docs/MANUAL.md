@@ -53,6 +53,16 @@ The browser loads OpenPlantbook pictures directly from there. Source and licence
 
 For each plant, with preview: full or compact, picture, Latin name, units, big value, bars, which readings in which order, battery, extra values from any entity, when the "Watered" button appears, and the colour.
 
+**Compact** shows a bar with both limits for the large value and the distance in words, for example "8 % left until watering". In the last tenth of the good range it turns yellow, below it orange.
+
+## Order
+
+The button with the arrows at the top of the panel starts arranging. Use the handle to move plants within their area and whole areas, by finger, mouse or arrow keys. The areas of Home Assistant stay as they are.
+
+## Watered
+
+The button is there for every user. If the sensor has not noticed any watering within the last 12 hours, it asks first. A notification cannot ask, there the tap counts at once.
+
 ## Dashboard card
 
 Edit the dashboard, "Add card", search for the name of the plant or "Open Plantbook". The card uses the display from the panel or has its own.
@@ -153,7 +163,7 @@ Both integrations run side by side; this one changes nothing on other entities. 
 
 ## Security
 
-- All users may look; only administrators may change and test. The server checks this for every command. Others never receive recipients, groups or names of persons.
+- All users may look and enter "Watered"; everything else is for administrators only. The server checks this for every command. Others never receive recipients, groups or names of persons.
 - "Watered" and "Fertilized" are buttons of Home Assistant: they work for everyone who may operate the entity.
 - The OpenPlantbook credentials are only stored in the entry of the integration, in plain text like for any integration. They never appear in the panel, in states or in the log.
 - Own pictures require a sign-in or a signed address. In notifications it is valid for 24 hours.

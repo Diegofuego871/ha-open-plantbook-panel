@@ -3,6 +3,7 @@ WebSocket-Befehle des Panels. Fehler gehen als Schlüssel ans Panel, nie als Aus
 
 Alles, was etwas ändert, auslöst oder Einstellungen zeigt, verlangt einen Administrator. Lesen dürfen alle Benutzer nur die Kacheln
 (ws_subscribe, für sie in einer gekürzten Fassung) und das Protokoll (ws_log, ohne Empfänger und Namen von Personen).
+Eine Ausnahme nach Entscheid des Nutzers (2026-12-26): "Gegossen" darf jeder eintragen (ws_done), aber nichts anderes und nichts nachträglich.
 """
 
 from __future__ import annotations
@@ -13,8 +14,10 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import area_registry as ar
 from homeassistant.util import dt as dt_util
 
@@ -36,7 +39,7 @@ PUBLIC = ("reason", "reasons", "value", "limit", "metrics", "how", "from", "to",
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for command in (
-        ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_done, ws_undo, ws_save_house, ws_save_group, ws_delete_group,
+        ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_save_areas, ws_done, ws_undo, ws_save_house, ws_save_group, ws_delete_group,
         ws_preview, ws_test_plant, ws_test_target, ws_book_search, ws_book_species,
     ):
         websocket_api.async_register_command(hass, command)
@@ -65,6 +68,11 @@ async def _change(connection: Connection, msg: Msg, save: Callable[[], Awaitable
         connection.send_result(msg["id"], result)
 
 
+def _may_water(connection: Connection) -> bool:
+    """Jeder Benutzer, ausser Home Assistant selbst lässt ihn nur lesen (Gruppe "read-only")."""
+    return connection.user.is_admin or connection.user.permissions.access_all_entities(POLICY_CONTROL)
+
+
 def _known_area(hass: HomeAssistant, connection: Connection, msg: Msg) -> bool:
     if msg.get("area_id") is None or ar.async_get(hass).async_get_area(msg["area_id"]):
         return True
@@ -83,7 +91,7 @@ def ws_subscribe(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
     def send(data: dict[str, Any]) -> None:
         nonlocal last
         # Bei jeder Nachricht neu entschieden: wer das Recht verliert, bekommt es sofort zu spüren. Sonst geht nur Neues ans Panel
-        data = data if connection.user.is_admin else manager.for_everyone(data)
+        data = {**(data if connection.user.is_admin else manager.for_everyone(data)), "water": _may_water(connection)}
         if data != last:
             last = data
             connection.send_message(websocket_api.event_message(msg["id"], data))
@@ -173,6 +181,21 @@ async def ws_save_order(hass: HomeAssistant, connection: Connection, msg: Msg) -
     await _change(connection, msg, lambda: manager.settings.async_save_order(msg["plant_ids"]))
 
 
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/save_areas", vol.Required("area_ids"): vol.All([vol.All(str, vol.Length(max=255))], vol.Length(min=1, max=500), vol.Unique())}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_areas(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """Reihenfolge der Bereiche im Panel. Ein leerer Text steht für "ohne Bereich"; Home Assistant selbst bleibt, wie es ist."""
+    if (manager := _manager(hass, connection, msg)) is None:
+        return
+    if {area_id for area_id in msg["area_ids"] if area_id} - set(ar.async_get(hass).areas):
+        connection.send_error(msg["id"], "unknown_area", "unknown_area")
+        return
+    await _change(connection, msg, lambda: manager.settings.async_save_areas(msg["area_ids"]))
+
+
 def _past(value: Any) -> datetime:
     """Ein Zeitpunkt in der Vergangenheit, höchstens drei Jahre her."""
     found, now = parse(value), dt_util.utcnow()
@@ -184,12 +207,15 @@ def _past(value: Any) -> datetime:
 @websocket_api.websocket_command(
     {vol.Required("type"): f"{DOMAIN}/done", vol.Required("plant_id"): str, vol.Required("kind"): vol.In(TASK_KINDS), vol.Optional("task_id"): IDENT, vol.Optional("at"): _past}
 )
-@websocket_api.require_admin
 @callback
 def ws_done(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
-    """Gegossen, gedüngt oder eine Aufgabe erledigt. `at`: es war schon früher."""
+    """Gegossen, gedüngt oder eine Aufgabe erledigt. `at`: es war schon früher. Ohne Administratorrechte nur "Gegossen", und nur jetzt."""
+    if not connection.user.is_admin and (msg["kind"] != "water" or "at" in msg or not _may_water(connection)):
+        raise Unauthorized
     if (manager := _manager(hass, connection, msg)) is not None:
-        manager.tracker.async_done(msg["plant_id"], msg["kind"], task_id=msg.get("task_id"), user=connection.user.id, at=msg.get("at"))
+        # Die Aufgabe nennt nur ein Administrator: sonst liesse sich unter "Gegossen" eine andere abhaken
+        task_id = msg.get("task_id") if connection.user.is_admin else None
+        manager.tracker.async_done(msg["plant_id"], msg["kind"], task_id=task_id, user=connection.user.id, at=msg.get("at"))
         connection.send_result(msg["id"])
 
 

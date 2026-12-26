@@ -180,6 +180,8 @@ class Manager:
             "tasks": tracker.tasks(key),
             "watered": state["watered"],
             "fertilized": state["fertilized"],
+            # Wann der Sensor zuletzt ein Giessen erkannt hat: sonst fragt "Gegossen" zuerst nach
+            "soaked": next((item["at"] for item in reversed(self.log.entries(key)) if item["kind"] == "watered" and item["data"].get("how") == "sensor"), None),
         }
 
     @callback
@@ -188,6 +190,7 @@ class Manager:
         keys = sorted(self.settings.plants, key=lambda key: order.index(key) if key in order else len(order))
         return {
             "plants": [{**self.view(key), "options": self.settings.plants[key]} for key in keys],
+            "areas": self.settings.areas,
             "groups": self.settings.groups,
             "house": self.settings.house,
             "book": self.book.state(),
@@ -198,4 +201,4 @@ class Manager:
     @staticmethod
     def for_everyone(snapshot: dict[str, Any]) -> dict[str, Any]:
         """Der Stand für Benutzer ohne Administratorrechte: nur Kacheln, keine Empfänger, Gruppen, Regeln oder Zeiten."""
-        return {"plants": [{name: value for name, value in plant.items() if name != "options"} for plant in snapshot["plants"]], "version": snapshot["version"], "admin": False}
+        return {"plants": [{name: value for name, value in plant.items() if name != "options"} for plant in snapshot["plants"]], "areas": snapshot["areas"], "version": snapshot["version"], "admin": False}

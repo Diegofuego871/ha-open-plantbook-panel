@@ -1,6 +1,6 @@
 // Panel: Kopf, Kacheln und die Verbindung zum Server. Der Server schickt bei jeder Änderung den ganzen Stand.
 const V = new URL(import.meta.url).search;
-const [{ STYLES }, { h, button, iconButton, chips }, { createTile }, { panelContext }, { verdict }, { LOGO, DRAWING }, { openAdd, openSettings }, { markDone, openDetail }, { sorter }, { openHub }] = await Promise.all(
+const [{ STYLES }, { h, icon, button, iconButton, chips }, { createTile }, { panelContext }, { verdict }, { LOGO, DRAWING }, { openAdd, openSettings }, { markDone, mayDo, openDetail }, { sorter }, { openHub }] = await Promise.all(
   ["styles", "ui", "tiles", "context", "metrics", "pictures", "settings-dialog", "detail", "order", "hub"].map((name) => import(`./${name}.js${V}`)));
 
 const RETRY = 5000;
@@ -22,9 +22,10 @@ class OpenPlantbookPanel extends HTMLElement {
     this._logo.innerHTML = LOGO; // feste Grafik
     this._title = h("h1", { class: "pb-title" });
     this._needs = h("div", { class: "pb-needs" });
-    this._list = h("div");
+    this._list = h("div", { class: "pb-areas" });
     this._content = h("main", { class: "pb-content" });
     this._sorter = sorter(this._content, (tiles) => this._saveOrder(tiles));
+    this._areaSorter = sorter(this._content, (frames) => this._saveAreas(frames));
     const style = document.createElement("style");
     style.textContent = STYLES;
     this._head = h("header", { class: "pb-head" }, this._menu, this._logo, this._title, h("span", { class: "pb-headacts" }, this._order, this._bell, this._add, this._ready));
@@ -48,6 +49,7 @@ class OpenPlantbookPanel extends HTMLElement {
 
   disconnectedCallback() {
     this._sorter.cancel();
+    this._areaSorter.cancel();
     clearInterval(this._clock);
     clearTimeout(this._retry);
     this._unsubscribe?.();
@@ -105,7 +107,7 @@ class OpenPlantbookPanel extends HTMLElement {
     try {
       const stop = await this._hass.connection.subscribeMessage((data) => {
         // Andere Rechte: andere Knöpfe auf den Kacheln
-        if (this._data && this._data.admin !== data.admin) { this._tiles.clear(); this._sorter.cancel(); }
+        if (this._data && (this._data.admin !== data.admin || this._data.water !== data.water)) { this._tiles.clear(); this._sorter.cancel(); this._areaSorter.cancel(); }
         this._data = data;
         this._error = null;
         this._draw();
@@ -130,7 +132,7 @@ class OpenPlantbookPanel extends HTMLElement {
     this._ctx.changed();
   }
 
-  // Rahmen sind die Bereiche von Home Assistant, in dessen Reihenfolge; ohne Bereich zuletzt
+  // Rahmen sind die Bereiche von Home Assistant: zuerst die eigene Reihenfolge, sonst dessen; ohne Bereich zuletzt
   _areas(plants) {
     const areas = new Map();
     for (const plant of plants) {
@@ -139,14 +141,16 @@ class OpenPlantbookPanel extends HTMLElement {
       areas.get(id).plants.push(plant);
     }
     const known = Object.keys(this._hass.areas || {});
-    const place = (area) => (area.id ? (known.indexOf(area.id) + 1 || known.length + 1) : known.length + 2);
+    const own = this._data.areas || [];
+    const place = ({ id }) => (own.includes(id) ? own.indexOf(id) : own.length + (id ? (known.indexOf(id) + 1 || known.length + 1) : known.length + 2));
     return [...areas.values()].sort((a, b) => place(a) - place(b));
   }
 
   _drawActions() {
     // Benutzer ohne Administratorrechte schauen nur zu; der Server lehnte jede Änderung ohnehin ab
     const none = !!this._error || !this._data?.plants.length || !this._data.admin;
-    const sortable = !none && this._areas(this._data.plants).some((area) => area.plants.length > 1);
+    const areas = none ? [] : this._areas(this._data.plants);
+    const sortable = areas.length > 1 || areas.some((area) => area.plants.length > 1);
     if (!sortable) this._ordering = false;
     this._ready.hidden = !this._ordering;
     this._order.hidden = !sortable || !!this._ordering;
@@ -177,6 +181,18 @@ class OpenPlantbookPanel extends HTMLElement {
     this._patch();
   }
 
+  async _saveAreas(frames) {
+    const ids = frames.map((el) => [...this._frames].find(([, frame]) => frame.el === el)[0]);
+    const data = this._data;
+    const before = data.areas || [];
+    data.areas = [...before.filter((id) => !ids.includes(id)), ...ids];
+    this._saving = (this._saving || 0) + 1;
+    const ok = await this._ctx.busy(null, () => this._ctx.call("save_areas", { area_ids: ids }));
+    this._saving -= 1;
+    if (!ok && this._data === data) data.areas = before;
+    this._patch();
+  }
+
   _drawFilter(groups) {
     const { t } = this._ctx;
     const items = [{ id: "all", label: t("all", { count: groups.all.length }), iconName: "leaf" }];
@@ -193,18 +209,18 @@ class OpenPlantbookPanel extends HTMLElement {
 
   _patch() {
     // Beim Ziehen und bis alles gespeichert ist nichts anfassen: ein Zwischenstand des Servers risse die Kachel aus der Hand
-    if (this._error || !this._data?.plants.length || this._sorter.dragging || this._saving) return;
+    if (this._error || !this._data?.plants.length || this._sorter.dragging || this._areaSorter.dragging || this._saving) return;
     const { plants, admin } = this._data;
     for (const id of this._tiles.keys()) if (!plants.some((p) => p.id === id)) this._tiles.delete(id);
     const find = (id) => this._data.plants.find((p) => p.id === id);
     for (const plant of plants) {
       const { id } = plant;
       if (!this._tiles.has(id)) {
-        this._tiles.set(id, createTile(this._ctx, { can: () => admin, on: {
+        this._tiles.set(id, createTile(this._ctx, { can: (kind) => mayDo(this._ctx, kind), on: {
           open: () => openDetail(this._ctx, id),
+          done: (kind, task, el) => markDone(this._ctx, find(id), kind, task, el),
           ...(admin && {
             settings: (e) => this._ctx.busy(e.currentTarget, () => openSettings(this._ctx, id)),
-            done: (kind, task, el) => markDone(this._ctx, find(id), kind, task, el),
             grab: this._sorter.grab, key: this._sorter.key,
           }),
         } }));
@@ -232,12 +248,16 @@ class OpenPlantbookPanel extends HTMLElement {
       if (!this._frames.has(area.id)) {
         const title = h("h2");
         const grid = h("div", { class: "pb-grid" });
-        this._frames.set(area.id, { title, grid, el: h("section", {}, h("div", { class: "pb-fh" }, title), grid) });
+        const grip = h("button", { type: "button", class: "pb-ib pb-move", "data-key": "movearea", onpointerdown: (e) => this._areaSorter.grab(e, el, { fold: true }), onkeydown: (e) => this._areaSorter.key(e, el) }, icon("drag"));
+        const el = h("section", {}, h("div", { class: "pb-fh" }, title, grip), grid);
+        this._frames.set(area.id, { title, grid, grip, el });
       }
       const frame = this._frames.get(area.id);
       frame.el.className = framed ? "pb-frame" : "";
       frame.title.parentElement.hidden = !framed;
       frame.title.textContent = area.name || this._ctx.t("noArea");
+      frame.grip.hidden = !admin || areas.length < 2;
+      frame.grip.setAttribute("aria-label", this._ctx.t("move", { name: frame.title.textContent }));
       arrange(frame.grid, area.plants.map((p) => this._tiles.get(p.id).el));
     }
     arrange(this._list, areas.map((area) => this._frames.get(area.id).el));

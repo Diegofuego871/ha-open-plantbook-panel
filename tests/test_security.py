@@ -1,7 +1,7 @@
 """
 Zusagen zur Anmeldung, vollständig statt am Beispiel (Vorbild: V-ZUG Panel).
 
-- Jeder WebSocket-Befehl verlangt einen Administrator, ausser den zwei lesenden in READING; ein neuer Befehl ohne Eintrag in COMMANDS lässt die Tests scheitern.
+- Jeder WebSocket-Befehl verlangt einen Administrator, ausser den zwei lesenden in READING und "Gegossen" in "done"; ein neuer Befehl ohne Eintrag in COMMANDS lässt die Tests scheitern.
 - Ohne Anmeldung erreichbar ist nur der Quelltext des Panels, nie Daten oder Bilder des Nutzers.
 - Was HACS bei früheren Aufnahmen beanstandet hat, kommt hier nie vor: Dateien ohne Anmeldung, Dateizugriffe im Event-Loop, Zugriff auf Interna
   anderer Integrationen, Eingriffe in deren Geräte und Entitäten.
@@ -18,8 +18,10 @@ import sys
 import threading
 
 import pytest
+from homeassistant.auth.const import GROUP_ID_USER
 from homeassistant.components.websocket_api import DOMAIN as WS_DOMAIN
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 
 from custom_components.open_plantbook_panel.const import DOMAIN
 from custom_components.open_plantbook_panel.settings import GROUP, HOUSE
@@ -38,6 +40,7 @@ COMMANDS: dict[str, dict] = {
     "save_plant": {"plant_id": KEY, "plant": {"name": "x"}},
     "remove_plant": {"plant_id": KEY},
     "save_order": {"plant_ids": [KEY]},
+    "save_areas": {"area_ids": [""]},
     "done": {"plant_id": KEY, "kind": "water"},
     "undo": {"plant_id": KEY, "entry_id": "x"},
     "save_house": {"house": {}},
@@ -49,7 +52,7 @@ COMMANDS: dict[str, dict] = {
     "book_search": {"text": "monstera"},
     "book_species": {"pid": "x", "lang": "de"},
 }
-# Kacheln und Protokoll darf jeder Benutzer sehen, rein lesend
+# Kacheln und Protokoll darf jeder Benutzer sehen, rein lesend. "done" prüft selbst, was ein Benutzer ohne Administratorrechte darf (eigener Test)
 READING = {"subscribe", "log"}
 
 
@@ -82,9 +85,9 @@ async def test_other_users_only_read_what_the_tile_shows(hass: HomeAssistant, ga
     later = (await client.receive_json())["event"]
     assert first != later
     for data in (first, later):
-        assert set(data) == {"plants", "version", "admin"} and data["admin"] is False
+        assert set(data) == {"plants", "areas", "version", "admin", "water"} and data["admin"] is False and data["water"] is False
         (tile,) = data["plants"]
-        assert set(tile) == {"id", "name", "area_id", "area", "species", "picture", "show", "readings", "battery", "weak", "status", "problems", "lost", "tasks", "watered", "fertilized"}
+        assert set(tile) == {"id", "name", "area_id", "area", "species", "picture", "show", "readings", "battery", "weak", "status", "problems", "lost", "tasks", "watered", "fertilized", "soaked"}
         assert not [secret for secret in ("anna", "Geheime", group["id"]) if secret in json.dumps(data)]
     await client.send_json_auto_id({"type": f"{DOMAIN}/log", "plant_id": key})
     while (answer := await client.receive_json())["type"] != "result":
@@ -96,6 +99,29 @@ async def test_other_users_only_read_what_the_tile_shows(hass: HomeAssistant, ga
     assert card.attributes["plant"] == later["plants"][0]
 
 
+async def test_every_user_may_water_and_nothing_else(hass: HomeAssistant, garden: Garden, hass_ws_client) -> None:
+    """Entscheid des Nutzers: "Gegossen" steht allen zur Verfügung, alles andere nur Administratoren."""
+    water, feed = {"id": "1" * 32, "kind": "water", "every": 7}, {"id": "2" * 32, "kind": "feed", "every": 30}
+    key = await garden.plant(tasks=[water, feed])
+    before = garden.manager.states.of(key)["tasks"][feed["id"]]["last"]
+    await garden.wait(hours=2)
+    user = await hass.auth.async_create_user("Kind", group_ids=[GROUP_ID_USER])
+    client = await hass_ws_client(hass, hass.auth.async_create_access_token(await hass.auth.async_create_refresh_token(user, "https://example.com/app")))
+
+    async def ask(**values) -> dict:
+        await client.send_json_auto_id({"type": f"{DOMAIN}/done", "plant_id": key, **values})
+        return await client.receive_json()
+
+    for refused in ({"kind": "feed"}, {"kind": "own", "task_id": feed["id"]}, {"kind": "water", "at": dt_util.utcnow().isoformat()}):
+        assert (await ask(**refused))["error"]["code"] == "unauthorized"
+    assert garden.manager.view(key)["watered"] is None
+    # Unter "Gegossen" lässt sich keine andere Aufgabe abhaken
+    assert (await ask(kind="water", task_id=feed["id"]))["success"]
+    assert garden.manager.view(key)["watered"] and garden.manager.states.of(key)["tasks"][feed["id"]]["last"] == before
+    assert garden.manager.states.of(key)["tasks"][water["id"]]["last"] == garden.manager.view(key)["watered"]
+    assert garden.manager.log.entries(key)[-1]["user"] == user.id
+
+
 async def test_a_user_who_loses_the_admin_right_sees_less_at_once(hass: HomeAssistant, garden: Garden, hass_ws_client, hass_admin_user) -> None:
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
@@ -104,7 +130,7 @@ async def test_a_user_who_loses_the_admin_right_sees_less_at_once(hass: HomeAssi
     hass_admin_user.groups = []
     hass_admin_user.invalidate_cache() if hasattr(hass_admin_user, "invalidate_cache") else None
     await garden.plant()
-    assert set((await client.receive_json())["event"]) == {"plants", "version", "admin"}
+    assert set((await client.receive_json())["event"]) == {"plants", "areas", "version", "admin", "water"}
 
 
 def test_only_the_panel_source_is_public() -> None:

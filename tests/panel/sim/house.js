@@ -79,6 +79,7 @@ export class House {
     };
     if (this.case === "demo") this.demo();
     this.order = Object.keys(this.plants);
+    this.areaOrder = [];
     this.done = { [ID.monstera]: { watered: ago(9), tasks: { [hex("1")]: ago(12) } }, [ID.fig]: { watered: ago(1) }, [ID.pothos]: { watered: ago(8), tasks: { [hex("2")]: ago(8), [hex("3")]: ago(2) } } };
     this.logs = { [ID.monstera]: [
       { id: "l1", at: ago(40), kind: "added", data: {}, who: "Kim" }, { id: "l2", at: ago(12), kind: "fertilized", data: { how: "message" }, who: "Kim" }, { id: "l3", at: ago(9), kind: "watered", data: { how: "sensor", from: 12, to: 48, count: 4 } },
@@ -143,13 +144,13 @@ export class House {
     const tasks = p.tasks.map((x) => { const last = done.tasks?.[x.id] || ago(0); const next = new Date(Date.parse(last) + x.every * DAY).toISOString(); return { ...x, last, next, due: Date.parse(next) <= Date.now() }; }).sort((a, b) => a.next.localeCompare(b.next));
     return structuredClone({
       id, name: p.name, area_id: this.seats[id], area: AREAS[this.seats[id]]?.name || null, species: p.species && Object.fromEntries(Object.entries(p.species).filter(([k]) => k !== "limits")), picture: p.picture, show: p.show, readings, battery,
-      weak: battery.some((b) => b.value !== null && b.value < 15), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks, watered: done.watered || null, fertilized: done.fertilized || null,
+      weak: battery.some((b) => b.value !== null && b.value < 15), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks, watered: done.watered || null, fertilized: done.fertilized || null, soaked: this.soaked?.[id] || null,
     });
   }
 
   snapshot() {
     const plants = this.order.map((id) => ({ ...this.view(id), ...(this.admin && { options: structuredClone(this.plants[id]) }) }));
-    return { plants, version: "9.8.7", admin: this.admin, ...(this.admin && { groups: structuredClone(this.groups), house: structuredClone(this.house), book: { ...this.book } }) };
+    return { plants, areas: [...this.areaOrder], version: "9.8.7", admin: this.admin, water: true, ...(this.admin && { groups: structuredClone(this.groups), house: structuredClone(this.house), book: { ...this.book } }) };
   }
 
   publish() {
@@ -207,6 +208,7 @@ export class House {
       save_plant: () => { if (this.foreign) { this.foreign = false; throw { code: "conflict" }; } this.plants[msg.plant_id] = structuredClone(msg.plant); if ("area_id" in msg) this.seats[msg.plant_id] = msg.area_id; },
       remove_plant: () => { delete this.plants[msg.plant_id]; this.order = this.order.filter((id) => id !== msg.plant_id); },
       save_order: () => { this.order = [...this.order.filter((id) => !msg.plant_ids.includes(id)), ...msg.plant_ids]; },
+      save_areas: () => { this.areaOrder = [...this.areaOrder.filter((id) => !msg.area_ids.includes(id)), ...msg.area_ids]; },
       done: () => {
         const at = msg.at || ago(0);
         const now = (this.done[msg.plant_id] ||= {});
@@ -233,7 +235,7 @@ export class House {
     };
     if (!own[name]) throw { code: "unknown_command" };
     const free = ["log", "auth/sign_path", "history/history_during_period", "recorder/statistics_during_period"];
-    if (!this.admin && !free.includes(name)) throw { code: "unauthorized" };
+    if (!this.admin && !free.includes(name) && !(name === "done" && msg.kind === "water" && !msg.at)) throw { code: "unauthorized" };
     const result = own[name]();
     // Bei Gruppen und Standardwerten kommt der neue Stand erst nach der Antwort, wie es in Home Assistant vorkommt
     if (/_(house|group)$/.test(name)) setTimeout(() => this.publish(), 150);

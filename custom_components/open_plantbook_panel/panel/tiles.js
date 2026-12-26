@@ -1,6 +1,6 @@
 // Kachel einer Pflanze: Ring um das Bild (Entscheid "Kachel A"). Gleich im Panel, in der Vorschau und auf der Dashboard-Karte.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, iconButton }, { METRICS, TASKS, verdict }, { picture }] = await Promise.all(["ui", "metrics", "pictures"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, iconButton, confirm }, { DAY, METRICS, TASKS, verdict }, { picture }] = await Promise.all(["ui", "metrics", "pictures"].map((name) => import(`./${name}.js${V}`)));
 
 export const batteryIcon = (value) => (value === null || value < 20 ? "battery20" : value < 60 ? "battery50" : "battery");
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -16,19 +16,46 @@ export function bar(k, r) {
   return h("span", { class: `pb-bar pb-${r.is}` }, h("i", { style: `left:${pos(r.min)}%;width:${pos(r.max) - pos(r.min)}%` }), r.value !== null && h("b", { style: `left:${pos(r.value)}%` }));
 }
 
+// Wie weit es noch bis zur Grenze ist: der Abstand sagt mehr als der Wert allein (Wunsch des Nutzers). near: das letzte Zehntel des guten Bereichs
+function distance(ctx, k, r) {
+  const { t } = ctx;
+  const gap = (a, b) => `${ctx.number(Math.abs(ctx.shown(k, a) - ctx.shown(k, b)), METRICS[k].digits)}\u00a0${ctx.unit(k)}`;
+  if (r.value < r.min) return { mood: "dry", text: t("farUnder", { value: gap(r.value, r.min) }) };
+  if (r.value > r.max) return { mood: "dry", text: t("farOver", { value: gap(r.value, r.max) }) };
+  // Erst etwas über der Grenze gilt das Problem als vorbei
+  if (["low", "high"].includes(r.is)) return { mood: "dry", text: t("farEdge") };
+  const low = k === "moisture" || r.value - r.min <= r.max - r.value;
+  const near = Math.abs(r.value - (low ? r.min : r.max)) <= (r.max - r.min) / 10;
+  return { mood: near ? "near" : "fine", text: t(k === "moisture" ? "farWater" : low ? "farLow" : "farHigh", { value: gap(r.value, low ? r.min : r.max) }) };
+}
+function lead(ctx, k, r) {
+  const { mood, text } = distance(ctx, k, r);
+  const ends = [r.min, r.max].map((value) => h("span", {}, ctx.value(k, value)));
+  return h("div", { class: `pb-lead2 pb-${mood}` }, h("span", { class: "pb-far" }, icon(k === "moisture" ? "can" : METRICS[k].icon, 17), text), bar(k, r), h("span", { class: "pb-ends" }, ends));
+}
+
+// "Gegossen" fragt zuerst nach, ausser der Sensor hat das Giessen gerade selbst erkannt (Wunsch des Nutzers): ein Fehltipp verschöbe sonst alle Fristen
+export async function reallyWatered(ctx, root, plant) {
+  if (plant.soaked && Date.now() - Date.parse(plant.soaked) < DAY / 2) return true;
+  const { t } = ctx;
+  const value = plant.readings.moisture?.value;
+  const text = value === null || value === undefined ? t("reallyText", { name: plant.name }) : t("reallySensor", { name: plant.name, value: ctx.value("moisture", value) });
+  return confirm(root, t, { title: t("reallyTitle"), text, ok: t("reallyYes"), danger: false });
+}
+
 const arc = (from, to, cls) => {
   const point = (part) => { const a = part * 2 * Math.PI - Math.PI / 2; return `${68 + 62 * Math.cos(a)} ${68 + 62 * Math.sin(a)}`; };
   return to - from < 0.002 ? "" : `<path class="${cls}" d="M${point(from)}A62 62 0 ${to - from > 0.5 ? 1 : 0} 1 ${point(Math.min(to, from + 0.9999))}"/>`;
 };
 
-function ring(plant, lead, water, k, image, ctx) {
-  const el = h("div", { class: `pb-ring${lead && ["low", "high"].includes(lead.is) ? " pb-out" : ""}` });
+function ring(plant, main, water, k, image, ctx) {
+  const el = h("div", { class: `pb-ring${main && ["low", "high"].includes(main.is) ? " pb-out" : ""}` });
   let inner = "";
-  if (lead) {
+  if (main) {
     const f = curve(k);
     const { from, to } = METRICS[k];
     const part = (value) => clamp((f(value) - f(from)) / (f(to) - f(from)), 0, 1);
-    inner = `${arc(part(lead.min), part(lead.max), "pb-zone")}${lead.value === null ? "" : arc(0, part(lead.value), "pb-arc")}`;
+    inner = `${arc(part(main.min), part(main.max), "pb-zone")}${main.value === null ? "" : arc(0, part(main.value), "pb-arc")}`;
   } else if (water) inner = arc(0, clamp(ctx.until(water.next) / water.every, 0.01, 1), "pb-arc");
   if (inner) el.innerHTML = `<svg viewBox="0 0 136 136" aria-hidden="true"><circle class="pb-track" cx="68" cy="68" r="62"/>${inner}</svg>`; // nur eigene Zahlen
   el.append(image);
@@ -62,10 +89,10 @@ export function createTile(ctx, { on = {}, preview = false, can = () => true } =
 
     const state = verdict(ctx, plant);
     const compact = show.layout === "compact";
-    const lead = show.ring !== "none" ? plant.readings[show.ring] : null;
-    const water = show.ring === "moisture" && !lead ? plant.tasks.find((task) => task.kind === "water") : null;
+    const main = show.ring !== "none" ? plant.readings[show.ring] : null;
+    const water = show.ring === "moisture" && !main ? plant.tasks.find((task) => task.kind === "water") : null;
     const shown = show.order.filter((id) => !show.hide.includes(id));
-    const bars = shown.filter((k) => METRICS[k] && plant.readings[k] && !(lead && k === show.ring));
+    const bars = shown.filter((k) => METRICS[k] && plant.readings[k] && !(main && k === show.ring));
     // Mehrere Akkus: der schwächste zählt
     const levels = plant.battery.map((item) => item.value).filter((value) => value !== null);
     const level = levels.length ? Math.min(...levels) : null;
@@ -90,9 +117,9 @@ export function createTile(ctx, { on = {}, preview = false, can = () => true } =
 
     let big = null;
     let goal = "";
-    if (lead) {
-      big = h("div", { class: "pb-big" }, ctx.plain(show.ring, lead.value), show.units && h("span", { class: "pb-small-unit" }, ctx.unit(show.ring)));
-      goal = t("goal", { range: ctx.range(show.ring, [lead.min, lead.max]) });
+    if (main) {
+      big = h("div", { class: "pb-big" }, ctx.plain(show.ring, main.value), show.units && h("span", { class: "pb-small-unit" }, ctx.unit(show.ring)));
+      goal = t("goal", { range: ctx.range(show.ring, [main.min, main.max]) });
     } else if (water) {
       const days = ctx.until(water.next);
       big = h("div", { class: "pb-big" }, days <= 0 ? t("todayBig") : days === 1 ? t("tomorrowBig") : String(days), days > 1 && h("span", { class: "pb-small-unit" }, t("dayUnit")));
@@ -110,14 +137,14 @@ export function createTile(ctx, { on = {}, preview = false, can = () => true } =
     }));
     const row = (facts.length > 0 || extras.length > 0) && h("div", { class: "pb-facts2" }, facts.map(([sign, words]) => h("span", {}, icon(sign, 16), words)), extras.map((x) => h("span", { title: x.name }, icon(x.icon, 16), x.value)));
     const open = on.open && h("button", { type: "button", class: "pb-open", "aria-label": t("openPlant", { name: plant.name }), "data-key": "open", onclick: (e) => on.open(e.currentTarget) });
-    const pic = show.image && ring(plant, lead, water, show.ring, image, ctx);
+    const pic = show.image && ring(plant, main, water, show.ring, image, ctx);
 
     el.className = `pb-tile${compact ? " pb-compact" : ""} pb-s-${state.tone}`;
     el.style.setProperty("--c", show.color);
     const root = el.getRootNode();
     const focus = el.contains(root.activeElement) ? root.activeElement.dataset.key : null;
     const parts = compact
-      ? [open, h("div", { class: "pb-tl" }, pic, name, h("div", { class: "pb-cr" }, big, line), gear, grip),
+      ? [open, h("div", { class: "pb-tl" }, pic, name, h("div", { class: "pb-cr" }, big, line), gear, grip), main && main.value !== null && lead(ctx, show.ring, main),
         (bars.length > 0 || battery) && h("div", { class: "pb-mini" }, bars.map((k) => h("span", { class: `pb-${plant.readings[k].is}`, title: about(k) }, icon(METRICS[k].icon, 15), `${text(k)}${mark(plant.readings[k]) ? ` ${mark(plant.readings[k])}` : ""}`)), battery), row, done]
       : [open, h("div", { class: "pb-tl" }, name, battery, gear, grip), h("div", { class: "pb-ringrow" }, pic, info), meters, row, done];
     el.replaceChildren(...parts.filter(Boolean));
