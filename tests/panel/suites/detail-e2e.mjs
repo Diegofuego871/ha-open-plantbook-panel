@@ -26,17 +26,17 @@ for (const mobile of devices) {
   const parts = (await dialog.locator(".pb-share b").allTextContents()).map((x) => parseInt(x, 10));
   check("Anteile ergeben 100 und stehen in Worten da", parts.length === 3 && parts.reduce((a, b) => a + b) === 100 && (await dialog.locator(".pb-center").textContent()).startsWith(String(parts[0])), parts.join());
   const column = dialog.locator(".pb-col");
-  await dialog.locator(".pb-pair .pb-chartbox").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await dialog.locator(".pb-halves .pb-chartbox").evaluate((el) => el.scrollIntoView({ block: "center" }));
   await page.waitForTimeout(1200);
   check("Eine Spanne je Tag", (await column.count()) === 8 && (await column.evaluateAll((all) => all.every((el) => Number(el.getAttribute("height")) >= 4))), String(await column.count()));
   const last = await column.last().boundingBox();
   await page.mouse.move(last.x + 2, last.y + 2);
-  check("Spanne mit Tag und Werten", /–.*%/.test(await dialog.locator(".pb-pair .pb-tip:visible").textContent()));
+  check("Spanne mit Tag und Werten", /–.*%/.test(await dialog.locator(".pb-halves .pb-tip:visible").textContent()));
   await page.screenshot({ path: `${outDir}stats-share-${mobile ? "mobile" : "desktop"}.png` });
   check("Statistik ragt nicht hinaus", !(await overflow(frame)), await overflow(frame));
   await tab("30 Tage").click();
-  await dialog.locator(".pb-drop.pb-in").first().waitFor({ state: "attached" });
-  check("Giessen aus dem Protokoll im Verlauf", (await dialog.locator(".pb-drop").count()) === 1);
+  await dialog.locator(".pb-pour.pb-in").first().waitFor({ state: "attached" });
+  check("Giessen aus dem Protokoll im Verlauf", (await dialog.locator(".pb-pour").count()) === 1);
   await page.waitForTimeout(1000);
   // Der laufende Abschnitt der Langzeitstatistik darf nicht hinter dem jetzigen Wert liegen
   const ends = await dialog.locator(".pb-chartbox").first().evaluate((el) => { const pen = el.querySelector(".pb-curve").getAttribute("d").split(/[ML]/).at(-1).split(" ").map(Number); const dot = el.querySelector(".pb-end2"); return [pen, [Number(dot.getAttribute("cx")), Number(dot.getAttribute("cy"))]]; });
@@ -172,6 +172,16 @@ for (const mobile of devices) {
   check("Ohne Rechte: Protokoll ohne Namen und ohne Zurücknehmen", !(await seen.textContent()).includes("Kim") && (await seen.getByRole("button", { name: "Zurücknehmen" }).count()) === 0);
   check("Ohne Rechte: kein ändernder Befehl", (await reader.page.evaluate(() => window.__server.calls.map((c) => c.type).filter((x) => x.startsWith("open_plantbook_panel/") && !x.endsWith("/log")))).join() === "open_plantbook_panel/done");
   await reader.ctx.close();
+
+  // Die Grafiken zeichnen sich auch, wenn das Gerät Bewegung reduziert (Entscheid des Nutzers)
+  const calm = await open(browser, { mobile, calm: true });
+  await calm.frame.getByRole("button", { name: /Monstera.*öffnen/ }).click();
+  const curve = calm.frame.getByRole("dialog").locator(".pb-reveal");
+  await curve.waitFor({ state: "attached" });
+  const drawn = [];
+  for (let i = 0; i < 8; i += 1) { drawn.push(await curve.evaluate((el) => parseFloat(el.style.width) / el.closest(".pb-chartbox").clientWidth)); await calm.page.waitForTimeout(60); }
+  check("Bewegung reduziert: die Kurve zeichnet sich trotzdem", (await calm.page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) && drawn[0] < 0.9 && drawn.at(-1) > drawn[0], JSON.stringify(drawn));
+  await calm.ctx.close();
 }
 await browser.close();
 done();

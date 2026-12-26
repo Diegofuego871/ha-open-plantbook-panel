@@ -183,7 +183,7 @@ export function statsPane(ctx, { live, state, alive }) {
     // Nachts ist es immer zu dunkel: bei der Helligkeit sagte der Anteil nichts
     const share = k === "illuminance" ? null : shares(points, limits);
     spot.replaceChildren(block(t("chartOf", { name: ctx.metric(k) }), null, chart(ctx, k, points, limits, days, drops)),
-      h("div", { class: "pb-pair" }, share && block(t("shareTitle"), t("shareText"), donut(ctx, share)), block(t("spanTitle"), t(days === 1 ? "spanHour" : days > 60 ? "spanMonth" : "spanDay"), spans(ctx, k, points, limits, days))));
+      h("div", { class: "pb-halves" }, share && block(t("shareTitle"), t("shareText"), donut(ctx, share)), block(t("spanTitle"), t(days === 1 ? "spanHour" : days > 60 ? "spanMonth" : "spanDay"), spans(ctx, k, points, limits, days))));
   };
   const choose = () => {
     const water = state.metric === "water";

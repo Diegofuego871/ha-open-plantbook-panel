@@ -64,24 +64,23 @@ function ticks(start, end, days, most) {
 }
 
 // Ein Bild baut sich auf, sobald es zu sehen ist: weiter unten im Fenster also erst beim Hinrollen (Wunsch des Nutzers). paint bekommt 0 bis 1.
+// Das gilt auch, wenn das Gerät Bewegung reduziert (Entscheid des Nutzers): Hier wird nur gezeichnet, nichts rutscht oder zoomt.
 // Liefert eine Funktion, die den jetzigen Stand nochmals malt, etwa nach einer neuen Breite.
 export function play(el, paint, ms = 1000) {
-  let part = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0;
-  if (!part) {
-    const seen = new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      seen.disconnect();
-      const began = performance.now();
-      const step = (now) => {
-        const x = Math.min(1, Math.max(0, now - began) / ms);
-        part = x === 1 ? 1 : 1 - (1 - x) ** 3;
-        paint(part);
-        if (x < 1 && el.isConnected) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    }, { threshold: 0.25 });
-    seen.observe(el);
-  }
+  let part = 0;
+  const seen = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    seen.disconnect();
+    const began = performance.now();
+    const step = (now) => {
+      const x = Math.min(1, Math.max(0, now - began) / ms);
+      part = x === 1 ? 1 : 1 - (1 - x) ** 3;
+      paint(part);
+      if (x < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, { threshold: 0.25 });
+  seen.observe(el);
   paint(part);
   return () => paint(part);
 }
@@ -144,12 +143,12 @@ export function chart(ctx, k, points, limits, days, drops = []) {
     const times = ticks(start, end, days, W < 480 ? 4 : 8).filter((at) => x(at) > L + 20 && x(at) < W - 34); // am Rand fehlt der Beschriftung der Platz
     const inside = drops.filter((at) => at >= start && at <= end);
     box.innerHTML = `<svg height="${H}" role="img">${gridOf(rows, y, L, W - R)}<rect class="pb-goodzone" x="${L}" y="${y(zone[1])}" width="${W - L - R}" height="${Math.max(0, y(zone[0]) - y(zone[1]))}"/>${
-      times.map((at) => `<text x="${x(at)}" y="${H - 4}" text-anchor="middle"></text>`).join("")}${inside.map((at) => `<g class="pb-drop"><line x1="${x(at)}" x2="${x(at)}" y1="10" y2="${H - B}"/><path transform="translate(${x(at) - 9} ${H - B - 20}) scale(.75)" d="${ICONS.water}"/></g>`).join("")
+      times.map((at) => `<text x="${x(at)}" y="${H - 4}" text-anchor="middle"></text>`).join("")}${inside.map((at) => `<g class="pb-pour"><line x1="${x(at)}" x2="${x(at)}" y1="10" y2="${H - B}"/><path transform="translate(${x(at) - 9} ${H - B - 20}) scale(.75)" d="${ICONS.water}"/></g>`).join("")
     }<svg class="pb-reveal" height="${H}"><path class="pb-curve" d="${path}"/></svg><circle class="pb-end2" r="5"/><g></g></svg>`; // nur eigene Zahlen
     const svg = box.firstChild;
     svg.setAttribute("aria-label", t("chartOf", { name: ctx.metric(k) }));
     words(svg, [...rows.map((v) => ctx.number(v, step < 1 ? 1 : 0)), ...times.map(label)]);
-    const [reveal, dot, cross, marks] = [svg.querySelector(".pb-reveal"), svg.querySelector(".pb-end2"), svg.lastChild, [...svg.querySelectorAll(".pb-drop")]];
+    const [reveal, dot, cross, marks] = [svg.querySelector(".pb-reveal"), svg.querySelector(".pb-end2"), svg.lastChild, [...svg.querySelectorAll(".pb-pour")]];
     svg.onpointerleave = () => { tip.hidden = true; cross.innerHTML = ""; };
     svg.onpointermove = svg.onpointerdown = (e) => {
       const at = start + ((e.clientX - wrap.getBoundingClientRect().left - L) / (W - L - R)) * (end - start);

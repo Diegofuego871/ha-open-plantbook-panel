@@ -22,8 +22,8 @@ export function check(name, ok, detail = "") {
 }
 export const done = () => process.exit(failures ? 1 : 0);
 
-export async function open(browser, { mobile = false, lang = "de", theme = "light", data = "plants", admin = 1, extra = "" } = {}) {
-  const ctx = await browser.newContext(mobile ? MOBILE : DESKTOP);
+export async function open(browser, { mobile = false, lang = "de", theme = "light", data = "plants", admin = 1, extra = "", calm = false } = {}) {
+  const ctx = await browser.newContext({ ...(mobile ? MOBILE : DESKTOP), reducedMotion: calm ? "reduce" : "no-preference" });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

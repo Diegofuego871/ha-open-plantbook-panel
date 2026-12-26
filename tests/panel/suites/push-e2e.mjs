@@ -78,6 +78,9 @@ for (const mobile of devices) {
   check("Standard und jede Person mit Telefon", (await dialog.locator("[data-person]").count()) === 3 && (await person(KIM).textContent()).includes("Standard") && (await person(KIM).textContent()).includes("Um 09:00 und 18:00"));
   await fits("Zeiten");
   await person("all").click();
+  // Beide fertig aufgegangen, dann messen
+  const sizeOf = (el) => el.evaluate(async (x) => { await Promise.all(x.getAnimations().map((a) => a.finished)); const { x: left, y, width, height } = x.getBoundingClientRect(); return [left, y, width, height].map(Math.round).join(); });
+  check("Zeiten-Fenster so gross wie das dahinter", (await sizeOf(top)) === (await sizeOf(dialog)), `${await sizeOf(top)} / ${await sizeOf(dialog)}`);
   check("Jede Uhrzeit ein eigener Punkt", (await top.locator(".pb-at li").count()) === 2 && /Meldung um/.test(await top.locator(".pb-at li").first().textContent()));
   check("Standard: Herkunft steht da", (await top.textContent()).includes("Ab Werk") && (await top.locator('[data-key="factory"]').count()) === 0);
   await top.locator('[data-key="at:0"]').fill("08:15");

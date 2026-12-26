@@ -75,7 +75,7 @@ function openTimes(ctx, { house, factory, person, store, onDone }) {
     onDone();
     toast(root, t("saved"));
   }) });
-  const dialog = openDialog(root, t, { title: person ? person.name : t("standardAll"), small: true, body, footer: [button(t("cancel"), { iconName: "close", onclick: () => dialog.ask() }), save], canClose: async () => same(draft, before) || discard(ctx) });
+  const dialog = openDialog(root, t, { title: person ? person.name : t("standardAll"), body, footer: [button(t("cancel"), { iconName: "close", onclick: () => dialog.ask() }), save], canClose: async () => same(draft, before) || discard(ctx) });
 }
 
 export function peopleOf(choices) {

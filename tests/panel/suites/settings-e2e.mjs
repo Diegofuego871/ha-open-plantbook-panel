@@ -89,6 +89,7 @@ for (const mobile of devices) {
   await dialog.locator('[data-key="photo"]').click();
   await page.evaluate(() => { window.__server.fail.fetch = "not_a_picture"; });
   const image = { name: "bild.jpg", mimeType: "image/jpeg", buffer: Buffer.from("x") };
+  check("Feld für das eigene Bild ist sichtbar", (await top.locator("[data-key=\"file\"]").evaluate((el) => getComputedStyle(el.parentElement).opacity)) === "1");
   await top.locator('[data-key="file"]').setInputFiles(image);
   await frame.locator(".pb-toast").waitFor();
   check("Kein Bild: verständlicher Fehler", !/unknown|Interner/.test(await frame.locator(".pb-toast").textContent()));

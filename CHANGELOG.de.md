@@ -2,6 +2,17 @@
 
 [English](CHANGELOG.md)
 
+## [0.2.1] - 2026-12-26
+
+### Geändert
+
+- Das Fenster für die Zeiten ist gleich gross wie das Fenster "Einstellungen" dahinter.
+- Die Grafiken der Statistik zeichnen sich auch, wenn das Gerät Bewegung reduziert.
+
+### Behoben
+
+- Das Feld zum Hochladen eines eigenen Bildes ist wieder sichtbar.
+
 ## [0.2.0] - 2026-12-26
 
 ### Neu

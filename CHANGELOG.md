@@ -2,6 +2,17 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.2.1] - 2026-12-26
+
+### Changed
+
+- The window for the times is as large as the settings window behind it.
+- The statistics charts also draw themselves when the device reduces motion.
+
+### Fixed
+
+- The field for uploading your own picture is visible again.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added
