@@ -184,6 +184,8 @@ PLANT = vol.Schema(
         # Giessen am Anstieg der Bodenfeuchte erkennen, ab so vielen Prozentpunkten
         vol.Optional("detect", default=True): bool,
         vol.Optional("detect_points", default=10): vol.All(int, vol.Range(5, 50)),
+        # So viele Meldungen hintereinander müssen den Anstieg bestätigen
+        vol.Optional("detect_confirm", default=3): vol.All(int, vol.Range(2, 10)),
     }
 )
 

@@ -43,6 +43,8 @@ COMMANDS: dict[str, dict] = {
     "save_house": {"house": {}},
     "save_group": {"group": {"name": "x", "phones": ["notify.mobile_app_x"]}},
     "delete_group": {"group_id": KEY},
+    "book_search": {"text": "monstera"},
+    "book_species": {"pid": "x", "lang": "de"},
 }
 # Kacheln und Protokoll darf jeder Benutzer sehen, rein lesend
 READING = {"subscribe", "log"}

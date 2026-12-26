@@ -61,9 +61,12 @@ for (const mobile of devices) {
   await dialog.locator('[data-key="limit:temperature:0"]').blur();
   check("Unten bleibt unter oben", Number(await dialog.locator('[data-key="limit:temperature:0"]').inputValue()) < 30);
   await dialog.locator('[data-key="reset:temperature"]').click();
+  await dialog.locator('[data-key="detect_confirm"]').fill("4");
+  await dialog.locator('[data-key="detect_confirm"]').blur();
   await dialog.locator('[data-key="detect"]').click();
+  check("Ohne Erkennung verschwinden ihre Einstellungen", await dialog.locator('[data-key="detect_confirm"]').isHidden());
   sent = await save();
-  check("Gespeichert: Sensor, Akkus, Grenzwerte, Erkennung", sent.plant.sensors.moisture === "sensor.topf_4_feuchte" && sent.plant.sensors.temperature === "sensor.klima_temperatur" && sent.plant.battery.join() === "sensor.topf_1_akku,sensor.topf_4_akku" && sent.plant.limits.moisture[0] === 35 && sent.plant.limits.temperature.join() === "15,30" && sent.plant.detect === false);
+  check("Gespeichert: Sensor, Akkus, Grenzwerte, Erkennung", sent.plant.sensors.moisture === "sensor.topf_4_feuchte" && sent.plant.sensors.temperature === "sensor.klima_temperatur" && sent.plant.battery.join() === "sensor.topf_1_akku,sensor.topf_4_akku" && sent.plant.limits.moisture[0] === 35 && sent.plant.limits.temperature.join() === "15,30" && sent.plant.detect === false && sent.plant.detect_confirm === 4);
 
   // Alles eines Geräts auf einmal
   await start("Efeutute");
@@ -102,6 +105,7 @@ for (const mobile of devices) {
   check("Unsichere Adresse wird nicht übernommen", (await frame.getByRole("dialog").count()) === 2);
   await top.getByRole("button", { name: "Abbrechen" }).click();
   await dialog.locator('[data-key="species"]').click();
+  await top.locator('[data-key="manual"]').click();
   await top.locator('[data-key="latin"]').fill("Ficus benjamina");
   await top.locator('[data-key="apply"]').click();
   sent = await save();

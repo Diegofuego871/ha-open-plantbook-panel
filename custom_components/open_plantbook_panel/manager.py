@@ -10,6 +10,7 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar, device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
+from .book import Book
 from .const import DOMAIN, SIGNAL_CHANGED, SIGNAL_SYNC
 from .log import Log
 from .pictures import async_tidy
@@ -25,6 +26,7 @@ class Manager:
         self.hass, self.entry, self.version = hass, entry, version
         self.settings, self.states, self.log = Settings(hass), States(hass), Log(hass)
         self.tracker = Tracker(hass, self.settings, self.states, self.log, self.async_changed)
+        self.book = Book(hass, entry, self.async_changed)
         self._panels: set[Callable[[dict[str, Any]], None]] = set()
         self._unsubs: list[CALLBACK_TYPE] = []
         self._scheduled = False
@@ -33,6 +35,7 @@ class Manager:
         await self.settings.async_load()
         await self.states.async_load()
         await self.log.async_load()
+        await self.book.async_load()
         self._sync_devices()
         self._unsubs = [self.settings.async_listen(self._on_settings), self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._on_device)]
         self.tracker.async_start()
@@ -45,6 +48,7 @@ class Manager:
         self.tracker.async_stop()
         await self.states.async_save_now()
         await self.log.async_stop()
+        await self.book.async_stop()
 
     # ----- Geräte -----
 
@@ -182,6 +186,7 @@ class Manager:
             "plants": [{**self.view(key), "options": self.settings.plants[key]} for key in keys],
             "groups": self.settings.groups,
             "house": self.settings.house,
+            "book": self.book.state(),
             "version": self.version,
             "admin": True,
         }

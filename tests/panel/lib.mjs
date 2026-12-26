@@ -22,22 +22,34 @@ export function check(name, ok, detail = "") {
 }
 export const done = () => process.exit(failures ? 1 : 0);
 
-export async function open(browser, { mobile = false, lang = "de", theme = "light", data = "plants", admin = 1 } = {}) {
+export async function open(browser, { mobile = false, lang = "de", theme = "light", data = "plants", admin = 1, extra = "" } = {}) {
   const ctx = await browser.newContext(mobile ? MOBILE : DESKTOP);
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.goto(`http://127.0.0.1:${PORT}/?lang=${lang}&theme=${theme}&case=${data}&narrow=${mobile ? 1 : 0}&admin=${admin}`);
+  await page.goto(`http://127.0.0.1:${PORT}/?lang=${lang}&theme=${theme}&case=${data}&narrow=${mobile ? 1 : 0}&admin=${admin}${extra}`);
   const frame = page.frameLocator("#panel-frame");
   // Locator von Playwright sehen durch das offene Shadow DOM
   await frame.locator(".pb-content > *").first().waitFor();
   return { ctx, page, frame, errors };
 }
 
-// Ragt im sichtbaren Bereich oder im Dialog etwas seitlich hinaus?
-export const overflow = (frame) => frame.locator("open-plantbook-panel").evaluate((panel) =>
-  [...panel.shadowRoot.querySelectorAll(".pb-content, .pb-db")].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.className).join());
+// Ragt im sichtbaren Bereich oder im Dialog etwas seitlich hinaus? Auch mit breiterer Schrift: welche installiert oder in Home Assistant gewählt ist, weiss niemand
+export const overflow = (frame) => frame.locator("open-plantbook-panel").evaluate((panel) => {
+  const wide = document.createElement("style");
+  wide.textContent = "* { letter-spacing: .08em !important; }";
+  const look = (how) => [...panel.shadowRoot.querySelectorAll(".pb-content, .pb-db")].filter((el) => el.scrollWidth > el.clientWidth).map((el) => {
+    const right = el.getBoundingClientRect().left + el.clientWidth;
+    const deepest = [...el.querySelectorAll("*")].filter((x) => x.getBoundingClientRect().right > right + 1).slice(0, 3).map((x) => `${x.tagName}.${x.getAttribute("class")}`);
+    return `${how} ${el.className} +${el.scrollWidth - el.clientWidth} (${deepest.join(", ")})`;
+  });
+  const found = look("normal");
+  panel.shadowRoot.append(wide);
+  found.push(...look("breite Schrift"));
+  wide.remove();
+  return found.join("; ");
+});
 // Bedienelemente unter 44 px Höhe oder Breite (Schalter haben eine grössere Trefferfläche)
 export const tooSmall = (frame) => frame.locator("open-plantbook-panel").evaluate(async (panel) => {
   // Ein Dialog öffnet sich mit 98 % Grösse: erst danach messen

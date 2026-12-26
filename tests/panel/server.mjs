@@ -13,7 +13,7 @@ function resolve(url) {
   const path = decodeURIComponent(new URL(url, "http://x").pathname);
   if (path.includes("..")) return null;
   if (path.startsWith(PREFIX)) return join(panelDir, path.slice(PREFIX.length));
-  return join(here, "sim", path === "/" ? "ha-sim.html" : path);
+  return join(here, "sim", path === "/local/bild.svg" ? "bild.svg" : path === "/" ? "ha-sim.html" : path);
 }
 
 export function startServer(port) {

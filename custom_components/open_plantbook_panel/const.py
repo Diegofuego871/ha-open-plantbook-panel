@@ -15,6 +15,11 @@ SIGNAL_SYNC = f"{DOMAIN}_sync"
 STORE_SETTINGS = f"{DOMAIN}.settings"
 STORE_STATE = f"{DOMAIN}.state"
 STORE_LOG = f"{DOMAIN}.log"
+STORE_BOOK = f"{DOMAIN}.book"
+
+# Zugangsdaten zu OpenPlantbook, nur im Konfigurationseintrag
+CONF_CLIENT_ID = "client_id"
+CONF_SECRET = "secret"
 
 # So lange bleibt ein Eintrag im Protokoll, und höchstens so viele je Pflanze
 LOG_DAYS, LOG_MAX = 365, 1000

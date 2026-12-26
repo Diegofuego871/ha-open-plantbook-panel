@@ -1,7 +1,7 @@
 // Fenster einer Pflanze mit ihren Einstellungen, und der geführte Ablauf für eine neue (Entscheid "Schritt für Schritt").
 const V = new URL(import.meta.url).search;
-const [{ h, button, iconButton, field, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, parts] = await Promise.all(["ui", "metrics", "tiles", "parts"].map((name) => import(`./${name}.js${V}`)));
-const { areaSelect, discard, displayPart, input, limitsPart, openManual, openPicture, photoButton, sensorsPart, slot, tasksPart, withPreview } = parts;
+const [{ h, button, iconButton, field, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, { openSpecies }, parts] = await Promise.all(["ui", "metrics", "tiles", "species", "parts"].map((name) => import(`./${name}.js${V}`)));
+const { areaSelect, discard, displayPart, input, limitsPart, openPicture, photoButton, sensorsPart, slot, tasksPart, withPreview } = parts;
 
 // Der Entwurf ohne das, was nicht zur Pflanze gehört
 const plantOf = ({ area_id, ...plant }) => ({ ...plant, name: plant.name.trim() });
@@ -10,9 +10,9 @@ function identity(ctx, p, paint, adding) {
   const { t } = ctx;
   return slot((redraw) => {
     const done = () => { redraw(); paint(); };
-    return h("div", {}, h("div", { class: "pb-idcard" }, photoButton(ctx, p, done), h("div", { class: "pb-tx" },
+    return h("div", {}, h("div", { class: "pb-idcard" }, photoButton(ctx, p, done, openSpecies), h("div", { class: "pb-tx" },
       h("b", {}, p.species ? p.species.common || p.species.latin : t(adding ? "whichPlant" : "noSpecies")), h("span", { class: `pb-sub${p.species ? " pb-latin" : ""}` }, p.species ? p.species.latin : adding ? t("whichPlantText") : ""),
-      h("div", { class: "pb-actions" }, button(t(p.species ? "speciesChange" : "speciesEnter"), { iconName: "leaf", "data-key": "species", onclick: () => openManual(ctx, p, done) }), button(t("pictureChange"), { iconName: "camera", "data-key": "picture", onclick: () => openPicture(ctx, p, done) })))),
+      h("div", { class: "pb-actions" }, button(t(p.species ? "speciesChange" : "speciesSearch"), { iconName: "search", primary: adding && !p.species, "data-key": "species", onclick: () => openSpecies(ctx, p, done) }), button(t("pictureChange"), { iconName: "camera", "data-key": "picture", onclick: () => openPicture(ctx, p, done, openSpecies) })))),
     h("div", { class: "pb-duo" }, field(t("name"), input(t("name"), p.name, (v) => { p.name = v; paint(); }, { maxlength: 60, placeholder: t("nameHint"), "data-key": "name" })), field(t("area"), areaSelect(ctx, p.area_id, (v) => { p.area_id = v; paint(); }))));
   });
 }
@@ -86,7 +86,7 @@ export async function openAdd(ctx) {
   const p = {
     name: "", area_id: null, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, sensors: {}, battery: [], limits: {},
     // Jede neue Pflanze bekommt die nächste Farbe: so unterscheiden sich die Kacheln ohne Zutun
-    show: { ...structuredClone(SHOW), color: COLORS[count % COLORS.length] }, own: {}, tasks: [], detect: true, detect_points: 10,
+    show: { ...structuredClone(SHOW), color: COLORS[count % COLORS.length] }, own: {}, tasks: [], detect: true, detect_points: 10, detect_confirm: 3,
   };
   const before = structuredClone(p);
   let at = 0;

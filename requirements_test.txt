@@ -6,3 +6,5 @@ pyflakes==4.1.0
 # Wie in package_constraints.txt von Home Assistant 2026.12.1. Ohne Angabe kommt eine neuere Version ohne `recover_adapter`, das das Testpaket in jedem
 # Test ersetzt: dann bricht jeder Test ab (gleicher Fund in Alarmageddon). Beim Anheben von Home Assistant mit nachführen.
 habluetooth==7.2.1
+# Wie in manifest.json
+openplantbook-sdk==0.6.1

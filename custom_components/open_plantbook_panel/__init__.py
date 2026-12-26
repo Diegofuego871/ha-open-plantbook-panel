@@ -9,7 +9,7 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from . import log, pictures, settings, state, websocket_api
+from . import book, log, pictures, settings, state, websocket_api
 from .const import DATA_MANAGER, DOMAIN
 from .manager import Manager
 from .panel import async_register_panel, async_remove_panel
@@ -46,7 +46,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: PanelConfigEntry) -> bo
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    for store in (settings, state, log, pictures):
+    for store in (settings, state, log, book, pictures):
         await store.async_remove(hass)
 
 

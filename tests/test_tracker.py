@@ -156,11 +156,14 @@ async def test_watering_is_recognised(garden: Garden) -> None:
     key, _ = await monstera(garden, 14, tasks=[task])
     await garden.wait(hours=1)
     await garden.sense("moisture", 35)
+    await garden.wait(minutes=1)
     await garden.sense("moisture", 46)
-    assert garden.state(STATUS) == "ok"
+    # Zwei hohe Werte genügen nicht, der dritte bestätigt es. Er darf gleich gross sein
+    assert garden.state(STATUS) == "ok" and garden.manager.states.of(key)["watered"] is None
+    await garden.wait(minutes=12, step=timedelta(minutes=6), alive=("sensor.topf_moisture",))
     assert garden.log(key) == ["start:moisture_low", "end:moisture_low", "watered:sensor"]
     entry = garden.manager.log.entries(key)[-1]
-    assert (entry["data"]["from"], entry["data"]["to"]) == (14, 46)
+    assert (entry["data"]["from"], entry["data"]["to"], entry["data"]["count"]) == (14, 46, 4)
     assert garden.manager.states.of(key)["watered"] == dt_util.utcnow().isoformat()
     # Die Frist im Zeitplan beginnt neu
     assert garden.manager.tracker.tasks(key)[0]["last"] == dt_util.utcnow().isoformat()
@@ -169,8 +172,17 @@ async def test_watering_is_recognised(garden: Garden) -> None:
 async def test_no_detection_when_switched_off(garden: Garden) -> None:
     key, _ = await monstera(garden, 30, detect=False)
     await garden.sense("moisture", 50)
-    await garden.sense("moisture", 55)
+    await garden.wait(hours=3, alive=("sensor.topf_moisture",))
     assert garden.manager.states.of(key)["watered"] is None
+
+
+async def test_the_check_survives_a_restart(garden: Garden) -> None:
+    key, _ = await monstera(garden, 25)
+    await garden.wait(hours=1)
+    await garden.sense("moisture", 45)
+    await garden.restart()
+    await garden.wait(minutes=12, step=timedelta(minutes=6), alive=("sensor.topf_moisture",))
+    assert garden.log(key) == ["watered:sensor"]
 
 
 async def test_a_wrong_detection_can_be_undone(garden: Garden) -> None:
@@ -179,7 +191,7 @@ async def test_a_wrong_detection_can_be_undone(garden: Garden) -> None:
     first = garden.manager.states.of(key)["watered"]
     await garden.wait(hours=7)
     await garden.sense("moisture", 45)
-    await garden.sense("moisture", 50)
+    await garden.wait(minutes=12, step=timedelta(minutes=6), alive=("sensor.topf_moisture",))
     old, new = (item["id"] for item in garden.manager.log.entries(key))
     assert garden.manager.states.of(key)["watered"] != first
     # Nur das letzte, sonst stimmten die Zeiten nicht mehr

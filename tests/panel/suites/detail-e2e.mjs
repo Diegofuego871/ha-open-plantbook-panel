@@ -60,6 +60,8 @@ for (const mobile of devices) {
   check("Ohne Berechtigung ein Satz statt eines Fehlers", !(await dialog.textContent()).includes("Interner Text"));
 
   await tab("Protokoll").click();
+  await dialog.getByText(/bestätigt durch 4 Messwerte/).first().waitFor();
+  check("Erkanntes Giessen steht mit Prüfung im Protokoll", /Gegossen, erkannt an der Bodenfeuchte \(12\s.*48/.test(await dialog.textContent()));
   await dialog.locator(".pb-ev").first().waitFor();
   const log = await dialog.locator(".pb-log").textContent();
   check("Protokoll in Sätzen", ["erkannt an der Bodenfeuchte (12 % auf 48 %)", "Akku schwach: 11 %", "Keine Messwerte: Bodenfeuchte, Leitfähigkeit"].every((x) => log.replace(/\u00a0/g, " ").includes(x)) && log.includes("Kim") && !/undefined|\{|log_/.test(log), log);

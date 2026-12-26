@@ -65,7 +65,8 @@ export function openManual(ctx, p, onDone) {
 }
 
 /* ---------- Bild ---------- */
-export function openPicture(ctx, p, onDone) {
+// openSpecies kommt von aussen: species.js baut selbst auf diesen Bausteinen auf
+export function openPicture(ctx, p, onDone, openSpecies) {
   const { t, root } = ctx;
   let now = structuredClone(p.picture);
   let tab = now.from === "url" ? "url" : now.from === "none" ? "own" : now.from;
@@ -94,8 +95,10 @@ export function openPicture(ctx, p, onDone) {
   const panes = {
     opb: () => {
       const from = p.species;
-      if (now.from !== "opb") now = { from: "opb", url: from.image, file: "", pos: [50, 50] };
-      return [crop(), (from.image_source || from.image_license) && h("p", { class: "pb-sub pb-lead" }, [from.image_source, from.image_license].filter(Boolean).join(" · "))];
+      if (now?.from !== "opb") now = { from: "opb", url: from?.image || "", file: "", pos: [50, 50] };
+      const own = now.url === from?.image;
+      return [now.url && crop(), own && (from.image_source || from.image_license) && h("p", { class: "pb-sub pb-lead" }, [from.image_source, from.image_license].filter(Boolean).join(" · ")),
+        h("div", { class: "pb-actions" }, !own && from?.image && button(t("picOwnSpecies"), { iconName: "restore", onclick: () => { now = null; draw(); } }), button(t("picOther"), { iconName: "search", "data-key": "other", onclick: () => openSpecies(ctx, p, null, (url) => { now = { from: "opb", url, file: "", pos: [50, 50] }; draw(); }) }))];
     },
     own: () => {
       const pick = (extra) => h("input", { type: "file", accept: "image/*", hidden: true, onchange: (e) => upload(e.target.files[0], choose), ...extra });
@@ -115,14 +118,14 @@ export function openPicture(ctx, p, onDone) {
     none: () => { now = { from: "none", url: "", file: "", pos: [50, 50] }; return [h("p", { class: "pb-sub pb-lead" }, t("picNoneText")), h("div", { class: "pb-crop" }, picture(ctx, { ...p, picture: now }))]; },
   };
   const draw = () => pane.replaceChildren(...panes[tab]().filter(Boolean));
-  const items = [p.species?.image && { id: "opb", iconName: "leaf", label: "OpenPlantbook" }, { id: "own", iconName: "camera", label: t("picOwn") }, { id: "url", iconName: "link", label: t("picUrl") }, { id: "none", iconName: "close", label: t("picNone") }].filter(Boolean);
-  if (!items.some((item) => item.id === tab)) tab = "own";
+  const items = [{ id: "opb", iconName: "leaf", label: "OpenPlantbook" }, { id: "own", iconName: "camera", label: t("picOwn") }, { id: "url", iconName: "link", label: t("picUrl") }, { id: "none", iconName: "close", label: t("picNone") }];
   draw();
   const dialog = openDialog(root, t, {
     title: t("pictureTitle"), bar: h("div", { class: "pb-tabs" }, tabs(items, tab, (id) => { tab = id; draw(); })), body: pane,
     footer: [button(t("cancel"), { onclick: () => dialog.close() }), button(t("apply"), { iconName: "check", primary: true, "data-key": "apply", onclick: () => {
       // Der Reiter zählt: wer eine Adresse halb eintippt, soll nicht still das alte Bild behalten
       if (tab === "url" && (now.from !== "url" || now.url !== typed)) return void toast(root, t("picUrlBad"), true);
+      if (now.from === "opb" && !now.url) now = { ...now, from: "none" };
       p.picture = now;
       dialog.close();
       onDone();
@@ -130,7 +133,7 @@ export function openPicture(ctx, p, onDone) {
   });
   return dialog;
 }
-export const photoButton = (ctx, p, onDone) => h("button", { type: "button", class: "pb-photo", "aria-label": ctx.t("pictureChange"), "data-key": "photo", onclick: () => openPicture(ctx, p, onDone) }, picture(ctx, p), h("span", {}, icon("camera", 18)));
+export const photoButton = (ctx, p, onDone, openSpecies) => h("button", { type: "button", class: "pb-photo", "aria-label": ctx.t("pictureChange"), "data-key": "photo", onclick: () => openPicture(ctx, p, onDone, openSpecies) }, picture(ctx, p), h("span", {}, icon("camera", 18)));
 
 /* ---------- Sensoren ---------- */
 // choices: Antwort des Befehls "choices". Ein gelöschter Sensor steht nicht darin und bleibt trotzdem sichtbar
@@ -296,7 +299,8 @@ export function limitsPart(ctx, p, changed) {
 }
 function detectPart(ctx, p) {
   const { t } = ctx;
-  const more = h("div", { class: "pb-line", hidden: !p.detect }, h("div", { class: "pb-tx" }, t("detectPoints")), stepper(t, { label: t("detectPoints"), value: p.detect_points, min: 5, max: 50, unit: t("points"), onChange: (v) => { p.detect_points = v; } }));
+  const count = (key, title, min, max, unit) => h("div", { class: "pb-line pb-wrap" }, h("div", { class: "pb-tx" }, title), stepper(t, { label: title, value: p[key], min, max, unit, key, onChange: (v) => { p[key] = v; } }));
+  const more = h("div", { hidden: !p.detect }, count("detect_points", t("detectPoints"), 5, 50, t("points")), count("detect_confirm", t("detectConfirm"), 2, 10, t("detectReports")), h("p", { class: "pb-sub pb-lead" }, t("detectCheck")));
   return h("div", { class: "pb-sens" }, line(badge("can", "#2563eb"), t("detectTitle"), t("detectText"), toggle(t("detectTitle"), p.detect, (v) => { p.detect = v; more.hidden = !v; }, { "data-key": "detect" })), more);
 }
 

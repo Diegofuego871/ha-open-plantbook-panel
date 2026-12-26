@@ -16,7 +16,10 @@ WET_ENOUGH = 10
 
 # Giessen erkennen, begründet in docs/CONCEPT.md
 SOAK_WINDOW = timedelta(hours=4)
+# So lange muss der höhere Stand mindestens anhalten, auch wenn der Sensor im Sekundentakt meldet
 SOAK_HOLD = timedelta(minutes=10)
+# Meldet der Sensor gar nichts mehr (manche melden nur Änderungen), gilt der höhere Wert erst nach dieser Zeit ohne Widerspruch
+SOAK_SILENT = timedelta(hours=2)
 SOAK_SAME = timedelta(hours=6)
 SOAK_SMALL = 5
 
@@ -53,7 +56,8 @@ class Soak:
     """
     Erkennt Giessen am Anstieg der Bodenfeuchte. Der Stand ist ein einfaches dict und überlebt so einen Neustart.
 
-    `samples`: [Zeit, Wert], jeder gilt bis zum nächsten. `rise`: ein Anstieg, der sich noch bestätigen muss.
+    Ein höherer Wert allein genügt nie: mehrere Meldungen hintereinander müssen ihn bestätigen, sonst beginnt die Prüfung von vorn.
+    `samples`: [Zeit, Wert], jeder gilt bis zum nächsten. `rise`: der Anstieg in Prüfung, mit seinem Beginn, der letzten Meldung und ihrer Anzahl.
     """
 
     def __init__(self, data: dict[str, Any] | None = None) -> None:
@@ -65,11 +69,13 @@ class Soak:
         """Nach einer Lücke: umgesteckt oder Batterie gewechselt sieht aus wie Giessen."""
         self.data.update(samples=[], rise=None)
 
-    def feed(self, now: datetime, value: float, limits: list[float], points: float, last_watered: datetime | None) -> dict[str, float] | None:
-        """Neuer Wert oder Takt. Liefert {"from", "to"}, sobald ein Anstieg sicher ist."""
+    def feed(self, now: datetime, value: float, limits: list[float], points: float, last_watered: datetime | None, reported: datetime, confirm: int) -> dict[str, float] | None:
+        """
+        Neuer Wert oder Takt. `reported`: wann der Sensor zuletzt gemeldet hat, auch mit demselben Wert; `confirm`: so viele Meldungen braucht es.
+        Liefert {"from", "to", "count"}, sobald ein Anstieg sicher ist.
+        """
         samples: list[list[Any]] = self.data["samples"]
-        changed = not samples or samples[-1][1] != value
-        if changed:
+        if not samples or samples[-1][1] != value:
             samples.append([now.isoformat(), value])
         # Der erste Wert fällt weg, sobald sein Nachfolger älter als das Fenster ist
         while len(samples) > 1 and datetime.fromisoformat(samples[1][0]) <= now - SOAK_WINDOW:
@@ -78,14 +84,28 @@ class Soak:
             # Gehört noch zum gleichen Giessen; ab jetzt zählt nur, was darüber hinausgeht
             self.data.update(samples=samples[-1:], rise=None)
             return None
-        low = min(item[1] for item in samples)
-        enough = value - low >= points or (value - low >= SOAK_SMALL and low < limits[0] and value >= limits[0] + slack("moisture", limits))
-        rise = self.data["rise"]
-        if not enough:
+        if (low := self._risen_from([item[1] for item in samples], limits, points)) is None:
             self.data["rise"] = None
-        elif rise is None:
-            self.data["rise"] = now.isoformat()
-        elif changed or now - datetime.fromisoformat(rise) >= SOAK_HOLD:
-            self.data.update(samples=samples[-1:], rise=None)
-            return {"from": low, "to": value}
-        return None
+            return None
+        rise, stamp = self.data["rise"], reported.isoformat()
+        if not isinstance(rise, dict):
+            rise = {"at": now.isoformat(), "seen": stamp, "count": 1}
+        elif rise["seen"] != stamp:
+            rise = {**rise, "seen": stamp, "count": rise["count"] + 1}
+        self.data["rise"] = rise
+        held = now - datetime.fromisoformat(rise["at"])
+        if (held < SOAK_HOLD or rise["count"] < confirm) and held < SOAK_SILENT:
+            return None
+        self.data.update(samples=samples[-1:], rise=None)
+        return {"from": low, "to": value, "count": rise["count"]}
+
+    @staticmethod
+    def _risen_from(values: list[float], limits: list[float], points: float) -> float | None:
+        """Der tiefste Wert, wenn der letzte deutlich darüber liegt."""
+        value, low = values[-1], min(values)
+        if not (value - low >= points or (value - low >= SOAK_SMALL and low < limits[0] and value >= limits[0] + slack("moisture", limits))):
+            return None
+        # Stand die Erde im gleichen Zeitraum schon fast so feucht, war das Tief eine Delle: Sensor herausgezogen und wieder eingesteckt, oder ein
+        # Aussetzer. Von selbst trocknet kein Topf in vier Stunden so stark
+        before = max(values[: values.index(low) + 1])
+        return None if before - low >= SOAK_SMALL and value - before < points else low

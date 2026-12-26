@@ -14,6 +14,7 @@ for (const mobile of devices) {
   await next();
   check("Ohne Name geht es nicht weiter", (await dialog.locator('[aria-current="step"]').textContent()) === "Pflanze");
   await dialog.locator('[data-key="species"]').click();
+  await top.locator('[data-key="manual"]').click();
   await top.locator('[data-key="latin"]').fill("Pilea peperomioides");
   await top.locator('[data-key="common"]').fill("Ufopflanze");
   await top.locator('[data-key="apply"]').click();

@@ -1,7 +1,7 @@
 // Fenster einer Pflanze zum Nachsehen: Übersicht, Verlauf, Protokoll, Pflege. Für alle Benutzer; Knöpfe sehen nur Administratoren.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, verdict }, { bar, batteryIcon, paintFace }, { picture }, { PERIODS, chart, load }, { info, line }] = await Promise.all(
-  ["ui", "metrics", "tiles", "pictures", "chart", "parts"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, verdict }, { bar, batteryIcon, paintFace }, { picture }, { PERIODS, chart, load }, { info, line }, { careRows, credit }] = await Promise.all(
+  ["ui", "metrics", "tiles", "pictures", "chart", "parts", "species"].map((name) => import(`./${name}.js${V}`)));
 
 const PAGE = 60;
 const GROUPS = { logCare: ["watered", "fertilized", "done", "added"], logProblems: ["start", "end"], logSent: ["sent"] };
@@ -17,7 +17,7 @@ export async function markDone(ctx, plant, kind, task, el, at) {
 export function sentence(ctx, entry) {
   const { t } = ctx;
   const d = entry.data;
-  const from = [d.how && d.how !== "sensor" && d.how !== "panel" && t(`how_${d.how}`), entry.who && t("logBy", { name: entry.who }), d.earlier && t("logEarlier")].filter(Boolean).join(", ");
+  const from = [d.how && d.how !== "sensor" && d.how !== "panel" && t(`how_${d.how}`), entry.who && t("logBy", { name: entry.who }), d.count > 1 && t("logConfirmed", { count: d.count }), d.earlier && t("logEarlier")].filter(Boolean).join(", ");
   const names = (list) => (list || []).map((k) => ctx.metric(k)).join(", ");
   if (entry.kind === "watered") return ["can", d.how === "sensor" ? t("log_wateredSensor", { from: ctx.value("moisture", d.from), to: ctx.value("moisture", d.to) }) : t("log_watered"), from];
   if (entry.kind === "fertilized") return ["feed", t("log_fertilized"), from];
@@ -75,7 +75,7 @@ export async function openDetail(ctx, id, { tab = "now", onClose = () => {} } = 
       const act = (kind) => button(t(`done_${kind}`), { iconName: TASKS[kind][0], primary: state.act === kind, "data-key": `do:${kind}`, onclick: (e) => markDone(ctx, plant, kind, null, e.currentTarget) });
       const reads = NAMES.filter((k) => plant.readings[k]);
       return h("div", { class: `pb-hero2 pb-s-${state.tone}` },
-        h("div", { class: "pb-lefty" }, image, h("div", { class: "pb-verdict" }, icon(state.icon, 22), h("span", {}, state.text)), h("span", { class: "pb-sub" }, plant.watered ? t("lastWatered", { when: ctx.ago(plant.watered) }) : t("neverWatered")),
+        h("div", { class: "pb-lefty" }, image, plant.picture.from === "opb" && plant.picture.url === plant.species?.image && credit(plant.species), h("div", { class: "pb-verdict" }, icon(state.icon, 22), h("span", {}, state.text)), h("span", { class: "pb-sub" }, plant.watered ? t("lastWatered", { when: ctx.ago(plant.watered) }) : t("neverWatered")),
           admin() && h("div", { class: "pb-actions" }, act("water"), act("feed"), button(t("earlier"), { iconName: "calendar", "data-key": "earlier", onclick: () => openEarlier(ctx, live()) }))),
         h("div", {}, h("div", { class: "pb-reads" },
           reads.map((k) => { const r = plant.readings[k]; return h("button", { type: "button", class: "pb-read", "data-key": `read:${k}`, onclick: () => { metric = k; bars.querySelector('[data-tab="chart"]').click(); } }, icon(METRICS[k].icon, 22), h("span", { class: "pb-tx" }, h("b", {}, ctx.metric(k)), h("span", { class: "pb-sub" }, `${t(`is_${r.is}`)} (${ctx.range(k, [r.min, r.max])})`), h("span", { class: "pb-sub" }, source(r.entity))), h("span", { class: `pb-now pb-${r.is}` }, ctx.value(k, r.value)), bar(k, r)); }),
@@ -141,10 +141,8 @@ export async function openDetail(ctx, id, { tab = "now", onClose = () => {} } = 
       return h("div", { class: "pb-view" }, chips({ label: t("filter"), value: part, items: [["", "logAll"], ["logCare", "logCare"], ["logProblems", "logProblems"], ["logSent", "logSent"]].map(([key, label]) => ({ id: key, label: t(label) })), onChange: (v) => { part = v; shown = PAGE; if (entries) draw(); } }), list, h("p", { class: "pb-sub pb-lead" }, t("logKept")));
     },
     care: () => {
-      const care = Object.entries(live().species?.care || {}).filter(([, text]) => text);
-      const sign = { watering: "can", sunlight: "sun", soil: "soil", fertilization: "feed", pruning: "cut" };
-      if (!care.length) return info(t("careNone"));
-      return [care.map(([key, text]) => h("div", { class: "pb-care" }, icon(sign[key] || "leaf"), h("div", {}, h("b", {}, t(sign[key] ? `care_${key}` : "care_other")), h("div", {}, text)))), h("p", { class: "pb-sub pb-lead" }, t("careSource"))];
+      const rows = careRows(ctx, live().species?.care);
+      return rows.length ? [rows, h("p", { class: "pb-sub pb-lead" }, t("careSource"))] : info(t("careNone"));
     },
   };
   const show = (next) => {

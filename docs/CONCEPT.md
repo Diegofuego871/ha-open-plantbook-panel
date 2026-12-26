@@ -106,9 +106,16 @@ Als gegossen gilt ein Anstieg der Bodenfeuchte von
 - mindestens **10 Prozentpunkten innert 4 Stunden**, oder
 - mindestens **5 Prozentpunkten**, wenn die Erde vorher zu trocken war und nachher über Minimum plus Hysterese liegt.
 
-Der höhere Wert muss sich mit einer zweiten Meldung oder nach 10 Minuten bestätigen.
+**Prüfung gegen Fehldeutungen:** Ein höherer Wert allein genügt nie.
 
-**Begründung (Annahme, nicht gemessen):** Übliche Topfsensoren melden ganze Prozente und schwanken um 1 bis 3 Punkte. 10 Punkte liegen klar darüber, Giessen hebt den Wert meist um 15 und mehr. 4 Stunden, weil Wasser im Topf langsam zum Sensor sickert und manche Sensoren selten melden. Die zweite Regel fängt vorsichtiges Giessen auf. Die Schwelle ist je Pflanze einstellbar, die Erkennung abschaltbar.
+- **Mehrere Meldungen hintereinander** (ab Werk 3, je Pflanze 2 bis 10) müssen deutlich über dem Ausgangswert liegen, und der höhere Stand muss mindestens 10 Minuten halten. Gleiche Werte zählen mit, solange der Sensor wirklich neu meldet.
+- **Fällt eine Meldung zurück,** beginnt die Prüfung von vorn. Ein Ausreisser zählt so nie.
+- **Delle statt Anstieg:** Lag die Feuchte in den vier Stunden vor dem Tief schon fast so hoch, wurde der Sensor herausgezogen und wieder eingesteckt. Das zählt nicht.
+- **Schweigt der Sensor** nach dem Anstieg (manche melden nur Änderungen), gilt der Wert erst nach 2 Stunden ohne Widerspruch.
+
+Die Prüfung überlebt einen Neustart. Im Protokoll steht: von, auf, und durch wie viele Messwerte bestätigt.
+
+**Begründung (Annahme, nicht gemessen):** Übliche Topfsensoren melden ganze Prozente und schwanken um 1 bis 3 Punkte. 10 Punkte liegen klar darüber, Giessen hebt den Wert meist um 15 und mehr. 4 Stunden, weil Wasser im Topf langsam zum Sensor sickert und manche Sensoren selten melden. Die zweite Regel fängt vorsichtiges Giessen auf. Schwelle und Anzahl Meldungen sind je Pflanze einstellbar, die Erkennung abschaltbar.
 
 **Fehlerfälle:** Sensor umgesteckt oder Batterie gewechselt sieht aus wie Giessen. Nach einer Lücke beginnt der Vergleich darum neu, und das Ereignis lässt sich im Protokoll rückgängig machen. Regen auf dem Balkon zählt absichtlich als Giessen.
 

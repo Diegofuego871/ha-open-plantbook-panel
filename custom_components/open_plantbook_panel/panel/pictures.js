@@ -28,11 +28,11 @@ async function sign(ctx, path, again) {
 }
 
 // Dasselbe Element weiterverwenden, solange das Bild dasselbe ist: sonst lädt und blinkt es bei jeder Änderung eines Messwerts
-export function picture(ctx, plant, old) {
+export function picture(ctx, plant, old, lazy = false) {
   const path = pathOf(plant);
   const pos = plant.picture.pos || [50, 50];
   // Der Bildserver soll nicht erfahren, unter welcher Adresse dieses Home Assistant läuft
-  const img = old?.dataset.path === String(path) ? old : h("img", { class: "pb-pic", alt: "", draggable: "false", referrerpolicy: "no-referrer", decoding: "async", "data-path": String(path) });
+  const img = old?.dataset.path === String(path) ? old : h("img", { class: "pb-pic", alt: "", draggable: "false", referrerpolicy: "no-referrer", decoding: "async", loading: lazy ? "lazy" : undefined, "data-path": String(path) });
   img.style.objectPosition = `${pos[0]}% ${pos[1]}%`;
   if (img === old) return img;
   if (!path) img.src = DRAWING;

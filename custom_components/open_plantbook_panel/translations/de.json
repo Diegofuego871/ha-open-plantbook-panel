@@ -1,9 +1,39 @@
 {
   "config": {
+    "abort": {
+      "reauth_successful": "Die Zugangsdaten sind gespeichert.",
+      "reconfigure_successful": "Die Zugangsdaten sind gespeichert."
+    },
+    "error": {
+      "incomplete": "Bitte beides eingeben oder beides leer lassen.",
+      "bad_login": "OpenPlantbook nimmt diese Zugangsdaten nicht an.",
+      "rate_limited": "OpenPlantbook lehnt gerade weitere Anfragen ab. Versuche es später oder lass beide Felder vorerst leer.",
+      "offline": "OpenPlantbook ist nicht erreichbar. Versuche es später oder lass beide Felder vorerst leer."
+    },
     "step": {
       "user": {
         "title": "Open Plantbook Panel",
-        "description": "Pflanzen, Sensoren und Mitteilungen richtest du danach im Panel \"Pflanzen\" in der Seitenleiste ein."
+        "description": "Mit einem kostenlosen Konto bei OpenPlantbook suchst du Arten und übernimmst Bild und Grenzwerte. Die Zugangsdaten erstellst du auf {url}. Ohne Konto lässt du beides leer, nachtragen geht jederzeit.\n\nPflanzen, Sensoren und Mitteilungen richtest du danach im Panel \"Pflanzen\" in der Seitenleiste ein.",
+        "data": {
+          "client_id": "Client ID",
+          "secret": "Secret"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Zugangsdaten zu OpenPlantbook",
+        "description": "OpenPlantbook nimmt die Zugangsdaten nicht mehr an. Erstelle neue auf {url} oder lass beides leer, um ohne Konto weiterzufahren.",
+        "data": {
+          "client_id": "Client ID",
+          "secret": "Secret"
+        }
+      },
+      "reconfigure": {
+        "title": "Zugangsdaten zu OpenPlantbook",
+        "description": "Die Zugangsdaten erstellst du auf {url}. Beides leer heisst: ohne Konto weiterfahren. Pflanzen und Einstellungen bleiben.",
+        "data": {
+          "client_id": "Client ID",
+          "secret": "Secret"
+        }
       }
     }
   },

@@ -59,8 +59,7 @@ function ticks(start, end, days, most) {
   const all = [];
   for (next(); at < end; next()) all.push(at.getTime());
   const every = Math.ceil(all.length / most);
-  // Am Rand fehlte der Beschriftung der Platz
-  return all.filter((x, i) => i % every === 0 && (x - start) / (end - start) > 0.03 && (x - start) / (end - start) < 0.96);
+  return all.filter((x, i) => i % every === 0);
 }
 
 export function chart(ctx, k, points, [min, max], days) {
@@ -90,7 +89,7 @@ export function chart(ctx, k, points, [min, max], days) {
     let pen = "M";
     for (const p of shown) { if (p.y === null) { pen = "M"; continue; } path += `${pen}${x(p.at).toFixed(1)} ${y(ctx.shown(k, p.y)).toFixed(1)}`; pen = "L"; }
     const rows = Array.from({ length: Math.round((y1 - y0) / step) + 1 }, (_, i) => y0 + i * step);
-    const times = ticks(start, end, days, W < 480 ? 4 : 8);
+    const times = ticks(start, end, days, W < 480 ? 4 : 8).filter((at) => x(at) > L + 20 && x(at) < W - 34); // am Rand fehlt der Beschriftung der Platz
     const last = known.at(-1);
     box.innerHTML = `<svg height="${H}" role="img"><g class="pb-lines">${rows.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`).join("")}</g><rect class="pb-goodzone" x="${L}" y="${y(clip(high))}" width="${W - L - R}" height="${Math.max(0, y(clip(low)) - y(clip(high)))}"/>${
       rows.map((v) => `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end"></text>`).join("")}${times.map((at) => `<text x="${x(at)}" y="${H - 4}" text-anchor="middle"></text>`).join("")}<path class="pb-curve" d="${path}"/><circle class="pb-end2" cx="${x(last.at)}" cy="${y(ctx.shown(k, last.y))}" r="5"/><g></g></svg>`; // nur eigene Zahlen

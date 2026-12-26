@@ -150,10 +150,10 @@ class Tracker:
         reading, soak = self.readings[key].get("moisture"), Soak(state["soak"])
         if reading is None or not plant["detect"] or reading["is"] == "lost":
             soak.forget()
-        elif reading["value"] is not None and "moisture" not in state["gone"]:
-            found = soak.feed(now, reading["value"], plant["limits"]["moisture"], plant["detect_points"], parse(state["watered"]))
+        elif reading["value"] is not None and "moisture" not in state["gone"] and (source := self.hass.states.get(reading["entity"])):
+            found = soak.feed(now, reading["value"], plant["limits"]["moisture"], plant["detect_points"], parse(state["watered"]), source.last_reported, plant["detect_confirm"])
             if found:
-                self.async_done(key, "water", how="sensor", **{"from": found["from"], "to": found["to"]})
+                self.async_done(key, "water", how="sensor", **found)
 
     def _judge(self, key: str, plant: dict[str, Any], state: dict[str, Any], now: datetime) -> None:
         readings, conditions = self.readings[key], state["conditions"]

@@ -1,9 +1,39 @@
 {
   "config": {
+    "abort": {
+      "reauth_successful": "The credentials were saved.",
+      "reconfigure_successful": "The credentials were saved."
+    },
+    "error": {
+      "incomplete": "Enter both, or leave both empty.",
+      "bad_login": "OpenPlantbook does not accept these credentials.",
+      "rate_limited": "OpenPlantbook currently refuses further requests. Try again later or leave both fields empty for now.",
+      "offline": "OpenPlantbook cannot be reached. Try again later or leave both fields empty for now."
+    },
     "step": {
       "user": {
         "title": "Open Plantbook Panel",
-        "description": "You set up plants, sensors and notifications afterwards in the \"Plants\" panel in the sidebar."
+        "description": "With a free OpenPlantbook account you can search species and take over picture and limits. Create the credentials at {url}. Without an account leave both empty: you can add them later.\n\nYou set up plants, sensors and notifications afterwards in the \"Plants\" panel in the sidebar.",
+        "data": {
+          "client_id": "Client ID",
+          "secret": "Secret"
+        }
+      },
+      "reauth_confirm": {
+        "title": "OpenPlantbook credentials",
+        "description": "OpenPlantbook no longer accepts the credentials. Create new ones at {url}, or leave both empty to go on without an account.",
+        "data": {
+          "client_id": "Client ID",
+          "secret": "Secret"
+        }
+      },
+      "reconfigure": {
+        "title": "OpenPlantbook credentials",
+        "description": "Create the credentials at {url}. Leave both empty to go on without an account. Plants and settings remain.",
+        "data": {
+          "client_id": "Client ID",
+          "secret": "Secret"
+        }
       }
     }
   },

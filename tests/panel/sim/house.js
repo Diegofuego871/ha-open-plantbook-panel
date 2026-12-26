@@ -38,9 +38,11 @@ const HOUSE = {
 const SHOW = { layout: "full", image: true, latin: true, units: true, bars: 2, ring: "moisture", order: [...Object.keys(DEF), "watered", "due"], hide: ["soil_temperature", "co2"], battery: "low", water: "due", extra: [], color: "#3f8f4f" };
 const plant = (name, more = {}) => {
   const sensors = more.sensors || {};
-  return { name, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, battery: [], own: {}, tasks: [], detect: true, detect_points: 10, ...more, sensors, limits: { ...Object.fromEntries(Object.keys(sensors).map((k) => [k, [...DEF[k]]])), ...more.limits }, show: { ...structuredClone(SHOW), ...more.show } };
+  return { name, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, battery: [], own: {}, tasks: [], detect: true, detect_points: 10, detect_confirm: 3, ...more, sensors, limits: { ...Object.fromEntries(Object.keys(sensors).map((k) => [k, [...DEF[k]]])), ...more.limits }, show: { ...structuredClone(SHOW), ...more.show } };
 };
 const species = (latin, common) => ({ pid: "", latin, common, image: "", image_source: "", image_license: "", limits: {}, care: {} });
+const BOOK = Object.fromEntries([["monstera erfunden", "Monstera erfunden", "Fensterblatt", [15, 55]], ["monstera klein", "Monstera klein", "", [25, 65]], ["pilea erfunden", "Pilea <b>erfunden</b>", "Ufopflanze", [18, 50]]].map(([pid, latin, common, moisture]) => [pid, {
+  pid, latin, common, image: "/local/bild.svg", image_source: "Erfundene Quelle", image_license: "CC0", limits: { moisture, temperature: [12, 32] }, care: { watering: "Wenn die Erde <i>trocken</i> ist.", sunlight: "Hell, ohne Mittagssonne." } }]));
 const from = (n) => ({ moisture: `sensor.topf_${n}_feuchte`, conductivity: `sensor.topf_${n}_leitwert`, illuminance: `sensor.topf_${n}_licht` });
 const ROOM = { temperature: "sensor.klima_temperatur", humidity: "sensor.klima_feuchte" };
 export const task = (letter, kind, every, name = "") => ({ id: letter.repeat(32), kind, every, name });
@@ -56,6 +58,8 @@ export class House {
     this.entities = {};
     this.calls = [];
     this.fail = {};
+    this.book = { account: params.get("book") !== "0", failed: false, until: null };
+    this.loaded = [];
     this.subscribers = new Set();
     this.listeners = new Set();
     this.house = structuredClone(HOUSE);
@@ -71,7 +75,7 @@ export class House {
     this.order = Object.keys(this.plants);
     this.done = { [ID.monstera]: { watered: ago(9), tasks: { [hex("1")]: ago(12) } }, [ID.fig]: { watered: ago(1) }, [ID.pothos]: { watered: ago(8), tasks: { [hex("2")]: ago(8), [hex("3")]: ago(2) } } };
     this.logs = { [ID.monstera]: [
-      { id: "l1", at: ago(40), kind: "added", data: {}, who: "Kim" }, { id: "l2", at: ago(12), kind: "fertilized", data: { how: "message" }, who: "Kim" }, { id: "l3", at: ago(9), kind: "watered", data: { how: "sensor", from: 12, to: 48 } },
+      { id: "l1", at: ago(40), kind: "added", data: {}, who: "Kim" }, { id: "l2", at: ago(12), kind: "fertilized", data: { how: "message" }, who: "Kim" }, { id: "l3", at: ago(9), kind: "watered", data: { how: "sensor", from: 12, to: 48, count: 4 } },
       { id: "l4", at: ago(3), kind: "start", data: { reason: "lost", metrics: ["moisture", "conductivity"] } }, { id: "l5", at: ago(2), kind: "end", data: { reason: "lost" } }, { id: "l6", at: ago(1), kind: "start", data: { reason: "moisture_low", value: 19, limit: 20 } },
       { id: "l7", at: ago(0.5), kind: "start", data: { reason: "battery", value: 11 } }, { id: "l8", at: ago(0.1), kind: "end", data: { reason: "battery", value: 78 } },
     ] };
@@ -112,7 +116,7 @@ export class House {
 
   snapshot() {
     const plants = this.order.map((id) => ({ ...this.view(id), ...(this.admin && { options: structuredClone(this.plants[id]) }) }));
-    return { plants, version: "9.8.7", admin: this.admin, ...(this.admin && { groups: structuredClone(this.groups), house: structuredClone(this.house) }) };
+    return { plants, version: "9.8.7", admin: this.admin, ...(this.admin && { groups: structuredClone(this.groups), house: structuredClone(this.house), book: { ...this.book } }) };
   }
 
   publish() {
@@ -156,6 +160,14 @@ export class House {
         (this.logs[msg.plant_id] ||= []).push({ id: `n${this.calls.length}`, at: ago(0), kind: { water: "watered", feed: "fertilized" }[msg.kind] || "done", data: { how: "panel", ...(msg.at && { earlier: msg.at }) }, who: "Kim" });
       },
       undo: () => { this.logs[msg.plant_id] = this.logs[msg.plant_id].filter((e) => e.id !== msg.entry_id); },
+      book_search: () => {
+        const words = msg.text.toLowerCase().split(/\s+/).filter(Boolean);
+        const all = Object.values(BOOK).filter((x) => words.every((w) => `${x.latin} ${x.common}`.toLowerCase().includes(w)));
+        const live = msg.text.length >= 3 && this.book.account && !this.book.until;
+        const problem = msg.text.length < 3 || live ? null : this.book.account ? "rate_limited" : "no_account";
+        return { items: (live ? all : all.filter((x) => this.loaded.includes(x.pid))).map(({ pid, latin, common, image }) => ({ pid, latin, common, image })), known: msg.text.length < 3, problem, ...this.book };
+      },
+      book_species: () => { if (!this.book.account) throw { code: "no_account" }; this.loaded.push(msg.pid); return { species: structuredClone(BOOK[msg.pid]) }; },
       "auth/sign_path": () => ({ path: `/bild.svg?authSig=x&path=${encodeURIComponent(msg.path)}` }),
       "history/history_during_period": () => this.history(msg.entity_ids[0], msg.start_time),
       "recorder/statistics_during_period": () => {

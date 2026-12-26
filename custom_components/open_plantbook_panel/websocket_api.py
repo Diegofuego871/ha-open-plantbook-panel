@@ -18,6 +18,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.util import dt as dt_util
 
+from .book import MIN_LETTERS, BookError
 from .const import DATA_MANAGER, DOMAIN, TASK_KINDS
 from .manager import Manager
 from .readings import sensors
@@ -28,13 +29,14 @@ type Connection = websocket_api.ActiveConnection
 type Msg = dict[str, Any]
 
 # Was jeder Benutzer im Protokoll sieht. Empfänger und Personen gehören nicht dazu
-PUBLIC = ("reason", "reasons", "value", "limit", "metrics", "how", "from", "to", "task", "name", "earlier", "again", "bundle")
+PUBLIC = ("reason", "reasons", "value", "limit", "metrics", "how", "from", "to", "count", "task", "name", "earlier", "again", "bundle")
 
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for command in (
         ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_done, ws_undo, ws_save_house, ws_save_group, ws_delete_group,
+        ws_book_search, ws_book_species,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -230,3 +232,37 @@ async def ws_delete_group(hass: HomeAssistant, connection: Connection, msg: Msg)
             connection.send_error(msg["id"], "unknown_group", "unknown_group")
         else:
             connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/book_search", vol.Required("text"): vol.All(str, vol.Length(max=100))})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_book_search(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """
+    Arten suchen. Ein Hindernis ist kein Fehler des Befehls: `problem` nennt es, und `items` enthält dann, was ohne Anfrage zu finden ist.
+    Unter drei Buchstaben fragt niemand OpenPlantbook, es kommen die bereits geladenen Arten.
+    """
+    if (manager := _manager(hass, connection, msg)) is None:
+        return
+    text, problem, known = msg["text"].strip(), None, True
+    items = manager.book.known(text)
+    if len(text) >= MIN_LETTERS:
+        try:
+            items, known = await manager.book.async_search(text), False
+        except BookError as err:
+            problem = err.key
+    connection.send_result(msg["id"], {"items": items, "known": known, "problem": problem, **manager.book.state()})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/book_species", vol.Required("pid"): vol.All(str, vol.Length(min=1, max=100)), vol.Required("lang"): vol.Match(r"^[a-z]{2}$")}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_book_species(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    if (manager := _manager(hass, connection, msg)) is None:
+        return
+    try:
+        connection.send_result(msg["id"], {"species": await manager.book.async_species(msg["pid"], msg["lang"])})
+    except BookError as err:
+        connection.send_error(msg["id"], err.key, err.key)

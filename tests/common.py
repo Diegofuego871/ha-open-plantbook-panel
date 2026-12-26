@@ -23,9 +23,9 @@ UNITS = {
 
 
 class Garden:
-    def __init__(self, hass: HomeAssistant, freezer) -> None:
+    def __init__(self, hass: HomeAssistant, freezer, data: dict[str, str] | None = None) -> None:
         self.hass, self.freezer = hass, freezer
-        self.entry = MockConfigEntry(domain=DOMAIN, title="Open Plantbook Panel")
+        self.entry = MockConfigEntry(domain=DOMAIN, title="Open Plantbook Panel", data=data or {})
 
     async def start(self) -> None:
         self.entry.add_to_hass(self.hass)
