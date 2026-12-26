@@ -37,9 +37,8 @@ class Tracker:
         # Messwerte je Pflanze: {"entity", "value", "is", "min", "max"}. is: ok, low, high, idle (nicht beurteilbar), wait (noch nichts da), lost
         self.readings: dict[str, dict[str, dict[str, Any]]] = {}
         self.batteries: dict[str, list[dict[str, Any]]] = {}
-        # Nach jeder Beurteilung und nach jeder Erledigung; die Mitteilungen hören hier zu
+        # Nach jeder Beurteilung und jeder Erledigung; die Mitteilungen hören hier zu
         self.on_judged: Callable[[str, datetime], None] = lambda key, now: None
-        self.on_done: Callable[[str, str], None] = lambda key, kind: None
         self._unsubs: list[CALLBACK_TYPE] = []
         self._unsub_states: CALLBACK_TYPE | None = None
         self._started = dt_util.utcnow()
@@ -190,7 +189,7 @@ class Tracker:
         if lost:
             since = min(state["gone"][metric] for metric in lost)
             if "lost" not in kept:
-                kept["lost"] = CONDITION({"since": since, "logged": True})
+                kept["lost"] = CONDITION({"since": since, "logged": True, "seen": now.isoformat()})
                 self.log.async_add(key, "start", reason="lost", metrics=lost)
         elif (item := kept.pop("lost", None)) and item["logged"]:
             self.log.async_add(key, "end", reason="lost")
@@ -280,27 +279,26 @@ class Tracker:
         event = {"water": "watered", "feed": "fertilized"}.get(kind, "done")
         self.log.async_add(key, event, user=user, how=how, before=before, **({"task": kind, "name": name} if event == "done" else {}), **({"earlier": stamp} if at else {}), **data)
         self.states.async_save()
-        if at is None:
-            self.on_done(key, kind)
+        self.on_judged(key, now)
         self._changed()
 
     @callback
-    def async_acknowledge(self, key: str, user: str | None = None) -> None:
+    def async_acknowledge(self, key: str, reasons: set[str], user: str | None = None) -> None:
         """
-        "Erledigt": was der Knopf bei dieser Pflanze heisst. Bei Trockenheit gegossen, bei Nährstoffmangel gedüngt, fällige Aufgaben erledigt.
-        Alles andere (Kälte, Ausfall, Akku) kann niemand auf Knopfdruck beheben: es wird nur nicht weiter erinnert.
+        Der Knopf in einer Mitteilung. `reasons`: wovon sie sprach; was seither dazukam, bleibt offen. Bei Trockenheit gegossen, bei Nährstoffmangel gedüngt,
+        genannte Aufgaben erledigt. Alles andere (Kälte, Ausfall, Akku) kann niemand auf Knopfdruck beheben: es wird nur nicht weiter erinnert.
         """
-        state, now, problems = self.states.of(key), dt_util.utcnow().isoformat(), self.problems(key)
-        kinds = [kind for kind, name in CURES.items() if name in problems]
+        state, now = self.states.of(key), dt_util.utcnow()
+        kinds = [kind for kind, name in CURES.items() if name in reasons]
         for kind in kinds:
             self.async_done(key, kind, how="message", user=user)
         for task in self.tasks(key):
-            if task["due"] and task["kind"] not in kinds:
-                self.async_done(key, task["kind"], task_id=task["id"], how="message", user=user)
-        state["conditions"] = {name: {**item, "acked": now} if name in (*problems, "lost", "battery") and not item["acked"] else item for name, item in state["conditions"].items()}
+            if f"task:{task['id']}" in reasons and task["kind"] not in kinds:
+                self.async_done(key, task["kind"], task_id=None if task["kind"] in CURES else task["id"], how="message", user=user)
+        state["conditions"] = {name: {**item, "acked": now.isoformat()} if name in reasons and not item["acked"] else item for name, item in state["conditions"].items()}
         state["snoozed"] = None
         self.states.async_save()
-        self.on_done(key, "all")
+        self.on_judged(key, now)
         self._changed()
 
     @callback

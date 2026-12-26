@@ -1,38 +1,53 @@
 {
   "config": {
     "abort": {
-      "reauth_successful": "The credentials were saved.",
-      "reconfigure_successful": "The credentials were saved."
+      "reauth_successful": "Saved.",
+      "reconfigure_successful": "Saved."
+    },
+    "create_entry": {
+      "default": "Done. The sidebar now shows \"Plants\": add your first plant there, assign sensors and set up notifications."
     },
     "error": {
-      "incomplete": "Enter both, or leave both empty.",
-      "bad_login": "OpenPlantbook does not accept these credentials.",
-      "rate_limited": "OpenPlantbook currently refuses further requests. Try again later or leave both fields empty for now.",
-      "offline": "OpenPlantbook cannot be reached. Try again later or leave both fields empty for now."
+      "incomplete": "Please fill in both fields.",
+      "bad_login": "OpenPlantbook does not accept these credentials. Check that both values are copied completely and belong together: the client ID goes into the first field, the client secret into the second. The single API key (token) does not work here.",
+      "rate_limited": "OpenPlantbook currently refuses further requests. Try again later, or start without an account and add it afterwards.",
+      "offline": "OpenPlantbook cannot be reached. Try again later, or start without an account and add it afterwards."
     },
     "step": {
       "user": {
-        "title": "Open Plantbook Panel",
-        "description": "With a free OpenPlantbook account you can search species and take over picture and limits. Create the credentials at {url}. Without an account leave both empty: you can add them later.\n\nYou set up plants, sensors and notifications afterwards in the \"Plants\" panel in the sidebar.",
+        "title": "Welcome to Open Plantbook Panel",
+        "description": "OpenPlantbook is a free database of plant species. With a free account you search your plant in the panel and take over picture, limits and care tips. The next step explains how. It takes about three minutes.\n\nWithout an account you enter species, picture and limits yourself. Everything else works the same, and you can add the account at any time.",
+        "menu_options": {
+          "connect": "Connect to OpenPlantbook (recommended)",
+          "skip": "Start without an account"
+        }
+      },
+      "connect": {
+        "title": "Connect to OpenPlantbook",
+        "description": "**1. Create an account**\nOpen [Register]({register}). If you already have an account or want to use Google or GitHub, open [Sign in]({login}).\n\n**2. Create credentials**\nAfter signing in, open [API keys]({keys}); the page has the same name in the menu on the left. Generate credentials for OAuth2 there if there are none yet.\n\n**3. Copy both values here**\nTwo values are needed: \"client_id\" and \"client_secret\". If the page also shows a single API key (token), leave it out.\n\nThe sign-in is checked when you submit. The values stay on your Home Assistant and never appear in the panel.",
         "data": {
           "client_id": "Client ID",
-          "secret": "Secret"
+          "secret": "Client secret"
+        },
+        "data_description": {
+          "client_id": "The value \"client_id\" from the page \"API keys\"",
+          "secret": "The value \"client_secret\" from the same page. Treat it like a password"
         }
       },
       "reauth_confirm": {
-        "title": "OpenPlantbook credentials",
-        "description": "OpenPlantbook no longer accepts the credentials. Create new ones at {url}, or leave both empty to go on without an account.",
-        "data": {
-          "client_id": "Client ID",
-          "secret": "Secret"
+        "title": "Reconnect to OpenPlantbook",
+        "description": "OpenPlantbook no longer accepts the credentials; they may have been deleted or renewed there. Plants, limits and notifications keep working. Only the search for species does not.",
+        "menu_options": {
+          "connect": "Enter new credentials",
+          "skip": "Go on without an account"
         }
       },
       "reconfigure": {
-        "title": "OpenPlantbook credentials",
-        "description": "Create the credentials at {url}. Leave both empty to go on without an account. Plants and settings remain.",
-        "data": {
-          "client_id": "Client ID",
-          "secret": "Secret"
+        "title": "Connection to OpenPlantbook",
+        "description": "OpenPlantbook is connected. Plants and settings are kept either way.",
+        "menu_options": {
+          "connect": "Enter other credentials",
+          "skip": "Remove the connection and go on without an account"
         }
       }
     }
@@ -154,11 +169,19 @@
           "no_data": "No data"
         }
       }
+    },
+    "todo": {
+      "plant_care": {
+        "name": "Plant care"
+      }
     }
   },
   "exceptions": {
     "limits_crossed": {
       "message": "The minimum must be below the maximum."
+    },
+    "already_done": {
+      "message": "This is already done."
     }
   }
 }

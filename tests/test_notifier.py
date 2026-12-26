@@ -1,0 +1,542 @@
+"""Mitteilungen über Tage: wann, an wen, wie oft, was nach einem Neustart gilt und wer die Knöpfe drücken darf. Alle Namen sind erfunden."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import timedelta
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from homeassistant.core import Context, HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.open_plantbook_panel import calls
+from custom_components.open_plantbook_panel.notifier import BUNDLE_TAG, EVENT_ACTION, tag
+from custom_components.open_plantbook_panel.settings import GROUP, HOUSE
+
+from .common import Garden
+
+ANNA, BEN, ALL = "notify.mobile_app_anna", "notify.mobile_app_ben", "notify.group_all_mobile"
+
+
+class Post:
+    """Fängt ab, was an die Telefone ginge."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass, self.sent, self.error = hass, [], {}
+        for service in (ANNA, BEN, ALL):
+            self.add(service)
+
+    def add(self, service: str) -> None:
+        async def handle(call: ServiceCall) -> None:
+            if service in self.error:
+                raise self.error[service]
+            self.sent.append((service, call.data))
+
+        self.hass.services.async_register("notify", service.partition(".")[2], handle)
+
+    def take(self, *, cleared: bool = False) -> list[tuple[str, dict[str, Any]]]:
+        """Neue Mitteilungen seit dem letzten Mal; `cleared`: stattdessen, was entfernt wurde."""
+        found, self.sent = self.sent, [] if not cleared else self.sent
+        return [(to.removeprefix("notify.").removeprefix("mobile_app_"), data) for to, data in found if (data["message"] == "clear_notification") is cleared]
+
+    def removed(self) -> list[tuple[str, str]]:
+        found = [(to, data["data"]["tag"]) for to, data in self.take(cleared=True)]
+        self.sent = []
+        return found
+
+
+@pytest.fixture
+async def post(garden: Garden) -> Post:
+    """Zwei Telefone mit je einem Benutzer und eine Notify-Gruppe."""
+    garden.users = {}
+    for name in ("Anna", "Ben"):
+        user = garden.users[name] = await garden.hass.auth.async_create_user(name)
+        MockConfigEntry(domain="mobile_app", data={"device_name": name, "user_id": user.id}).add_to_hass(garden.hass)
+    return Post(garden.hass)
+
+
+async def house(garden: Garden, *to: str, defaults: dict | None = None, **times: Any) -> None:
+    await garden.manager.settings.async_save_house(HOUSE({"defaults": {"recipients": {"list": list(to or [ANNA])}, **(defaults or {})}, "times": times}))
+    await garden.hass.async_block_till_done()
+
+
+async def dry(garden: Garden, name: str = "Monstera", pot: str = "topf", **options: Any) -> str:
+    """Eine Pflanze, deren Erde schon seit dem Morgen zu trocken ist."""
+    sensor = await garden.sense("moisture", 12, pot)
+    return await garden.plant(name, sensors={"moisture": sensor}, limits={"moisture": [20, 60]}, **options)
+
+
+async def until(garden: Garden, clock: str, days: int = 0, alive: tuple[str, ...] = ("sensor.topf_moisture",)) -> None:
+    """Zeit vergeht bis zur nächsten vollen Ortszeit `clock`, die Sensoren melden sich dabei weiter."""
+    now = dt_util.now()
+    hour, minute = map(int, clock.split(":"))
+    end = now.replace(hour=hour, minute=minute, second=0, microsecond=0) + timedelta(days=days)
+    if end <= now:
+        end += timedelta(days=1)
+    # In UTC: Python rechnet innerhalb einer Zeitzone sonst über die Umstellung hinweg
+    await garden.wait(seconds=(dt_util.as_utc(end) - dt_util.utcnow()).total_seconds(), step=timedelta(minutes=30), alive=alive)
+    await garden.wait(minutes=1)
+
+
+async def press(garden: Garden, action: str, user: str | None, **data: Any) -> None:
+    context = Context(user_id=garden.users[user].id if user else None)
+    garden.hass.bus.async_fire(EVENT_ACTION, {"action": action, **data}, context=context)
+    await garden.hass.async_block_till_done()
+
+
+# ----- Wann -----
+
+
+async def test_waits_for_its_duration_and_the_preferred_time(garden: Garden, post: Post) -> None:
+    await house(garden)
+    key = await dry(garden)  # 12:00 Ortszeit
+    await until(garden, "17:58")
+    assert not post.sent
+    await until(garden, "18:00")
+    ((to, data),) = post.take()
+    assert to == "anna" and data["title"] == "Monstera: Needs water" and data["message"] == "Soil moisture 12\u00a0%, target 20–60\u00a0%."
+    assert data["data"]["tag"] == tag(key) and [item["title"] for item in data["data"]["actions"]] == ["Watered", "Remind me later"]
+    assert garden.manager.log.entries(key)[-1]["data"] == {"reasons": ["moisture_low"], "targets": ["Anna"]}
+
+
+async def test_without_preferred_times_at_once(garden: Garden, post: Post) -> None:
+    await house(garden, at=[])
+    await dry(garden)
+    await garden.wait(minutes=119)
+    assert not post.sent
+    await garden.wait(minutes=2)
+    assert len(post.take()) == 1
+
+
+async def test_reminders_have_a_distance_and_an_end(garden: Garden, post: Post) -> None:
+    await house(garden, defaults={"repeat": {"on": True, "hours": 24, "times": 2}})
+    key = await dry(garden)
+    await until(garden, "18:00")
+    assert len(post.take()) == 1
+    await until(garden, "17:58")
+    assert not post.sent
+    for _ in range(2):
+        await until(garden, "18:00")
+        assert len(post.take()) == 1
+    await until(garden, "18:00", days=3)
+    assert not post.sent
+    assert [item["data"].get("again", False) for item in garden.manager.log.entries(key) if item["kind"] == "sent"] == [False, True, True]
+
+
+async def test_good_again_before_it_was_due(garden: Garden, post: Post) -> None:
+    await house(garden)
+    await dry(garden)
+    await garden.wait(hours=3, alive=("sensor.topf_moisture",))
+    await garden.sense("moisture", 25)
+    await until(garden, "18:00")
+    assert not post.sent
+
+
+async def test_values_around_the_limit_do_not_repeat(garden: Garden, post: Post) -> None:
+    await house(garden, at=[], defaults={"repeat": {"on": False}})
+    await dry(garden, detect=False)
+    await garden.wait(hours=3)
+    assert len(post.take()) == 1
+    for value in (20, 19, 21, 18, 21, 20):
+        await garden.sense("moisture", value)
+        await garden.wait(hours=1)
+    assert not post.sent
+
+
+@pytest.mark.parametrize(("urgent", "count"), [(True, 1), (False, 0)])
+async def test_cold_does_not_wait_for_the_preferred_time(garden: Garden, post: Post, urgent: bool, count: int) -> None:
+    await house(garden, urgent=urgent)
+    await garden.plant("Olive", sensors={"temperature": await garden.sense("temperature", 2)}, limits={"temperature": [5, 30]})
+    await garden.wait(minutes=62)
+    assert [data["title"] for _, data in post.take()] == ["Olive: Too cold"] * count
+
+
+async def test_quiet_hours_send_once_afterwards(garden: Garden, post: Post) -> None:
+    await house(garden, at=[], quiet_from="13:00", quiet_to="07:30")
+    await dry(garden)
+    await until(garden, "07:28")
+    assert not post.sent
+    await until(garden, "07:30")
+    assert len(post.take()) == 1
+    await garden.wait(hours=2)
+    assert not post.sent
+
+
+async def test_a_dst_change_keeps_the_time_of_day(hass: HomeAssistant, garden: Garden, post: Post) -> None:
+    garden.freezer.move_to("2026-10-24 06:30:00+00:00")
+    await house(garden)
+    await garden.plant("Kaktus", tasks=[{"kind": "water", "every": 1}])
+    await until(garden, "09:00", days=1, alive=())
+    assert dt_util.now().strftime("%H:%M") == "09:01" and len(post.take()) == 1
+    await until(garden, "09:00", alive=())
+    assert len(post.take()) == 1
+
+
+# ----- Neustart -----
+
+
+async def test_a_restart_sends_nothing_twice(garden: Garden, post: Post) -> None:
+    await house(garden)
+    key = await dry(garden)
+    await until(garden, "18:00")
+    assert len(post.take()) == 1
+    for _ in range(3):
+        await garden.restart()
+        await garden.wait(minutes=15)
+    assert not post.sent
+    # Die Erinnerung kommt trotzdem zur vorgesehenen Zeit
+    await until(garden, "18:00")
+    assert len(post.take()) == 1
+    # Und die Meldung wird auch nach dem Neustart noch entfernt
+    garden.manager.tracker.async_done(key, "water")
+    await garden.hass.async_block_till_done()
+    assert post.removed() == [("anna", tag(key))]
+
+
+async def test_a_deadline_survives_a_restart(garden: Garden, post: Post) -> None:
+    await house(garden, at=[])
+    await dry(garden)
+    await garden.wait(minutes=60)
+    await garden.restart()
+    await garden.wait(minutes=59)
+    assert not post.sent
+    await garden.wait(minutes=2)
+    assert len(post.take()) == 1
+
+
+async def test_saved_before_it_is_sent(garden: Garden, post: Post, hass_storage: dict) -> None:
+    """Stürzt Home Assistant beim Senden ab, steht "gemeldet" schon in der Datei: die Mitteilung fällt aus, statt doppelt zu kommen."""
+    await house(garden, at=[])
+    key = await dry(garden)
+    order = []
+
+    async def handle(call: ServiceCall) -> None:
+        order.append(hass_storage["open_plantbook_panel.state"]["data"]["plants"][key]["conditions"]["moisture_low"]["count"])
+
+    garden.hass.services.async_register("notify", "mobile_app_anna", handle)
+    await garden.wait(minutes=125)
+    assert order == [1]
+
+
+# ----- Ausfall und Akku -----
+
+
+async def test_a_lost_sensor_reports_itself_and_never_dryness(garden: Garden, post: Post) -> None:
+    await house(garden, at=[], quiet=False)
+    await dry(garden)
+    garden.hass.states.async_set("sensor.topf_moisture", "unavailable")
+    await garden.wait(hours=11)
+    assert not post.sent
+    await garden.wait(hours=2)
+    ((_, data),) = post.take()
+    assert data["title"] == "Monstera: Sensor reports nothing" and data["message"].startswith("No readings since") and data["message"].endswith("Soil moisture.")
+    # Nur einmal, bis der Sensor wieder da ist; dann verschwindet die Meldung
+    await garden.wait(hours=30)
+    assert not post.sent
+    await garden.sense("moisture", 40)
+    assert len(post.removed()) == 1
+
+
+async def test_a_reported_problem_stays_while_the_sensor_is_gone(garden: Garden, post: Post) -> None:
+    await house(garden, at=[], quiet=False, defaults={"rules": {"lost": {"on": False}}})
+    key = await dry(garden)
+    await garden.wait(hours=3)
+    assert len(post.take()) == 1
+    garden.hass.states.async_set("sensor.topf_moisture", "unavailable")
+    await garden.wait(hours=40)
+    assert not post.sent
+    # Gegossen gilt auch ohne Messwert
+    await press(garden, f"OPBP_DONE_{key}", "Anna")
+    assert garden.manager.states.of(key)["watered"] and post.removed() == [("anna", tag(key))]
+
+
+async def test_nutrients_that_cannot_be_judged_stay_reported(garden: Garden, post: Post) -> None:
+    await house(garden, at=[], quiet=False, defaults={"repeat": {"on": False}})
+    sensors = {"moisture": await garden.sense("moisture", 50), "conductivity": await garden.sense("conductivity", 100)}
+    await garden.plant(sensors=sensors, limits={"moisture": [20, 60], "conductivity": [350, 2000]})
+    await garden.wait(hours=25, step=timedelta(minutes=30), alive=tuple(sensors.values()))
+    assert [data["title"] for _, data in post.take()] == ["Monstera: Low on nutrients"]
+    # In trockener Erde ist die Leitfähigkeit nicht aussagekräftig: weder gelöst noch neu
+    await garden.sense("moisture", 25)
+    await garden.wait(hours=2)
+    assert not post.sent
+
+
+async def test_a_weak_battery_once(garden: Garden, post: Post) -> None:
+    await house(garden)
+    await garden.plant(battery=[await garden.sense("battery", 9)])
+    await until(garden, "18:00", alive=("sensor.topf_battery",))
+    ((_, data),) = post.take()
+    assert data["title"] == "Monstera: Battery weak" and data["message"] == "Battery 9\u00a0%."
+    await until(garden, "18:00", days=3, alive=("sensor.topf_battery",))
+    assert not post.sent
+    await garden.sense("battery", 100)
+    assert len(post.removed()) == 1
+
+
+# ----- Zeitplan -----
+
+
+async def test_a_schedule_without_any_sensor(garden: Garden, post: Post) -> None:
+    await house(garden)
+    key = await garden.plant("Kaktus", tasks=[{"kind": "water", "every": 7}, {"kind": "own", "every": 7, "name": "Drehen"}])
+    await until(garden, "18:00", days=6, alive=())
+    assert not post.sent
+    await until(garden, "09:00", alive=())
+    ((_, data),) = post.take()
+    assert data["title"] == "Kaktus: Watering due, Drehen due" and data["message"] == "Watering is due.\nDrehen is due."
+    await press(garden, data["data"]["actions"][0]["action"], "Anna")
+    assert {item["due"] for item in garden.manager.tracker.tasks(key)} == {False} and garden.manager.states.of(key)["watered"]
+    # Erledigt: weiter in sieben Tagen
+    post.sent.clear()
+    await until(garden, "18:00", days=5, alive=())
+    assert not post.sent
+
+
+# ----- Sammelmeldung -----
+
+
+async def test_several_plants_share_one_message(garden: Garden, post: Post) -> None:
+    await house(garden)
+    first, second = await dry(garden, "Monstera", "a"), await dry(garden, "Feige", "b")
+    alive = ("sensor.a_moisture", "sensor.b_moisture")
+    await until(garden, "18:00", alive=alive)
+    ((_, data),) = post.take()
+    assert data["title"] == "2 plants need you" and data["message"] == "Monstera: Needs water (12\u00a0%)\nFeige: Needs water (12\u00a0%)"
+    assert data["data"]["tag"] == BUNDLE_TAG
+    # Eine ist erledigt: still nachgeführt, ohne zu läuten
+    garden.manager.tracker.async_done(first, "water")
+    await garden.hass.async_block_till_done()
+    ((_, data),) = post.take()
+    assert data["title"] == "1 plant needs you" and "Monstera" not in data["message"] and data["data"]["push"]["interruption-level"] == "passive"
+    await press(garden, "OPBP_DONE_ALL", "Anna")
+    assert garden.manager.states.of(second)["watered"] and post.removed() == [("anna", BUNDLE_TAG)]
+
+
+async def test_a_later_plant_joins_the_message_that_is_already_there(garden: Garden, post: Post) -> None:
+    await house(garden, at=[], quiet=False)
+    first = await dry(garden, "Monstera", "a")
+    await garden.wait(hours=1)
+    await dry(garden, "Feige", "b")
+    await garden.wait(minutes=65)
+    assert [data["title"] for _, data in post.take()] == ["Monstera: Needs water"]
+    await garden.wait(hours=1)
+    assert ("anna", tag(first)) in [(to, data["data"]["tag"]) for to, data in post.take(cleared=True)]
+    assert [data["title"] for _, data in post.take()] == ["2 plants need you"]
+
+
+async def test_without_a_bundle_one_message_each(garden: Garden, post: Post) -> None:
+    await house(garden, bundle=False)
+    keys = [await dry(garden, "Monstera", "a"), await dry(garden, "Feige", "b")]
+    await until(garden, "18:00", alive=("sensor.a_moisture", "sensor.b_moisture"))
+    assert [data["data"]["tag"] for _, data in post.take()] == [tag(key) for key in keys]
+
+
+async def test_quiet_hours_also_hold_back_the_silent_update(garden: Garden, post: Post) -> None:
+    await house(garden, at=[], quiet_from="14:30", quiet_to="07:30")
+    first = await dry(garden, "Monstera", "a")
+    await dry(garden, "Feige", "b")
+    await garden.wait(minutes=125)
+    assert len(post.take()) == 1
+    await garden.wait(minutes=30)
+    garden.manager.tracker.async_done(first, "water")
+    await garden.sense("moisture", 50, "a")
+    await garden.wait(minutes=5)
+    assert not post.sent
+    await until(garden, "07:30", alive=())
+    assert [data["title"] for _, data in post.take()] == ["1 plant needs you"]
+
+
+# ----- Empfänger -----
+
+
+async def test_groups_and_doubles(garden: Garden, post: Post) -> None:
+    """Eigene Gruppe, ein Telefon doppelt und eine Notify-Gruppe: jedes Telefon einmal, die Notify-Gruppe zuerst und ohne Knöpfe."""
+    group = GROUP({"name": "Familie", "phones": [ANNA, BEN]})
+    await garden.manager.settings.async_save_group(group)
+    await house(garden, ANNA, f"group:{group['id']}", ALL)
+    await dry(garden)
+    await until(garden, "18:00")
+    sent = post.take()
+    assert [to for to, _ in sent] == ["group_all_mobile", "anna", "ben"]
+    assert ["actions" in data["data"] for _, data in sent] == [False, True, True]
+    assert len({data["data"]["tag"] for _, data in sent}) == 1
+
+
+async def test_own_recipients_replace_the_default(garden: Garden, post: Post) -> None:
+    await house(garden)
+    await dry(garden, own={"recipients": {"list": [BEN]}})
+    await until(garden, "18:00")
+    assert [to for to, _ in post.take()] == ["ben"]
+
+
+async def test_removing_a_plant_removes_its_message(garden: Garden, post: Post) -> None:
+    await house(garden)
+    key = await dry(garden)
+    await until(garden, "18:00")
+    post.sent.clear()
+    await garden.manager.async_remove_plant(key)
+    await garden.hass.async_block_till_done()
+    assert post.removed() == [("anna", tag(key))]
+
+
+async def test_only_a_clear_failure_is_tried_again(garden: Garden, post: Post) -> None:
+    await house(garden, ANNA, BEN)
+    post.error[BEN] = HomeAssistantError("https://push.example/geheim")
+    key = await dry(garden)
+    await until(garden, "18:00")
+    assert [to for to, _ in post.take()] == ["anna"]
+    assert garden.manager.log.entries(key)[-1]["data"] == {"reasons": ["moisture_low"], "targets": ["Anna"], "missed": ["Ben"]}
+    del post.error[BEN]
+    await garden.wait(minutes=6)
+    assert [to for to, _ in post.take()] == ["ben"]
+    assert garden.manager.log.entries(key)[-1]["data"]["targets"] == ["Ben"]
+    await garden.wait(hours=3)
+    assert not post.sent
+
+
+async def test_a_timeout_is_not_tried_again(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keine Antwort heisst nicht, dass nichts ankam."""
+    tried, gate = [], asyncio.Event()
+
+    async def wait(tasks: set[asyncio.Task], timeout: float) -> tuple[set, set]:
+        await asyncio.sleep(0)
+        return set(), tasks  # die Uhr des Tests steht still, ein echtes Zeitlimit liefe nie ab
+
+    monkeypatch.setattr(calls, "asyncio", SimpleNamespace(wait=wait))
+
+    async def handle(call: ServiceCall) -> None:
+        tried.append(call.data["title"])
+        await gate.wait()
+
+    garden.hass.services.async_register("notify", "mobile_app_anna", handle)
+    await house(garden, at=[])
+    key = await dry(garden)
+    await garden.wait(minutes=121)
+    await garden.wait(hours=3)
+    gate.set()
+    assert len(tried) == 1
+    assert garden.manager.log.entries(key)[-1]["data"] == {"reasons": ["moisture_low"], "targets": [], "missed": ["Anna"], "failed": True}
+
+
+async def test_errors_of_a_service_never_reach_the_log(garden: Garden, post: Post, caplog: pytest.LogCaptureFixture) -> None:
+    await house(garden, at=[])
+    post.error[ANNA] = HomeAssistantError("https://push.example/geheim")
+    await dry(garden)
+    await garden.wait(minutes=125)
+    assert "HomeAssistantError" in caplog.text and "geheim" not in caplog.text
+
+
+# ----- Knöpfe -----
+
+
+async def test_only_a_recipient_may_press_the_buttons(garden: Garden, post: Post) -> None:
+    await house(garden)
+    key = await dry(garden)
+    await until(garden, "18:00")
+    post.sent.clear()
+    # Ben ist kein Empfänger, ohne Benutzer gilt nichts, und was im Ereignis steht, beweist nichts
+    await press(garden, f"OPBP_DONE_{key}", "Ben")
+    await press(garden, f"OPBP_DONE_{key}", None)
+    await press(garden, f"OPBP_DONE_{key}", "Ben", user_id=garden.users["Anna"].id, device_id="anna")
+    await press(garden, "OPBP_DONE_ALL", "Ben")
+    await press(garden, "OPBP_DONE_", "Anna")
+    await press(garden, "OPBP_DONE_ALL", "Anna")
+    assert garden.manager.states.of(key)["watered"] is None and not post.sent
+    await press(garden, f"OPBP_DONE_{key}", "Anna")
+    assert garden.manager.states.of(key)["watered"] and post.removed() == [("anna", tag(key))]
+    entry = garden.manager.log.entries(key)[-1]
+    assert (entry["kind"], entry["data"]["how"], entry["user"]) == ("watered", "message", garden.users["Anna"].id)
+
+
+async def test_a_name_shared_by_two_users_belongs_to_nobody(garden: Garden, post: Post) -> None:
+    MockConfigEntry(domain="mobile_app", data={"device_name": "Anna", "user_id": garden.users["Ben"].id}).add_to_hass(garden.hass)
+    await house(garden)
+    key = await dry(garden)
+    await until(garden, "18:00")
+    for user in ("Anna", "Ben"):
+        await press(garden, f"OPBP_DONE_{key}", user)
+    assert garden.manager.states.of(key)["watered"] is None
+
+
+async def test_remind_me_later(garden: Garden, post: Post) -> None:
+    await house(garden, snooze=2)
+    key = await dry(garden)
+    await until(garden, "18:00")
+    post.sent.clear()
+    await press(garden, f"OPBP_LATER_{key}", "Anna")
+    await garden.wait(minutes=118)
+    assert not post.sent
+    # Nach der gewählten Zeit, nicht erst zur nächsten bevorzugten Uhrzeit
+    await garden.wait(minutes=3)
+    assert len(post.take()) == 1
+    await garden.wait(minutes=30)
+    assert not post.sent
+
+
+async def test_done_does_not_hide_what_came_later(garden: Garden, post: Post) -> None:
+    """ "Gegossen" gilt nur für das, wovon die Mitteilung sprach."""
+    await house(garden, at=[], quiet=False)
+    key = await dry(garden)
+    await garden.wait(minutes=125)
+    post.sent.clear()
+    await garden.change(key, sensors={"moisture": "sensor.topf_moisture", "temperature": await garden.sense("temperature", 2)}, limits={"moisture": [20, 60], "temperature": [5, 30]})
+    await press(garden, f"OPBP_DONE_{key}", "Anna")
+    post.sent.clear()
+    await garden.wait(minutes=62)
+    assert [data["title"] for _, data in post.take()] == ["Monstera: Too cold"]
+
+
+async def test_watering_seen_by_the_sensor_ends_it(garden: Garden, post: Post) -> None:
+    await house(garden)
+    key = await dry(garden)
+    await until(garden, "18:00")
+    post.sent.clear()
+    for value in (45, 47, 46):
+        await garden.sense("moisture", value)
+        await garden.wait(minutes=6)
+    assert post.removed() == [("anna", tag(key))]
+    await until(garden, "18:00", days=1)
+    assert not post.sent
+    assert "watered:sensor" in garden.log(key)
+
+
+# ----- Inhalt -----
+
+
+async def test_own_text_and_picture(garden: Garden, post: Post) -> None:
+    await house(garden)
+    parts = ["Bitte giessen: ", {"key": "plant"}, " (", {"key": "area"}, "), ", {"key": "value"}, " statt ", {"key": "target"}, ", zuletzt ", {"key": "watered"}]
+    picture = {"from": "url", "url": "/local/bild.jpg"}
+    await dry(garden, picture=picture, own={"text": {"parts": parts, "image": True}})
+    await until(garden, "18:00")
+    ((_, data),) = post.take()
+    assert data["message"] == "Bitte giessen: Monstera 12\u00a0% statt 20–60\u00a0%, zuletzt"
+    assert data["data"]["image"] == "/local/bild.jpg"
+
+
+@pytest.mark.parametrize(("picture", "image"), [({"from": "own", "file": "a" * 32}, f"/api/open_plantbook_panel/picture/{'a' * 32}?authSig="), ({"from": "url", "url": "/media/local/x.jpg"}, "/media/local/x.jpg?authSig=")])
+async def test_private_pictures_get_a_signed_address(garden: Garden, picture: dict, image: str) -> None:
+    key = await garden.plant(picture=picture)
+    assert garden.manager.notifier.picture(garden.manager.settings.plants[key]).startswith(image)
+
+
+async def test_german_and_fahrenheit(hass: HomeAssistant, garden: Garden, post: Post) -> None:
+    await hass.config.async_update(language="de", unit_system="us_customary")
+    await house(garden, at=[])
+    await garden.plant("Olive", sensors={"temperature": await garden.sense("temperature", -2.5)}, limits={"temperature": [5, 30]})
+    await garden.wait(minutes=62)
+    ((_, data),) = post.take()
+    assert data["title"] == "Olive: Zu kalt" and data["message"] == "Temperatur 27,5\u00a0°F, Soll 41–86\u00a0°F."
+
+
+@pytest.mark.parametrize(("limits", "wrong"), [([20, 60], lambda v: v < 20), ([-10, 20], lambda v: v < -10), ([0, 100], lambda v: v <= 0)])
+async def test_the_example_is_beyond_its_limit(garden: Garden, limits: list[float], wrong) -> None:
+    metric = "temperature" if limits[0] < 0 else "moisture"
+    key = await garden.plant(sensors={metric: await garden.sense(metric, 15 if limits[0] < 0 else 50)}, limits={metric: limits})
+    (reason,), values = garden.manager.notifier.sample(key, garden.manager.settings.plants[key])
+    assert reason.id == f"{metric}_low" and wrong(values[metric])

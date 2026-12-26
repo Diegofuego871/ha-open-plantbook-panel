@@ -8,4 +8,7 @@
 - Sidebar panel: tiles by area, sorting, guided setup for new plants, window with overview, chart, log and care.
 - Freely configurable display per plant, own pictures, dashboard card with its own editor.
 - OpenPlantbook: search species, take over picture, limits and care tips; answers are kept, the request quota is respected. Works without an account too.
+- Guided connection to OpenPlantbook: the wizard explains every step and checks the sign-in.
+- Notifications to phones, own groups and notify groups: per plant or as default, with preferred times, quiet hours, one combined message for several plants, buttons, own text with building blocks, preview and test.
+- Reminders while a problem lasts and by schedule, also without a sensor. To-do list `todo.plant_care` with everything that is due.
 - Watering is detected by the soil moisture. Several readings in a row must confirm the rise, so outliers do not count.

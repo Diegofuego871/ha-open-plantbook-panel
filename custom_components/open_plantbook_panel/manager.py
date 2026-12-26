@@ -13,6 +13,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from .book import Book
 from .const import DOMAIN, SIGNAL_CHANGED, SIGNAL_SYNC
 from .log import Log
+from .notifier import Notifier
 from .pictures import async_tidy
 from .settings import Settings
 from .state import States
@@ -27,6 +28,7 @@ class Manager:
         self.settings, self.states, self.log = Settings(hass), States(hass), Log(hass)
         self.tracker = Tracker(hass, self.settings, self.states, self.log, self.async_changed)
         self.book = Book(hass, entry, self.async_changed)
+        self.notifier = Notifier(hass, self.settings, self.states, self.tracker, self.log, lambda key: area.name if (area := self.area(key)) else None)
         self._panels: set[Callable[[dict[str, Any]], None]] = set()
         self._unsubs: list[CALLBACK_TYPE] = []
         self._scheduled = False
@@ -38,6 +40,7 @@ class Manager:
         await self.book.async_load()
         self._sync_devices()
         self._unsubs = [self.settings.async_listen(self._on_settings), self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._on_device)]
+        self.notifier.async_start()
         self.tracker.async_start()
         await self.async_tidy_pictures()
 
@@ -46,6 +49,7 @@ class Manager:
             unsub()
         self._unsubs = []
         self.tracker.async_stop()
+        await self.notifier.async_stop()
         await self.states.async_save_now()
         await self.log.async_stop()
         await self.book.async_stop()

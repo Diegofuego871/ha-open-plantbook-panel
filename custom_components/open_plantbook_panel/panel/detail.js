@@ -23,7 +23,11 @@ export function sentence(ctx, entry) {
   if (entry.kind === "fertilized") return ["feed", t("log_fertilized"), from];
   if (entry.kind === "done") return [TASKS[d.task]?.[0] || "check", t("log_done", { name: d.name || t(`task_${d.task}`) }), from];
   if (entry.kind === "added") return ["sprout", t("log_added"), from];
-  if (entry.kind === "sent") return ["bell", d.targets?.length ? t("log_sent", { names: d.targets.join(", ") }) : t("log_sentPlain"), (d.reasons || []).map((reason) => reasonText(ctx, reason)).join(", ")];
+  if (entry.kind === "sent") {
+    // Wer sie bekam und wer nicht, steht nur bei Administratoren
+    const more = [d.again && t("logAgain"), (d.reasons || []).map((reason) => reasonText(ctx, reason)).join(", "), d.missed && t("logMissed", { names: d.missed.join(", ") })].filter(Boolean).join(" · ");
+    return d.failed ? ["alert", t("log_sentFailed"), more] : ["bell", d.targets?.length ? t("log_sent", { names: d.targets.join(", ") }) : t("log_sentPlain"), more];
+  }
   if (d.reason === "lost") return entry.kind === "start" ? ["offline", t("log_lost", { names: names(d.metrics) }), ""] : ["check", t("log_back"), ""];
   const reason = reasonText(ctx, d.reason);
   if (d.reason === "battery") return entry.kind === "start" ? ["batteryalert", t("log_startShort", { reason, value: `${ctx.number(d.value, 0)}\u00a0%` }), ""] : ["battery", t("log_end", { reason }), ""];

@@ -18,6 +18,13 @@ export function panelContext({ root, hass, data }) {
     },
     onData: join(listeners),
     onHass: join(watchers),
+    // Die Antwort auf einen Befehl kann vor dem neuen Stand eintreffen: warten, bis er da ist, höchstens zwei Sekunden
+    settled: (ready) => new Promise((resolve) => {
+      if (ready()) return void resolve();
+      const end = () => { clearTimeout(timer); stop(); resolve(); };
+      const stop = ctx.onData(() => ready() && end());
+      const timer = setTimeout(end, 2000);
+    }),
     changed: () => { for (const listener of listeners) listener(); },
     hassChanged: () => { for (const listener of watchers) listener(); },
     // Knopf während eines Aufrufs sperren (kein doppeltes Speichern), Fehler anzeigen; true bei Erfolg

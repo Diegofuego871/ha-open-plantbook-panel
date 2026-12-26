@@ -25,7 +25,7 @@ Verworfen: ein Eintrag oder Untereintrag je Pflanze. Beides führt Einstellungen
 
 | Datei | Aufgabe |
 |---|---|
-| `config_flow.py` | Eintrag anlegen, Zugangsdaten eingeben, ändern, erneuern |
+| `config_flow.py` | Assistent: mit OpenPlantbook verbinden (Schritt für Schritt erklärt), ändern, erneuern, oder ohne Konto |
 | `settings.py` | Pflanzen, Gruppen, Standardwerte, Anzeige: Schema, Speicher, Vererbung |
 | `readings.py` | Messwerte lesen, Einheiten umrechnen, Ausfall erkennen |
 | `judge.py` | Beurteilen: Grenzwert, Hysterese, Dauer, Giessen erkennen. Ohne Home Assistant testbar |
@@ -35,7 +35,9 @@ Verworfen: ein Eintrag oder Untereintrag je Pflanze. Beides führt Einstellungen
 | `book.py` | OpenPlantbook: Hülle um das SDK, Zwischenspeicher, Kontingent |
 | `pictures.py` | Eigene Bilder prüfen, verkleinern, ausliefern |
 | `entity.py`, `sensor.py`, `binary_sensor.py`, `number.py`, `button.py`, `todo.py` | Entitäten |
-| `notifier.py`, `queue.py`, `texts.py`, `content.py` | Mitteilungen, Warteschlange, Texte, Bausteine |
+| `notifier.py`, `schedule.py` | Was wann an wen geht; Uhrzeiten und Ruhezeit |
+| `phones.py`, `calls.py` | Telefone, Gruppen und ihre Benutzer; Aufruf mit Zeitlimit |
+| `texts.py`, `content.py` | Texte in zwei Sprachen, Bausteine |
 | `log.py` | Protokoll je Pflanze, ein Jahr |
 | `websocket_api.py`, `panel.py`, `panel/*.js` | Befehle, Panel, Karte |
 
@@ -52,7 +54,7 @@ Pflanze   id, Name, Bereich, Art (pid), Bild {Quelle, Adresse, Ausschnitt}
           watered, fertilized
 Gruppe    id, Name, Telefone
 Haus      Standardwerte (recipients, rules, repeat, text), Uhrzeiten, Ruhezeit, Sammelmeldung, "Später erinnern"
-Meldung   je Pflanze und Grund: Zustand, seit wann, gemeldet am, Anzahl, nächste Fälligkeit
+Meldung   je Pflanze und Grund: Zustand, seit wann, gemeldet am, Anzahl. Dazu, was auf welchem Telefon steht
 ```
 
 - **Messwerte:** Bodenfeuchte, Leitfähigkeit, Bodentemperatur, Temperatur, Luftfeuchte, Helligkeit, CO₂. Alle freiwillig.
@@ -130,12 +132,13 @@ Die Prüfung überlebt einen Neustart. Im Protokoll steht: von, auf, und durch w
 
 ### Zustellen
 
-1. Fällige Meldungen kommen in eine Warteschlange und warten auf die nächste bevorzugte Uhrzeit (ab Werk 09:00 und 18:00). Kälte und Hitze warten nicht darauf.
+1. Eine Warteschlange gibt es nicht. Jede Minute wird aus dem gespeicherten Stand (seit wann, gemeldet am, Anzahl) berechnet, was fällig ist: So bleibt nichts Veraltetes liegen, und ein Neustart ändert nichts. Meldungen warten auf die nächste bevorzugte Uhrzeit (ab Werk 09:00 und 18:00). Kälte und Hitze warten nicht darauf.
 2. In der Ruhezeit geht nichts hinaus. Danach alles einmal.
-3. Vor dem Senden wird neu geprüft: Was sich erledigt hat, fällt weg.
+3. Was sich erledigt hat, fällt weg und wird auf den Telefonen entfernt. Ist ein Wert ausgefallen, bleibt eine alte Meldung stehen, es kommt aber keine neue dazu.
 4. Ab zwei Pflanzen je Empfänger eine Sammelmeldung mit "Alle erledigt" und "Später erinnern". Wird eine Pflanze erledigt, wird die Sammelmeldung nachgeführt. Abschaltbar.
-5. **Nichts doppelt:** Zuerst wird gespeichert, dann gesendet. Bricht Home Assistant dazwischen ab, fällt diese eine Mitteilung aus, die nächste Erinnerung kommt trotzdem. Wiederholt wird nur bei einem eindeutigen Fehler, nicht bei Zeitüberschreitung.
-6. Nach dem Start gilt bis 10 Minuten lang der letzte bekannte Stand. Ein Sensor, der schon vorher ausgefallen war, zählt erst wieder, wenn sich sein Wert ändert oder er sich später erneut meldet: Viele Integrationen stellen beim Start nur den alten Wert wieder her.
+5. Ein Knopf wirkt nur, wenn die Meldung laut Stand auf einem Telefon dieses Benutzers steht. Er gilt für das, wovon die Meldung sprach; was seither dazukam, bleibt offen.
+6. **Nichts doppelt:** Zuerst wird gespeichert, dann gesendet. Bricht Home Assistant dazwischen ab, fällt diese eine Mitteilung aus, die nächste Erinnerung kommt trotzdem. Wiederholt wird nur bei einem eindeutigen Fehler, nicht bei Zeitüberschreitung. Grenze: Schlägt das Schreiben auf die Platte fehl, meldet Home Assistant das nur im Log.
+7. Nach dem Start gilt bis 10 Minuten lang der letzte bekannte Stand. Ein Sensor, der schon vorher ausgefallen war, zählt erst wieder, wenn sich sein Wert ändert oder er sich später erneut meldet: Viele Integrationen stellen beim Start nur den alten Wert wieder her.
 
 ### Empfänger
 
@@ -151,12 +154,13 @@ Doppelt gewählte Telefone bekommen eine Mitteilung. Ist ein Telefon einzeln und
 
 ### Bild in der Mitteilung
 
-Das Telefon lädt das Bild selbst. Es braucht dafür eine von aussen erreichbare Adresse von Home Assistant, erlaubt sind JPEG, PNG und GIF bis 10 MB (Companion-Doku). Geplant ist eine signierte, kurz gültige Adresse. Ob beide Apps das zuverlässig laden, ist erst am echten Telefon prüfbar.
+Das Telefon lädt das Bild selbst. Es braucht dafür eine von aussen erreichbare Adresse von Home Assistant, erlaubt sind JPEG, PNG und GIF bis 10 MB (Companion-Doku). Sie trägt eine signierte Adresse, die 24 Stunden gilt. Ob beide Apps das zuverlässig laden, ist erst am echten Telefon prüfbar.
 
 ## OpenPlantbook
 
 - **Paket:** `openplantbook-sdk` 0.6.1 (MIT). Verlangt wird ein Bereich statt einer festen Version, weil Olens Integration dieselbe Version festlegt und beide in derselben Umgebung liegen. Die Prüfung hassfest 2026.12.1 erlaubt Bereiche für eigene Integrationen (nachgesehen).
 - **Hülle nötig.** Laut Quelltext des SDK: 429 beim Anmelden erscheint als "falsche Zugangsdaten", Netzfehler und "nicht gefunden" sind nicht unterscheidbar, Suchtext geht unkodiert in die Adresse, beim Anmelden fehlt ein Zeitlimit.
+- **Verbinden:** Es braucht kein Token, sondern das Paar "client_id" und "client_secret" von der Seite "API keys". Das Token holt das SDK damit selbst. Der Assistent erklärt die Schritte und prüft die Anmeldung vor dem Speichern. Die Seite "API keys" ist nur mit Konto sichtbar, ihre Beschriftungen sind darum nicht geprüft.
 - **Kontingent:** Die offizielle Anleitung nennt ein tägliches Kontingent je Konto. Rund 110 Aufrufe in wenigen Minuten hätten ein Konto etwa 15 Stunden gesperrt, auch für andere Programme mit denselben Zugangsdaten. Die genaue Zahl ist nicht bestätigt.
 - **Darum:** Suche ab drei Buchstaben und erst nach kurzer Pause, jede Antwort wird gespeichert, nichts wird regelmässig abgefragt. Bei 429 ruht alles bis zum angegebenen Zeitpunkt, sonst eine Stunde, danach länger. Das Panel zeigt "wieder möglich ab ...". Gespeicherte Arten gehen weiter.
 - **Zusammen mit Olens Integration** und denselben Zugangsdaten teilen sich beide das Kontingent.
@@ -234,7 +238,7 @@ Quelle: README der drei Projekte, nur Funktionsumfang.
 1. Pflanzen und Sensoren: Speicher, Beurteilung, Entitäten, Konfigurationsdialog, CI.
 2. Panel und Karte: Übersicht, Detail, Einstellungen, Anzeige, eigene Bilder.
 3. OpenPlantbook: Suche, Grenzwerte, Bilder, Kontingent.
-4. Mitteilungen und Erinnerungen: Warteschlange, Gruppen, Knöpfe, Zeitplan, Sammelmeldung, Aufgabenliste.
+4. Mitteilungen und Erinnerungen: Zustellung, Gruppen, Knöpfe, Zeitplan, Sammelmeldung, Aufgabenliste.
 
 Jede Etappe mit Tests, HACS und hassfest laufen in GitHub Actions.
 

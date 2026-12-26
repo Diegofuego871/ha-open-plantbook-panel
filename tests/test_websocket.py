@@ -8,6 +8,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.open_plantbook_panel.const import DOMAIN
 from custom_components.open_plantbook_panel.settings import HOUSE, PLANT
@@ -121,3 +122,27 @@ async def test_without_an_entry(hass: HomeAssistant, garden: Garden, ask) -> Non
     assert await hass.config_entries.async_unload(garden.entry.entry_id)
     for command, values in (("subscribe", {}), ("log", {"plant_id": key}), ("choices", {}), ("save_plant", {"plant_id": key, "plant": PLANT({"name": "x"})})):
         assert await ask(command, **values) == "not_loaded"
+
+
+async def test_choices_preview_and_test_message(hass: HomeAssistant, garden: Garden, ask, hass_admin_user) -> None:
+    sent = []
+    hass.services.async_register("notify", "mobile_app_anna", lambda call: sent.append(call.data))
+    hass.services.async_register("notify", "group_all_mobile", lambda call: sent.append(call.data))
+    MockConfigEntry(domain="mobile_app", data={"device_name": "Anna", "user_id": hass_admin_user.id}).add_to_hass(hass)
+    assert (await ask("choices"))["notify"] == [
+        {"id": "notify.group_all_mobile", "name": "Group all mobile", "phone": False, "owner": None},
+        {"id": "notify.mobile_app_anna", "name": "Anna", "phone": True, "owner": hass_admin_user.name},
+    ]
+    room = ar.async_get(hass).async_create("Büro")
+    sensor = await garden.sense("moisture", 33)
+    # Der Entwurf zählt, nicht der gespeicherte Stand; ohne Problem ein Beispiel, das unter dem Grenzwert liegt
+    draft = {"name": "Aloe", "sensors": {"moisture": sensor}, "limits": {"moisture": [20, 60]}, "own": {"recipients": {"list": ["notify.mobile_app_anna", "notify.weg"]}}}
+    found = await ask("preview", plant=draft, area_id=room.id)
+    assert found["title"] == "Aloe: Needs water" and found["message"] == "Soil moisture 14\u00a0%, target 20–60\u00a0%." and found["actions"] == ["Watered", "Remind me later"]
+    assert found["pieces"]["area"] == "Büro" and found["pieces"]["watered"] is None
+    assert (await ask("test_plant", plant=draft))["results"] == [{"name": "Weg", "result": "missing"}, {"name": "Anna", "result": "ok"}]
+    assert (await ask("test_target", target="notify.mobile_app_anna"))["results"] == [{"name": "Anna", "result": "ok"}]
+    # Ein Test ist nur ein Test: ohne Knöpfe, mit eigener Kennung, ohne Eintrag und ohne Wirkung auf spätere Meldungen
+    assert len(sent) == 2 and not [data for data in sent if "actions" in data["data"] or data["data"]["tag"] != f"{DOMAIN}_test"]
+    assert not garden.manager.settings.plants and not garden.manager.notifier.shown
+    assert await ask("preview", plant=draft, plant_id="0" * 32) == "unknown_plant"

@@ -25,6 +25,11 @@ const SENSORS = Object.values(STATES).filter((s) => s.entity_id.startsWith("sens
   return { id: s.entity_id, name: s.attributes.friendly_name, device_id: n ? `topf${n}` : klima ? "klima" : null, device: n ? `Topfsensor ${n}` : klima ? "Raumklima" : null, area_id: place || null, area: place ? AREAS[place].name : null, fits, unit: s.attributes.unit_of_measurement };
 });
 
+const NOTIFY = [
+  { id: "notify.mobile_app_pixel_kim", name: "Pixel <b>Kim</b>", phone: true, owner: "Kim" }, { id: "notify.mobile_app_iphone_alex", name: "iPhone Alex", phone: true, owner: "Alex" },
+  { id: "notify.mobile_app_tablet", name: "Tablet", phone: true, owner: null }, { id: "notify.group_all_mobile", name: "Group all mobile", phone: false, owner: null },
+];
+
 const DEF = { moisture: [20, 60], conductivity: [350, 2000], soil_temperature: [12, 30], temperature: [15, 30], humidity: [40, 80], illuminance: [1000, 30000], co2: [400, 1500] };
 const rule = (low, high, hours) => ({ low, high, hours });
 const HOUSE = {
@@ -146,7 +151,28 @@ export class House {
   answer(msg) {
     const name = msg.type.replace("open_plantbook_panel/", "");
     const own = {
-      choices: () => ({ sensors: SENSORS }),
+      choices: () => ({ sensors: SENSORS, notify: params.get("phones") === "0" ? [] : NOTIFY }),
+      save_house: () => { if (this.foreign) { this.foreign = false; throw { code: "conflict" }; } this.house = structuredClone(msg.house); },
+      save_group: () => { this.groups = [...this.groups.filter((g) => g.id !== msg.group.id), structuredClone(msg.group)]; return { id: msg.group.id }; },
+      delete_group: () => {
+        const without = (block) => { block.list = block.list.filter((id) => id !== `group:${msg.group_id}`); };
+        this.groups = this.groups.filter((g) => g.id !== msg.group_id);
+        without(this.house.defaults.recipients);
+        for (const p of Object.values(this.plants)) if (p.own.recipients) without(p.own.recipients);
+      },
+      preview: () => {
+        const { plant: p } = msg;
+        const { parts } = p.own.text || this.house.defaults.text;
+        const has = !!p.sensors.moisture;
+        const pieces = { sentence: has ? "Bodenfeuchte 14 %, Soll 20–60 %." : "Giessen ist fällig.", plant: p.name, area: AREAS[msg.area_id]?.name || null, value: has ? "14 %" : null, target: has ? "20–60 %" : null, watered: "vor 9 Tagen" };
+        return { title: `${p.name}: ${has ? "Braucht Wasser" : "Giessen fällig"}`, message: parts.length ? parts.map((x) => (typeof x === "string" ? x : pieces[x.key] || "")).join("") : pieces.sentence, actions: ["Gegossen", "Später erinnern"], pieces };
+      },
+      test_plant: () => {
+        const { list } = msg.plant.own.recipients || this.house.defaults.recipients;
+        const all = [...new Set(list.flatMap((id) => this.groups.find((g) => `group:${g.id}` === id)?.phones || [id]))];
+        return { results: all.map((id) => ({ name: NOTIFY.find((x) => x.id === id)?.name || id, result: this.dead === id ? "failed" : "ok" })) };
+      },
+      test_target: () => ({ results: [{ name: NOTIFY.find((x) => x.id === msg.target).name, result: this.dead === msg.target ? "failed" : "ok" }] }),
       log: () => ({ entries: (this.logs[msg.plant_id] || []).map(({ who, ...entry }) => ({ ...entry, ...(this.admin && who && { who }) })) }),
       add_plant: () => { const id = hex("f"); this.plants[id] = structuredClone(msg.plant); this.order.push(id); this.seats[id] = msg.area_id; return { id }; },
       save_plant: () => { if (this.foreign) { this.foreign = false; throw { code: "conflict" }; } this.plants[msg.plant_id] = structuredClone(msg.plant); if ("area_id" in msg) this.seats[msg.plant_id] = msg.area_id; },
@@ -180,7 +206,9 @@ export class House {
     const free = ["log", "auth/sign_path", "history/history_during_period", "recorder/statistics_during_period"];
     if (!this.admin && !free.includes(name)) throw { code: "unauthorized" };
     const result = own[name]();
-    if (/^(add|save|remove|done|undo)/.test(name)) this.publish();
+    // Bei Gruppen und Standardwerten kommt der neue Stand erst nach der Antwort, wie es in Home Assistant vorkommt
+    if (/_(house|group)$/.test(name)) setTimeout(() => this.publish(), 150);
+    else if (/^(add|save|remove|done|undo)/.test(name)) this.publish();
     return result;
   }
 

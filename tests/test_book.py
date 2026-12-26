@@ -216,35 +216,53 @@ async def test_without_an_account(hass: HomeAssistant, garden: Garden) -> None:
 # ----- Einrichten -----
 
 
-async def test_set_up_with_and_without_an_account(hass: HomeAssistant, server: Server) -> None:
-    async def submit(**values: str) -> dict[str, Any]:
-        flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-        assert flow["type"] is FlowResultType.FORM
-        return await hass.config_entries.flow.async_configure(flow["flow_id"], values)
+async def test_the_wizard_explains_and_checks(hass: HomeAssistant, server: Server) -> None:
+    flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert flow["type"] is FlowResultType.MENU and flow["menu_options"] == ["connect", "skip"]
+    form = await hass.config_entries.flow.async_configure(flow["flow_id"], {"next_step_id": "connect"})
+    assert set(form["description_placeholders"]) == {"register", "login", "keys"}
 
-    assert (await submit(client_id="x"))["errors"] == {"base": "incomplete"}
-    wrong = await submit(client_id="x", secret="falsch")
+    async def submit(client_id: str, secret: str) -> dict[str, Any]:
+        # Nach einem Fehler geht es im selben Fenster weiter
+        return await hass.config_entries.flow.async_configure(flow["flow_id"], {CONF_CLIENT_ID: client_id, CONF_SECRET: secret})
+
+    assert (await submit("x", " "))["errors"] == {"base": "incomplete"}
+    wrong = await submit("x", "falsch")
     assert wrong["errors"] == {"base": "bad_login"}
     assert "falsch" not in str(wrong["data_schema"].schema)
-    server.status["token"] = (429, {})
-    assert (await submit(**LOGIN))["errors"] == {"base": "rate_limited"}
-    server.status["token"] = (503, {})
-    assert (await submit(**LOGIN))["errors"] == {"base": "offline"}
+    for status, error in ((429, "rate_limited"), (503, "offline")):
+        server.status["token"] = (status, {})
+        assert (await submit(*LOGIN.values()))["errors"] == {"base": error}
     server.status.clear()
-    done = await submit(client_id=f" {LOGIN[CONF_CLIENT_ID]} ", secret=LOGIN[CONF_SECRET])
+    done = await submit(f" {LOGIN[CONF_CLIENT_ID]} ", f"{LOGIN[CONF_SECRET]}\n")
     assert done["type"] is FlowResultType.CREATE_ENTRY and done["data"] == LOGIN
     await hass.async_block_till_done()
 
 
 async def test_without_an_account_first_then_with_one(hass: HomeAssistant, garden: Garden, server: Server) -> None:
     key = await garden.plant()
+    configure = hass.config_entries.flow.async_configure
+    # Ohne Konto führt "Neu konfigurieren" direkt zur Anleitung
     flow = await garden.entry.start_reconfigure_flow(hass)
-    done = await hass.config_entries.flow.async_configure(flow["flow_id"], LOGIN)
+    assert flow["step_id"] == "connect"
+    done = await configure(flow["flow_id"], LOGIN)
     assert done["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
     assert garden.manager.book.state()["account"] and key in garden.manager.settings.plants
+    for start, reason in ((garden.entry.start_reconfigure_flow, "reconfigure_successful"), (garden.entry.start_reauth_flow, "reauth_successful")):
+        flow = await start(hass)
+        assert flow["type"] is FlowResultType.MENU
+        form = await configure(flow["flow_id"], {"next_step_id": "connect"})
+        assert (await configure(form["flow_id"], LOGIN))["reason"] == reason
+        await hass.async_block_till_done()
     flow = await garden.entry.start_reauth_flow(hass)
-    done = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
-    assert done["reason"] == "reauth_successful"
+    assert (await configure(flow["flow_id"], {"next_step_id": "skip"}))["reason"] == "reauth_successful"
     await hass.async_block_till_done()
     assert not garden.manager.book.state()["account"] and dict(garden.entry.data) == {}
+
+
+async def test_set_up_without_an_account(hass: HomeAssistant) -> None:
+    flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    done = await hass.config_entries.flow.async_configure(flow["flow_id"], {"next_step_id": "skip"})
+    assert done["type"] is FlowResultType.CREATE_ENTRY and done["data"] == {}
+    await hass.async_block_till_done()

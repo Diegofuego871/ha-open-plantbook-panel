@@ -1,10 +1,12 @@
 // Fenster einer Pflanze mit ihren Einstellungen, und der geführte Ablauf für eine neue (Entscheid "Schritt für Schritt").
 const V = new URL(import.meta.url).search;
-const [{ h, button, iconButton, field, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, { openSpecies }, parts] = await Promise.all(["ui", "metrics", "tiles", "species", "parts"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, button, iconButton, field, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, { openSpecies }, parts, { pushPart, recipientsBlock, repeatBlock, rulesBlock }] = await Promise.all(["ui", "metrics", "tiles", "species", "parts", "push"].map((name) => import(`./${name}.js${V}`)));
 const { areaSelect, discard, displayPart, input, limitsPart, openPicture, photoButton, sensorsPart, slot, tasksPart, withPreview } = parts;
 
 // Der Entwurf ohne das, was nicht zur Pflanze gehört
 const plantOf = ({ area_id, ...plant }) => ({ ...plant, name: plant.name.trim() });
+// Für Vorschau und Test muss der Entwurf noch keinen Namen haben
+const draftOf = (ctx, p) => ({ ...plantOf(p), name: p.name.trim() || ctx.t("newPlant") });
 
 function identity(ctx, p, paint, adding) {
   const { t } = ctx;
@@ -37,7 +39,11 @@ export async function openSettings(ctx, id, tab = "look") {
   const panes = {
     look: () => withPreview(t("preview"), [identity(ctx, p, paint), displayPart(ctx, view(), p.show, paint)], tile.el),
     sensors: () => sensorsPart(ctx, choices, p, { changed: paint }),
-    remind: () => tasksPart(ctx, p, live()?.tasks || [], paint),
+    push: () => {
+      const { body, side } = pushPart(ctx, choices, p, () => ({ plant: draftOf(ctx, p), area_id: p.area_id, plant_id: id }), paint);
+      return withPreview(t("notePreview"), body, side);
+    },
+    remind: () => h("div", {}, repeatBlock(ctx, p, paint), tasksPart(ctx, p, live()?.tasks || [], paint)),
   };
   const show = (now) => { pane.replaceChildren(panes[now]()); paint(); dialog.content.scrollTop = 0; };
   let gone = false;
@@ -71,7 +77,7 @@ export async function openSettings(ctx, id, tab = "look") {
   } });
   const dialog = openDialog(root, t, {
     title: p.name, label: t("settingsOf", { name: p.name }), look: { color: p.show.color, symbol: "leaf", where: "" }, body: pane,
-    bar: h("div", { class: "pb-tabs" }, tabs([["look", "palette", "tabLook"], ["sensors", "device", "tabSensors"], ["remind", "repeat", "tabRemind"]].map(([key, iconName, label]) => ({ id: key, iconName, label: t(label) })), tab, (now) => show(now))),
+    bar: h("div", { class: "pb-tabs" }, tabs([["look", "palette", "tabLook"], ["sensors", "device", "tabSensors"], ["push", "bell", "tabPush"], ["remind", "repeat", "tabRemind"]].map(([key, iconName, label]) => ({ id: key, iconName, label: t(label) })), tab, (now) => show(now))),
     footer: [remove, button(t("cancel"), { iconName: "close", onclick: () => dialog.ask() }), save],
     canClose: async () => gone || same(p, before) || discard(ctx), onClose: () => stop(),
   });
@@ -108,7 +114,7 @@ export async function openAdd(ctx) {
     ["stepPlant", () => [identity(ctx, p, paint, true)], true],
     ["stepSensors", () => [h("p", { class: "pb-sub pb-lead" }, t("sensorsText")), sensorsPart(ctx, choices, p, { withLimits: false, changed: paint })]],
     ["stepLimits", () => limitsPart(ctx, p, paint), true],
-    ["stepRemind", () => { suggest(); return [tasksPart(ctx, p, [], paint)]; }],
+    ["stepPush", () => { suggest(); return [recipientsBlock(ctx, choices, p, paint), Object.keys(p.sensors).length > 0 && rulesBlock(ctx, p, paint), tasksPart(ctx, p, [], paint)]; }],
   ];
   const named = () => {
     if (p.name.trim()) return true;

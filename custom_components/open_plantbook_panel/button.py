@@ -26,4 +26,4 @@ class DoneButton(PlantEntity, ButtonEntity):
         self._kind = BUTTONS[name]
 
     async def async_press(self) -> None:
-        self.manager.tracker.async_done(self.key, self._kind, how="button", user=self._context.user_id if self._context else None)
+        self.manager.tracker.async_done(self.key, self._kind, how="entity", user=self._context.user_id if self._context else None)

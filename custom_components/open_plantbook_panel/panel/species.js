@@ -20,7 +20,7 @@ export function openSpecies(ctx, p, onDone, onPick) {
   const place = h("div");
 
   const problem = ({ problem: key, account, failed, until }) => {
-    if (!account) return h("div", {}, info(t("bookNone")), h("div", { class: "pb-actions" }, h("a", { class: "pb-btn", href: "/config/integrations/integration/open_plantbook_panel", target: "_top" }, icon("cog"), t("bookEnter"))));
+    if (!account) return h("div", {}, info(t("bookNone")), h("div", { class: "pb-actions" }, h("a", { class: "pb-btn pb-primary", href: "/config/integrations/integration/open_plantbook_panel", target: "_top" }, icon("link"), t("bookEnter"))), h("p", { class: "pb-sub" }, t("bookHow")));
     if (failed || key === "bad_login") return info(t("err_bad_login"), "alert", true);
     if (until) return info(t("bookLimit", { when: ctx.dayOf(until) === ctx.dayOf(Date.now()) ? ctx.clock(until) : ctx.when(until) }), "clock", true);
     return key ? info(t(`err_${key}`), "alert", true) : null;

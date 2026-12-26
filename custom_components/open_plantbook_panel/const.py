@@ -21,6 +21,9 @@ STORE_BOOK = f"{DOMAIN}.book"
 CONF_CLIENT_ID = "client_id"
 CONF_SECRET = "secret"
 
+# So lange darf ein Notify-Dienst brauchen, in Sekunden
+SERVICE_TIMEOUT = 15
+
 # So lange bleibt ein Eintrag im Protokoll, und höchstens so viele je Pflanze
 LOG_DAYS, LOG_MAX = 365, 1000
 

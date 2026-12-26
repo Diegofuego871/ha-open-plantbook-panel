@@ -1,4 +1,4 @@
-"""Inhalt einer Mitteilung: eigener Text und Bausteine. compose() rechnet gleich wie jenes in panel/content.js (Test)."""
+"""Inhalt einer Mitteilung: eigener Text und Bausteine. Zusammengesetzt wird nur hier: die Vorschau im Panel fragt den Server."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 
 import voluptuous as vol
 
-# sentence ist der Satz, den die Mitteilung ohne eigenen Inhalt hätte. Dieselben in PIECES in panel/content.js (Test)
+# sentence ist der Satz, den die Mitteilung ohne eigenen Inhalt hätte. Dieselben in PIECES in panel/text.js (Test)
 PIECES = ("sentence", "plant", "area", "value", "target", "watered")
 MAX_TEXT = 500
 MISSING, VALUE = "\0", "\1"

@@ -34,10 +34,12 @@ NUMBER = vol.Any(int, float)
 CONDITION = vol.Schema(
     {
         vol.Required("since"): _stamp, vol.Optional("limit", default=None): vol.Any(None, NUMBER), vol.Optional("told", default=None): WHEN, vol.Optional("count", default=0): int,
-        vol.Optional("next", default=None): WHEN, vol.Optional("acked", default=None): WHEN, vol.Optional("logged", default=False): bool,
+        vol.Optional("acked", default=None): WHEN, vol.Optional("logged", default=False): bool,
+        # Wann ein Ausfall bemerkt wurde; since ist dort die letzte Meldung des Sensors
+        vol.Optional("seen", default=None): WHEN,
     }
 )
-TASK = vol.Schema({vol.Required("last"): _stamp, vol.Optional("told", default=None): WHEN, vol.Optional("count", default=0): int, vol.Optional("next", default=None): WHEN})
+TASK = vol.Schema({vol.Required("last"): _stamp, vol.Optional("told", default=None): WHEN, vol.Optional("count", default=0): int})
 STATE = vol.Schema(
     {
         # Ein Eintrag je laufendem Problem: "<messwert>_low", "<messwert>_high", "battery", "lost"
@@ -52,17 +54,17 @@ STATE = vol.Schema(
         vol.Optional("soak", default=dict): dict,
         # "Später erinnern": bis dann kommt für diese Pflanze nichts
         vol.Optional("snoozed", default=None): WHEN,
-        # Wer die letzte Mitteilung bekommen hat: dort wird sie wieder entfernt
-        vol.Optional("sent_to", default=list): [str],
     }
 )
+
+HOUSE = vol.Schema({vol.Optional("shown", default=dict): {str: vol.Schema({vol.Required("bundle"): [str], vol.Required("single"): [str]})}})
 
 
 class States:
     def __init__(self, hass: HomeAssistant) -> None:
         self._store: Store[dict[str, Any]] = Store(hass, 1, STORE_STATE)
         self.plants: dict[str, dict[str, Any]] = {}
-        # Für das ganze Haus: die Sammelmeldung
+        # Für das ganze Haus: welche Mitteilungen auf welchem Empfänger stehen (notifier.py)
         self.house: dict[str, Any] = {}
 
     async def async_load(self) -> None:
@@ -72,8 +74,10 @@ class States:
                 self.plants[key] = STATE(value)
             except vol.Invalid:
                 _LOGGER.warning("The damaged state of one plant was dropped; it is judged anew")
-        house = data.get("house")
-        self.house = house if isinstance(house, dict) else {}
+        try:
+            self.house = HOUSE(data.get("house") or {})
+        except vol.Invalid:
+            _LOGGER.warning("The damaged list of sent notifications was dropped")
 
     def of(self, key: str) -> dict[str, Any]:
         return self.plants.setdefault(key, STATE({}))

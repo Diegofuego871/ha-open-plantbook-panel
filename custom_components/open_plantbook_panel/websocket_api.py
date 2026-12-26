@@ -21,22 +21,23 @@ from homeassistant.util import dt as dt_util
 from .book import MIN_LETTERS, BookError
 from .const import DATA_MANAGER, DOMAIN, TASK_KINDS
 from .manager import Manager
+from .phones import PHONE, name_of, owners, targets
 from .readings import sensors
-from .settings import GROUP, HOUSE, IDENT, PLANT, Conflict, Unknown
+from .settings import GROUP, HOUSE, IDENT, PLANT, TARGET, Conflict, Unknown, complete
 from .state import parse
 
 type Connection = websocket_api.ActiveConnection
 type Msg = dict[str, Any]
 
 # Was jeder Benutzer im Protokoll sieht. Empfänger und Personen gehören nicht dazu
-PUBLIC = ("reason", "reasons", "value", "limit", "metrics", "how", "from", "to", "count", "task", "name", "earlier", "again", "bundle")
+PUBLIC = ("reason", "reasons", "value", "limit", "metrics", "how", "from", "to", "count", "task", "name", "earlier", "again", "failed")
 
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for command in (
         ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_done, ws_undo, ws_save_house, ws_save_group, ws_delete_group,
-        ws_book_search, ws_book_species,
+        ws_preview, ws_test_plant, ws_test_target, ws_book_search, ws_book_species,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -100,7 +101,7 @@ async def ws_log(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
     admin, names = connection.user.is_admin, {}
     entries = []
     for item in manager.log.entries(msg["plant_id"]):
-        data = {key: value for key, value in item["data"].items() if admin and key == "targets" or key in PUBLIC}
+        data = {key: value for key, value in item["data"].items() if key in PUBLIC or (admin and key in ("targets", "missed"))}
         found = {"id": item["id"], "at": item["at"], "kind": item["kind"], "data": data}
         if admin and (user_id := item["user"]):
             if user_id not in names:
@@ -113,11 +114,16 @@ async def ws_log(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/choices"})
 @websocket_api.require_admin
-@callback
-def ws_choices(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
-    """Auswahl für die Fenster des Panels."""
-    if _manager(hass, connection, msg) is not None:
-        connection.send_result(msg["id"], {"sensors": sensors(hass)})
+@websocket_api.async_response
+async def ws_choices(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """Auswahl für die Fenster des Panels: Sensoren, Telefone mit ihrem Benutzer und Notify-Gruppen."""
+    if _manager(hass, connection, msg) is None:
+        return
+    people, found = owners(hass), []
+    for target in targets(hass):
+        user = await hass.auth.async_get_user(people[target]) if target in people else None
+        found.append({"id": target, "name": name_of(hass, target), "phone": target.startswith(PHONE), "owner": user.name if user else None})
+    connection.send_result(msg["id"], {"sensors": sensors(hass), "notify": found})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/add_plant", vol.Required("plant"): PLANT, vol.Optional("area_id", default=None): vol.Any(None, str)})
@@ -232,6 +238,40 @@ async def ws_delete_group(hass: HomeAssistant, connection: Connection, msg: Msg)
             connection.send_error(msg["id"], "unknown_group", "unknown_group")
         else:
             connection.send_result(msg["id"])
+
+
+DRAFT = {vol.Required("plant"): PLANT, vol.Optional("plant_id"): str, vol.Optional("area_id", default=None): vol.Any(None, str)}
+
+
+def _area_name(hass: HomeAssistant, msg: Msg) -> str | None:
+    area = ar.async_get(hass).async_get_area(msg["area_id"]) if msg["area_id"] else None
+    return area.name if area else None
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/preview", **DRAFT})
+@websocket_api.require_admin
+@callback
+def ws_preview(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """Titel, Text und Knöpfe der Mitteilung, wie sie mit dem Entwurf aussähe."""
+    if (manager := _manager(hass, connection, msg)) is not None:
+        connection.send_result(msg["id"], manager.notifier.preview(msg.get("plant_id"), complete(msg["plant"]), _area_name(hass, msg)))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/test_plant", **DRAFT})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_test_plant(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """Die Mitteilung mit dem Entwurf an seine Empfänger senden, ohne Knöpfe. Antwort: je Empfänger, ob sie übergeben wurde."""
+    if (manager := _manager(hass, connection, msg)) is not None:
+        connection.send_result(msg["id"], {"results": await manager.notifier.async_test_plant(msg.get("plant_id"), complete(msg["plant"]), _area_name(hass, msg))})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/test_target", vol.Required("target"): TARGET})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_test_target(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    if (manager := _manager(hass, connection, msg)) is not None:
+        connection.send_result(msg["id"], {"results": await manager.notifier.async_test_target(msg["target"])})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/book_search", vol.Required("text"): vol.All(str, vol.Length(max=100))})

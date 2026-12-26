@@ -1,38 +1,53 @@
 {
   "config": {
     "abort": {
-      "reauth_successful": "Die Zugangsdaten sind gespeichert.",
-      "reconfigure_successful": "Die Zugangsdaten sind gespeichert."
+      "reauth_successful": "Gespeichert.",
+      "reconfigure_successful": "Gespeichert."
+    },
+    "create_entry": {
+      "default": "Fertig. In der Seitenleiste steht jetzt \"Pflanzen\": Dort fügst du deine erste Pflanze hinzu, ordnest Sensoren zu und richtest Mitteilungen ein."
     },
     "error": {
-      "incomplete": "Bitte beides eingeben oder beides leer lassen.",
-      "bad_login": "OpenPlantbook nimmt diese Zugangsdaten nicht an.",
-      "rate_limited": "OpenPlantbook lehnt gerade weitere Anfragen ab. Versuche es später oder lass beide Felder vorerst leer.",
-      "offline": "OpenPlantbook ist nicht erreichbar. Versuche es später oder lass beide Felder vorerst leer."
+      "incomplete": "Bitte beide Felder ausfüllen.",
+      "bad_login": "OpenPlantbook nimmt diese Zugangsdaten nicht an. Prüfe, ob beide Werte ganz kopiert sind und zusammengehören: Die Client ID gehört ins erste Feld, das Client Secret ins zweite. Der einzelne API-Schlüssel (API key, Token) geht hier nicht.",
+      "rate_limited": "OpenPlantbook lehnt gerade weitere Anfragen ab. Versuche es später nochmals, oder beginne ohne Konto und trage es nach.",
+      "offline": "OpenPlantbook ist nicht erreichbar. Versuche es später nochmals, oder beginne ohne Konto und trage es nach."
     },
     "step": {
       "user": {
-        "title": "Open Plantbook Panel",
-        "description": "Mit einem kostenlosen Konto bei OpenPlantbook suchst du Arten und übernimmst Bild und Grenzwerte. Die Zugangsdaten erstellst du auf {url}. Ohne Konto lässt du beides leer, nachtragen geht jederzeit.\n\nPflanzen, Sensoren und Mitteilungen richtest du danach im Panel \"Pflanzen\" in der Seitenleiste ein.",
+        "title": "Willkommen bei Open Plantbook Panel",
+        "description": "OpenPlantbook ist eine freie Datenbank mit Pflanzenarten. Mit einem kostenlosen Konto suchst du deine Pflanze im Panel und übernimmst Bild, Grenzwerte und Pflegetipps. Der nächste Schritt erklärt, wie das geht. Dauer: etwa drei Minuten.\n\nOhne Konto gibst du Art, Bild und Grenzwerte selbst ein. Alles andere funktioniert gleich, und das Konto lässt sich jederzeit nachtragen.",
+        "menu_options": {
+          "connect": "Mit OpenPlantbook verbinden (empfohlen)",
+          "skip": "Ohne Konto beginnen"
+        }
+      },
+      "connect": {
+        "title": "Mit OpenPlantbook verbinden",
+        "description": "**1. Konto anlegen**\nÖffne [Registrieren]({register}). Hast du schon ein Konto oder willst du Google oder GitHub verwenden, öffne [Anmelden]({login}).\n\n**2. Zugangsdaten erstellen**\nÖffne nach dem Anmelden [API keys]({keys}), im Menü links heisst die Seite gleich. Erzeuge dort Zugangsdaten für OAuth2, falls noch keine da sind.\n\n**3. Beide Werte hierher kopieren**\nGebraucht werden zwei Werte: \"client_id\" und \"client_secret\". Zeigt die Seite daneben einen einzelnen API-Schlüssel (API key, Token), lass ihn weg.\n\nBeim Absenden wird die Anmeldung geprüft. Die Werte bleiben auf deinem Home Assistant und erscheinen nie im Panel.",
         "data": {
           "client_id": "Client ID",
-          "secret": "Secret"
+          "secret": "Client Secret"
+        },
+        "data_description": {
+          "client_id": "Der Wert \"client_id\" von der Seite \"API keys\"",
+          "secret": "Der Wert \"client_secret\" von derselben Seite. Wie ein Passwort behandeln"
         }
       },
       "reauth_confirm": {
-        "title": "Zugangsdaten zu OpenPlantbook",
-        "description": "OpenPlantbook nimmt die Zugangsdaten nicht mehr an. Erstelle neue auf {url} oder lass beides leer, um ohne Konto weiterzufahren.",
-        "data": {
-          "client_id": "Client ID",
-          "secret": "Secret"
+        "title": "Neu mit OpenPlantbook verbinden",
+        "description": "OpenPlantbook nimmt die Zugangsdaten nicht mehr an, vielleicht wurden sie dort gelöscht oder erneuert. Pflanzen, Grenzwerte und Mitteilungen laufen weiter. Nur die Suche nach Arten geht nicht.",
+        "menu_options": {
+          "connect": "Neue Zugangsdaten eingeben",
+          "skip": "Ohne Konto weiterfahren"
         }
       },
       "reconfigure": {
-        "title": "Zugangsdaten zu OpenPlantbook",
-        "description": "Die Zugangsdaten erstellst du auf {url}. Beides leer heisst: ohne Konto weiterfahren. Pflanzen und Einstellungen bleiben.",
-        "data": {
-          "client_id": "Client ID",
-          "secret": "Secret"
+        "title": "Verbindung zu OpenPlantbook",
+        "description": "OpenPlantbook ist verbunden. Pflanzen und Einstellungen bleiben bei beiden Möglichkeiten erhalten.",
+        "menu_options": {
+          "connect": "Andere Zugangsdaten eingeben",
+          "skip": "Verbindung entfernen und ohne Konto weiterfahren"
         }
       }
     }
@@ -154,11 +169,19 @@
           "no_data": "Keine Messwerte"
         }
       }
+    },
+    "todo": {
+      "plant_care": {
+        "name": "Pflanzenpflege"
+      }
     }
   },
   "exceptions": {
     "limits_crossed": {
       "message": "Das Minimum muss unter dem Maximum liegen."
+    },
+    "already_done": {
+      "message": "Das ist bereits erledigt."
     }
   }
 }

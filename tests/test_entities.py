@@ -22,7 +22,7 @@ async def test_entity_ids_do_not_depend_on_the_language(garden: Garden, language
         *(f"binary_sensor.plant_schoner_bogenhanf_{name}" for name in ("problem", "care_due")),
         *(f"button.plant_schoner_bogenhanf_{name}" for name in ("watered", "fertilized")),
         *(f"number.plant_schoner_bogenhanf_moisture_{name}" for name in ("min", "max")),
-        "sensor.plants_with_problem", "sensor.plants_care_due", "sensor.plants_without_data",
+        "sensor.plants_with_problem", "sensor.plants_care_due", "sensor.plants_without_data", "todo.plant_care",
     }
     assert not [entity_id for entity_id in garden.hass.states.async_entity_ids() if entity_id.startswith("plant.")]
 

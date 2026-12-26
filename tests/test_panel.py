@@ -15,8 +15,10 @@ from homeassistant.core import HomeAssistant
 from yarl import URL
 
 from custom_components.open_plantbook_panel.const import METRICS, PANEL_ELEMENT, PANEL_STATIC_URL_PATH, PANEL_URL_PATH, PANEL_VERSION, TASK_KINDS
+from custom_components.open_plantbook_panel.content import PIECES
 from custom_components.open_plantbook_panel.panel import PanelFilesView, _panel_files
 from custom_components.open_plantbook_panel.settings import SHOW
+from custom_components.open_plantbook_panel.texts import TEXTS
 from custom_components.open_plantbook_panel.tracker import REASONS
 
 PANEL = Path(__file__).resolve().parents[1] / "custom_components" / "open_plantbook_panel" / "panel"
@@ -126,3 +128,18 @@ def test_every_text_exists_in_both_languages_and_is_used() -> None:
     codes = set(re.findall(r'send_error\(msg\["id"\], "(\w+)"', (PANEL.parent / "websocket_api.py").read_text(encoding="utf-8")))
     codes |= set(re.findall(r'"error": "(\w+)"', (PANEL.parent / "pictures.py").read_text(encoding="utf-8")))
     assert {f"err_{code}" for code in codes} <= set(german)
+
+
+def test_messages_and_panel_use_the_same_words() -> None:
+    """Was im Panel "Zu nass" heisst, heisst auch in der Mitteilung so. Und beide kennen dieselben Bausteine."""
+    strings = _node(f'const m = await import("{(PANEL / "strings.js").as_uri()}"); console.log(JSON.stringify(m.STRINGS))')
+    assert TEXTS["de"].keys() == TEXTS["en"].keys()
+    for language, texts in TEXTS.items():
+        # "title" und "bundle" heissen zwar gleich, sind aber etwas anderes
+        both = texts.keys() & strings[language].keys() - {"title", "bundle", "test"}
+        assert {key: texts[key] for key in both} == {key: strings[language][key] for key in both}
+        assert {*REASONS, *(f"m_{metric}" for metric in METRICS), *(f"task_{kind}" for kind in TASK_KINDS)} <= texts.keys()
+        for key in texts:
+            assert set(re.findall(r"\{\w+\}", texts[key])) == set(re.findall(r"\{\w+\}", TEXTS["de"][key])), key
+    listed = re.search(r"PIECES = \[(.*?)\]", _js("text"))
+    assert re.findall(r'"(\w+)"', listed[1]) == list(PIECES) and {f"piece_{piece}" for piece in PIECES} <= strings["de"].keys()

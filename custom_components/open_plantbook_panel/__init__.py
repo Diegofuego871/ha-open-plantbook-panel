@@ -15,7 +15,7 @@ from .manager import Manager
 from .panel import async_register_panel, async_remove_panel
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NUMBER, Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NUMBER, Platform.SENSOR, Platform.TODO]
 
 type PanelConfigEntry = ConfigEntry[Manager]
 
