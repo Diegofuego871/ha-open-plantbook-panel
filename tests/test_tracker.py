@@ -1,0 +1,260 @@
+"""Eine Pflanze über Tage: Probleme, Ausfall, Giessen, Neustart."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.open_plantbook_panel.state import parse
+
+from .common import Garden
+
+STATUS, REASON = "sensor.plant_monstera_status", "sensor.plant_monstera_reason"
+
+
+async def monstera(garden: Garden, moisture: float = 40, **options) -> tuple[str, str]:
+    sensor = await garden.sense("moisture", moisture)
+    key = await garden.plant(sensors={"moisture": sensor}, limits={"moisture": [20, 60]}, **options)
+    return key, sensor
+
+
+async def test_dry_and_good_again(garden: Garden) -> None:
+    key, _ = await monstera(garden)
+    assert garden.state(STATUS) == "ok" and garden.state(REASON) == "none"
+    await garden.sense("moisture", 19)
+    assert garden.state(STATUS) == "problem" and garden.state(REASON) == "moisture_low"
+    assert garden.state("binary_sensor.plant_monstera_problem") == "on"
+    # Innerhalb der Hysterese bleibt es dabei
+    await garden.sense("moisture", 21)
+    assert garden.state(STATUS) == "problem"
+    await garden.sense("moisture", 22)
+    assert garden.state(STATUS) == "ok"
+    assert garden.log(key) == ["start:moisture_low", "end:moisture_low"]
+
+
+async def test_a_lost_sensor_is_neither_good_nor_dry(garden: Garden) -> None:
+    key, sensor = await monstera(garden, 15)
+    assert garden.state(STATUS) == "problem"
+    since = garden.manager.states.of(key)["conditions"]["moisture_low"]["since"]
+    garden.hass.states.async_set(sensor, "unavailable")
+    # Kurze Aussetzer werden überbrückt
+    await garden.wait(minutes=9)
+    assert garden.state(STATUS) == "problem"
+    await garden.wait(minutes=2)
+    assert garden.state(STATUS) == "no_data" and garden.state(REASON) == "no_data"
+    assert garden.state("binary_sensor.plant_monstera_problem") == "unknown"
+    assert garden.manager.tracker.problems(key) == []
+    # Wieder da und immer noch trocken: das alte Problem läuft weiter
+    await garden.sense("moisture", 15)
+    assert garden.state(STATUS) == "problem"
+    assert garden.manager.states.of(key)["conditions"]["moisture_low"]["since"] == since
+
+
+@pytest.mark.parametrize("value", ["abc", "nan", "inf", "-5", "101", "unknown", ""])
+async def test_impossible_values_count_as_missing(garden: Garden, value: str) -> None:
+    await monstera(garden)
+    await garden.sense("moisture", value)
+    await garden.wait(minutes=11)
+    assert garden.state(STATUS) == "no_data"
+
+
+async def test_a_silent_sensor_is_lost_even_if_it_shows_a_value(garden: Garden) -> None:
+    key, _ = await monstera(garden)
+    await garden.wait(hours=23, step=timedelta(minutes=30))
+    assert garden.state(STATUS) == "ok"
+    await garden.wait(hours=2, step=timedelta(minutes=30))
+    assert garden.state(STATUS) == "no_data"
+    # Ausgefallen ist er seit seiner letzten Meldung, nicht erst seit der Entdeckung
+    assert dt_util.utcnow() - parse(garden.manager.states.of(key)["conditions"]["lost"]["since"]) == timedelta(hours=25)
+
+
+async def test_the_same_value_reported_again_is_no_silence(garden: Garden) -> None:
+    _, sensor = await monstera(garden)
+    await garden.wait(hours=30, step=timedelta(hours=1), alive=(sensor,))
+    assert garden.state(STATUS) == "ok"
+
+
+async def test_any_value_of_the_same_device_proves_life(garden: Garden) -> None:
+    """Manche Integrationen schreiben einen unveränderten Wert nicht neu."""
+    source = MockConfigEntry(domain="test")
+    source.add_to_hass(garden.hass)
+    device = dr.async_get(garden.hass).async_get_or_create(config_entry_id=source.entry_id, identifiers={("test", "topf")})
+    for name in ("moisture", "signal"):
+        er.async_get(garden.hass).async_get_or_create("sensor", "test", name, suggested_object_id=f"topf_{name}", config_entry=source, device_id=device.id)
+    await monstera(garden)
+    garden.hass.states.async_set("sensor.topf_signal", "-70")
+    await garden.wait(hours=30, step=timedelta(hours=1), alive=("sensor.topf_signal",))
+    assert garden.state(STATUS) == "ok"
+
+
+async def test_a_dead_sensor_stays_dead_after_a_restart(garden: Garden) -> None:
+    """Viele Integrationen stellen beim Start den alten Wert wieder her."""
+    _, sensor = await monstera(garden)
+    garden.hass.states.async_set(sensor, "unavailable")
+    await garden.wait(minutes=15)
+    assert garden.state(STATUS) == "no_data"
+    await garden.sense("moisture", "unknown")
+    await garden.wait(minutes=1)
+    assert await garden.hass.config_entries.async_unload(garden.entry.entry_id)
+    await garden.sense("moisture", 40)
+    assert await garden.hass.config_entries.async_setup(garden.entry.entry_id)
+    await garden.hass.async_block_till_done()
+    assert garden.state(STATUS) == "no_data"
+    await garden.wait(minutes=5, alive=(sensor,))
+    assert garden.state(STATUS) == "ok"
+
+
+async def test_a_restart_with_missing_sensors_does_not_flicker(garden: Garden) -> None:
+    _, sensor = await monstera(garden, 15)
+    assert await garden.hass.config_entries.async_unload(garden.entry.entry_id)
+    garden.hass.states.async_remove(sensor)
+    assert await garden.hass.config_entries.async_setup(garden.entry.entry_id)
+    await garden.hass.async_block_till_done()
+    assert garden.state(STATUS) == "problem"
+
+
+async def test_a_new_plant_without_a_value_is_unknown(garden: Garden) -> None:
+    await garden.plant(sensors={"moisture": "sensor.fehlt"})
+    assert garden.state(STATUS) == "unknown"
+    await garden.wait(minutes=11)
+    assert garden.state(STATUS) == "no_data"
+
+
+async def test_only_chosen_sides_are_problems(garden: Garden) -> None:
+    key, _ = await monstera(garden, 70)
+    assert garden.state(REASON) == "moisture_high"
+    rules = garden.manager.settings.house["defaults"]["rules"]
+    await garden.change(key, own={"rules": {**rules, "moisture": {"low": True, "high": False, "hours": 2}}})
+    assert garden.state(STATUS) == "ok"
+    # Auf der Kachel bleibt der Wert trotzdem gefärbt
+    assert garden.manager.view(key)["readings"]["moisture"]["is"] == "high"
+
+
+async def test_conductivity_counts_only_in_wet_soil(garden: Garden) -> None:
+    moisture, conductivity = await garden.sense("moisture", 25), await garden.sense("conductivity", 100)
+    key = await garden.plant(sensors={"moisture": moisture, "conductivity": conductivity}, limits={"moisture": [20, 60], "conductivity": [350, 2000]})
+    assert garden.state(STATUS) == "ok"
+    assert garden.manager.view(key)["readings"]["conductivity"]["is"] == "idle"
+    await garden.sense("moisture", 32)
+    assert garden.state(REASON) == "conductivity_low"
+
+
+async def test_units_are_converted(garden: Garden) -> None:
+    garden.hass.states.async_set("sensor.ec", "1.2", {"unit_of_measurement": "mS/cm"})
+    garden.hass.states.async_set("sensor.f", "68", {"unit_of_measurement": "°F"})
+    key = await garden.plant(sensors={"conductivity": "sensor.ec", "temperature": "sensor.f"})
+    readings = garden.manager.view(key)["readings"]
+    assert readings["conductivity"]["value"] == 1200 and readings["temperature"]["value"] == 20
+
+
+async def test_watering_is_recognised(garden: Garden) -> None:
+    task = {"id": "a" * 32, "kind": "water", "every": 7}
+    key, _ = await monstera(garden, 14, tasks=[task])
+    await garden.wait(hours=1)
+    await garden.sense("moisture", 35)
+    await garden.sense("moisture", 46)
+    assert garden.state(STATUS) == "ok"
+    assert garden.log(key) == ["start:moisture_low", "end:moisture_low", "watered:sensor"]
+    entry = garden.manager.log.entries(key)[-1]
+    assert (entry["data"]["from"], entry["data"]["to"]) == (14, 46)
+    assert garden.manager.states.of(key)["watered"] == dt_util.utcnow().isoformat()
+    # Die Frist im Zeitplan beginnt neu
+    assert garden.manager.tracker.tasks(key)[0]["last"] == dt_util.utcnow().isoformat()
+
+
+async def test_no_detection_when_switched_off(garden: Garden) -> None:
+    key, _ = await monstera(garden, 30, detect=False)
+    await garden.sense("moisture", 50)
+    await garden.sense("moisture", 55)
+    assert garden.manager.states.of(key)["watered"] is None
+
+
+async def test_a_wrong_detection_can_be_undone(garden: Garden) -> None:
+    key, _ = await monstera(garden, 30, tasks=[{"id": "a" * 32, "kind": "water", "every": 7}])
+    garden.manager.tracker.async_done(key, "water")
+    first = garden.manager.states.of(key)["watered"]
+    await garden.wait(hours=7)
+    await garden.sense("moisture", 45)
+    await garden.sense("moisture", 50)
+    old, new = (item["id"] for item in garden.manager.log.entries(key))
+    assert garden.manager.states.of(key)["watered"] != first
+    # Nur das letzte, sonst stimmten die Zeiten nicht mehr
+    assert not garden.manager.tracker.async_undo(key, old)
+    assert garden.manager.tracker.async_undo(key, new)
+    assert garden.manager.states.of(key)["watered"] == first
+    assert garden.manager.tracker.tasks(key)[0]["last"] == first
+
+
+async def test_pressing_watered_hides_the_problem_until_the_sensor_had_time(garden: Garden) -> None:
+    key, sensor = await monstera(garden, 14)
+    await garden.hass.services.async_call("button", "press", {"entity_id": "button.plant_monstera_watered"}, blocking=True)
+    await garden.hass.async_block_till_done()
+    assert garden.state(STATUS) == "ok"
+    await garden.wait(hours=11, step=timedelta(minutes=30), alive=(sensor,))
+    assert garden.state(STATUS) == "ok"
+    await garden.wait(hours=2, step=timedelta(minutes=30), alive=(sensor,))
+    # Immer noch trocken: beginnt von vorn
+    assert garden.state(STATUS) == "problem"
+    assert dt_util.utcnow() - parse(garden.manager.states.of(key)["conditions"]["moisture_low"]["since"]) <= timedelta(hours=1)
+
+
+async def test_battery(garden: Garden) -> None:
+    key = await garden.plant(battery=[await garden.sense("battery", 80), await garden.sense("battery", 14, "klima")])
+    assert garden.manager.view(key)["weak"] is True
+    assert garden.state(STATUS) == "ok" and garden.hass.states.get(REASON).attributes["battery_low"] is True
+    await garden.sense("battery", 20, "klima")
+    assert garden.manager.view(key)["weak"] is True, "erst 10 Punkte darüber gilt er als ersetzt"
+    await garden.sense("battery", "unavailable", "klima")
+    await garden.sense("battery", "unavailable")
+    assert garden.manager.view(key)["weak"] is True, "unbekannt ist nicht voll"
+    await garden.sense("battery", 80)
+    await garden.sense("battery", 100, "klima")
+    assert garden.manager.view(key)["weak"] is False
+
+
+async def test_a_schedule_without_sensors(garden: Garden) -> None:
+    key = await garden.plant("Efeu", tasks=[{"id": "a" * 32, "kind": "water", "every": 2}, {"id": "b" * 32, "kind": "own", "every": 5, "name": "Drehen"}])
+    assert garden.state("sensor.plant_efeu_status") == "ok"
+    # Fällig ab dem Beginn des Tages in der Schweiz, nicht erst um 12:00
+    assert garden.state("sensor.plant_efeu_next_care") == "2026-06-11T22:00:00+00:00"
+    assert garden.state("binary_sensor.plant_efeu_care_due") == "off"
+    await garden.wait(hours=36, step=timedelta(hours=1))
+    assert garden.state("binary_sensor.plant_efeu_care_due") == "on"
+    assert garden.state("sensor.plants_care_due") == "1"
+    garden.manager.tracker.async_done(key, "water")
+    await garden.hass.async_block_till_done()
+    assert garden.state("binary_sensor.plant_efeu_care_due") == "off"
+
+
+async def test_an_earlier_date_does_not_touch_a_problem(garden: Garden) -> None:
+    key, _ = await monstera(garden, 14)
+    garden.manager.tracker.async_done(key, "water", at=dt_util.utcnow() - timedelta(days=3))
+    await garden.hass.async_block_till_done()
+    assert garden.state(STATUS) == "problem"
+    assert garden.state("sensor.plant_monstera_last_watered") == "2026-06-07T10:00:00+00:00"
+
+
+async def test_everything_survives_a_restart(garden: Garden) -> None:
+    key, _ = await monstera(garden, 14, tasks=[{"id": "a" * 32, "kind": "feed", "every": 30}])
+    garden.manager.tracker.async_done(key, "feed")
+    await garden.wait(hours=1)
+    before = garden.manager.states.of(key)
+    log = garden.log(key)
+    await garden.restart()
+    assert garden.manager.states.of(key) == before
+    assert garden.log(key) == log
+
+
+async def test_a_renamed_sensor_is_followed(garden: Garden) -> None:
+    registry = er.async_get(garden.hass)
+    registry.async_get_or_create("sensor", "test", "m", suggested_object_id="topf_moisture")
+    key, _ = await monstera(garden)
+    registry.async_update_entity("sensor.topf_moisture", new_entity_id="sensor.neu")
+    garden.hass.states.async_set("sensor.neu", "15", {"unit_of_measurement": "%"})
+    await garden.hass.async_block_till_done()
+    assert garden.manager.settings.plants[key]["sensors"] == {"moisture": "sensor.neu"}
+    assert garden.state(STATUS) == "problem"

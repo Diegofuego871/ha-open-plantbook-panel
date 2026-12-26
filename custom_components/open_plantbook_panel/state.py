@@ -1,0 +1,99 @@
+"""Was sich von selbst ändert: laufende Probleme, letzter Wert, letztes Giessen, erledigte Aufgaben. Überlebt einen Neustart."""
+
+from __future__ import annotations
+
+from datetime import datetime
+import logging
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import STORE_STATE
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def parse(value: Any) -> datetime | None:
+    found = dt_util.parse_datetime(value) if isinstance(value, str) else None
+    return found if found is not None and found.tzinfo is not None else None
+
+
+def _stamp(value: Any) -> str:
+    if parse(value) is None:
+        raise vol.Invalid("invalid time")
+    return value
+
+
+WHEN = vol.Any(None, _stamp)
+NUMBER = vol.Any(int, float)
+# told: wann zuletzt gemeldet, count: wie oft. acked: jemand hat "Gegossen" oder "Erledigt" gedrückt
+CONDITION = vol.Schema(
+    {
+        vol.Required("since"): _stamp, vol.Optional("limit", default=None): vol.Any(None, NUMBER), vol.Optional("told", default=None): WHEN, vol.Optional("count", default=0): int,
+        vol.Optional("next", default=None): WHEN, vol.Optional("acked", default=None): WHEN, vol.Optional("logged", default=False): bool,
+    }
+)
+TASK = vol.Schema({vol.Required("last"): _stamp, vol.Optional("told", default=None): WHEN, vol.Optional("count", default=0): int, vol.Optional("next", default=None): WHEN})
+STATE = vol.Schema(
+    {
+        # Ein Eintrag je laufendem Problem: "<messwert>_low", "<messwert>_high", "battery", "lost"
+        vol.Optional("conditions", default=dict): {str: CONDITION},
+        # Letzter gültiger Wert je Messwert
+        vol.Optional("last", default=dict): {str: NUMBER},
+        # Seit wann ein Messwert fehlt
+        vol.Optional("gone", default=dict): {str: _stamp},
+        vol.Optional("tasks", default=dict): {str: TASK},
+        vol.Optional("watered", default=None): WHEN,
+        vol.Optional("fertilized", default=None): WHEN,
+        vol.Optional("soak", default=dict): dict,
+        # "Später erinnern": bis dann kommt für diese Pflanze nichts
+        vol.Optional("snoozed", default=None): WHEN,
+        # Wer die letzte Mitteilung bekommen hat: dort wird sie wieder entfernt
+        vol.Optional("sent_to", default=list): [str],
+    }
+)
+
+
+class States:
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._store: Store[dict[str, Any]] = Store(hass, 1, STORE_STATE)
+        self.plants: dict[str, dict[str, Any]] = {}
+        # Für das ganze Haus: die Sammelmeldung
+        self.house: dict[str, Any] = {}
+
+    async def async_load(self) -> None:
+        data = await self._store.async_load() or {}
+        for key, value in (data.get("plants") or {}).items():
+            try:
+                self.plants[key] = STATE(value)
+            except vol.Invalid:
+                _LOGGER.warning("The damaged state of one plant was dropped; it is judged anew")
+        house = data.get("house")
+        self.house = house if isinstance(house, dict) else {}
+
+    def of(self, key: str) -> dict[str, Any]:
+        return self.plants.setdefault(key, STATE({}))
+
+    @callback
+    def async_forget(self, key: str) -> None:
+        if self.plants.pop(key, None) is not None:
+            self.async_save()
+
+    def _data(self) -> dict[str, Any]:
+        return {"plants": self.plants, "house": self.house}
+
+    @callback
+    def async_save(self, delay: float = 1) -> None:
+        self._store.async_delay_save(self._data, delay)
+
+    async def async_save_now(self) -> None:
+        """Vor jedem Senden: was gemeldet wird, ist zuerst gespeichert. Stürzt Home Assistant ab, fällt eine Mitteilung aus, statt doppelt zu kommen."""
+        await self._store.async_save(self._data())
+
+
+async def async_remove(hass: HomeAssistant) -> None:
+    await Store(hass, 1, STORE_STATE).async_remove()

@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Panel-Tests
+node_modules/
+tests/panel/output/

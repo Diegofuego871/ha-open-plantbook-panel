@@ -1,7 +1,7 @@
 # Open Plantbook Panel: Regeln für die Arbeit an diesem Repository
 
 Home-Assistant-Integration `open_plantbook_panel`: Pflanzen überwachen, Arten aus OpenPlantbook, eigenes Panel, Dashboard-Karte, Mitteilungen und Erinnerungen.
-Zuerst lesen: [docs/CONCEPT.md](docs/CONCEPT.md) (Aufbau, Meldungslogik, Sicherheit, offene Entscheide).
+Zuerst lesen: [docs/CONCEPT.md](docs/CONCEPT.md) (Aufbau, Meldungslogik, Sicherheit, Entscheide).
 Verbindliche Vorlage für Aussehen, Bedienung, Aufbau, Tests und CI: [ha-vzug-panel](https://github.com/Diegofuego871/ha-vzug-panel), dort `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md` (besonders "Prüfung bei HACS") und `docs/MANUAL.de.md`.
 
 ## Sprache
@@ -41,4 +41,7 @@ Verbindliche Vorlage für Aussehen, Bedienung, Aufbau, Tests und CI: [ha-vzug-pa
 ## Prüfen
 
 Mockup: `node docs/mockups/grundlage-v1/src/build.mjs` und `node docs/mockups/grundlage-v1/src/click.mjs`.
-Integration: gibt es noch nicht. Sobald die erste Etappe steht, kommen hier die Befehle für pyflakes, pytest und Playwright hin.
+Integration, in einer Umgebung mit `requirements_test.txt` und Python 3.14:
+`python -m pyflakes custom_components/open_plantbook_panel/*.py tests/*.py`
+`python -m pytest -q -n auto`
+hassfest und HACS laufen in GitHub Actions (`validate.yml`).

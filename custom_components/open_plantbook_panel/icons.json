@@ -1,0 +1,94 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "care_due": {
+        "default": "mdi:calendar-check"
+      }
+    },
+    "button": {
+      "fertilized": {
+        "default": "mdi:bottle-tonic-plus"
+      },
+      "watered": {
+        "default": "mdi:watering-can"
+      }
+    },
+    "number": {
+      "moisture_min": {
+        "default": "mdi:water-percent"
+      },
+      "moisture_max": {
+        "default": "mdi:water-percent"
+      },
+      "conductivity_min": {
+        "default": "mdi:flash"
+      },
+      "conductivity_max": {
+        "default": "mdi:flash"
+      },
+      "soil_temperature_min": {
+        "default": "mdi:thermometer-lines"
+      },
+      "soil_temperature_max": {
+        "default": "mdi:thermometer-lines"
+      },
+      "temperature_min": {
+        "default": "mdi:thermometer"
+      },
+      "temperature_max": {
+        "default": "mdi:thermometer"
+      },
+      "humidity_min": {
+        "default": "mdi:cloud-percent"
+      },
+      "humidity_max": {
+        "default": "mdi:cloud-percent"
+      },
+      "illuminance_min": {
+        "default": "mdi:white-balance-sunny"
+      },
+      "illuminance_max": {
+        "default": "mdi:white-balance-sunny"
+      },
+      "co2_min": {
+        "default": "mdi:molecule-co2"
+      },
+      "co2_max": {
+        "default": "mdi:molecule-co2"
+      }
+    },
+    "sensor": {
+      "card": {
+        "default": "mdi:card-text"
+      },
+      "care_due": {
+        "default": "mdi:calendar-check"
+      },
+      "last_fertilized": {
+        "default": "mdi:bottle-tonic-plus"
+      },
+      "last_watered": {
+        "default": "mdi:watering-can"
+      },
+      "next_care": {
+        "default": "mdi:calendar-clock"
+      },
+      "no_data": {
+        "default": "mdi:access-point-off"
+      },
+      "problems": {
+        "default": "mdi:flower-outline"
+      },
+      "reason": {
+        "default": "mdi:help-circle-outline"
+      },
+      "status": {
+        "default": "mdi:leaf",
+        "state": {
+          "problem": "mdi:leaf-off",
+          "no_data": "mdi:access-point-off"
+        }
+      }
+    }
+  }
+}

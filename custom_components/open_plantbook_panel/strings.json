@@ -1,0 +1,134 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Open Plantbook Panel",
+        "description": "You set up plants, sensors and notifications afterwards in the \"Plants\" panel in the sidebar."
+      }
+    }
+  },
+  "device": {
+    "house": {
+      "name": "Plants"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "care_due": {
+        "name": "Care due"
+      },
+      "problem": {
+        "name": "Problem"
+      }
+    },
+    "button": {
+      "fertilized": {
+        "name": "Fertilised"
+      },
+      "watered": {
+        "name": "Watered"
+      }
+    },
+    "number": {
+      "moisture_min": {
+        "name": "Soil moisture minimum"
+      },
+      "moisture_max": {
+        "name": "Soil moisture maximum"
+      },
+      "conductivity_min": {
+        "name": "Conductivity minimum"
+      },
+      "conductivity_max": {
+        "name": "Conductivity maximum"
+      },
+      "soil_temperature_min": {
+        "name": "Soil temperature minimum"
+      },
+      "soil_temperature_max": {
+        "name": "Soil temperature maximum"
+      },
+      "temperature_min": {
+        "name": "Temperature minimum"
+      },
+      "temperature_max": {
+        "name": "Temperature maximum"
+      },
+      "humidity_min": {
+        "name": "Humidity minimum"
+      },
+      "humidity_max": {
+        "name": "Humidity maximum"
+      },
+      "illuminance_min": {
+        "name": "Illuminance minimum"
+      },
+      "illuminance_max": {
+        "name": "Illuminance maximum"
+      },
+      "co2_min": {
+        "name": "CO₂ minimum"
+      },
+      "co2_max": {
+        "name": "CO₂ maximum"
+      }
+    },
+    "sensor": {
+      "card": {
+        "name": "Card"
+      },
+      "care_due": {
+        "name": "Care due"
+      },
+      "last_fertilized": {
+        "name": "Last fertilised"
+      },
+      "last_watered": {
+        "name": "Last watered"
+      },
+      "next_care": {
+        "name": "Next task"
+      },
+      "no_data": {
+        "name": "Without data"
+      },
+      "problems": {
+        "name": "With a problem"
+      },
+      "reason": {
+        "name": "Reason",
+        "state": {
+          "none": "None",
+          "moisture_low": "Too dry",
+          "moisture_high": "Too wet",
+          "conductivity_low": "Low on nutrients",
+          "conductivity_high": "Too much fertiliser",
+          "soil_temperature_low": "Soil too cold",
+          "soil_temperature_high": "Soil too warm",
+          "temperature_low": "Too cold",
+          "temperature_high": "Too warm",
+          "humidity_low": "Air too dry",
+          "humidity_high": "Air too humid",
+          "illuminance_low": "Too dark",
+          "illuminance_high": "Too bright",
+          "co2_low": "CO₂ too low",
+          "co2_high": "CO₂ too high",
+          "no_data": "No data"
+        }
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "All good",
+          "problem": "Problem",
+          "no_data": "No data"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "limits_crossed": {
+      "message": "The minimum must be below the maximum."
+    }
+  }
+}

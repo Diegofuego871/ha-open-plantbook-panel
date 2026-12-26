@@ -1,0 +1,180 @@
+"""Hält Einstellungen, Beurteilung und Protokoll zusammen, führt die Geräte nach und benachrichtigt offene Panels."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar, device_registry as dr
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+
+from .const import DOMAIN, SIGNAL_CHANGED, SIGNAL_SYNC
+from .log import Log
+from .settings import Settings
+from .state import States
+from .tracker import Tracker
+
+HOUSE = "house"
+
+
+class Manager:
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, version: str) -> None:
+        self.hass, self.entry, self.version = hass, entry, version
+        self.settings, self.states, self.log = Settings(hass), States(hass), Log(hass)
+        self.tracker = Tracker(hass, self.settings, self.states, self.log, self.async_changed)
+        self._panels: set[Callable[[dict[str, Any]], None]] = set()
+        self._unsubs: list[CALLBACK_TYPE] = []
+        self._scheduled = False
+
+    async def async_start(self) -> None:
+        await self.settings.async_load()
+        await self.states.async_load()
+        await self.log.async_load()
+        self._sync_devices()
+        self._unsubs = [self.settings.async_listen(self._on_settings), self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._on_device)]
+        self.tracker.async_start()
+
+    async def async_stop(self) -> None:
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs = []
+        self.tracker.async_stop()
+        await self.states.async_save_now()
+        await self.log.async_stop()
+
+    # ----- Geräte -----
+
+    def device(self, key: str) -> dr.DeviceEntry | None:
+        return dr.async_get(self.hass).async_get_device_by_identifier((DOMAIN, key), self.entry.entry_id)
+
+    @callback
+    def _sync_devices(self) -> None:
+        """Ein Gerät je Pflanze, dazu eines für das ganze Haus. Geräte entfernter Pflanzen verschwinden samt ihren Entitäten."""
+        registry, plants = dr.async_get(self.hass), self.settings.plants
+        registry.async_get_or_create(config_entry_id=self.entry.entry_id, identifiers={(DOMAIN, HOUSE)}, translation_key=HOUSE, entry_type=dr.DeviceEntryType.SERVICE)
+        for key, plant in plants.items():
+            model = plant["species"]["latin"] if plant["species"] else None
+            registry.async_get_or_create(config_entry_id=self.entry.entry_id, identifiers={(DOMAIN, key)}, name=plant["name"], model=model)
+        for device in dr.async_entries_for_config_entry(registry, self.entry.entry_id):
+            if not {identifier[1] for identifier in device.identifiers if identifier[0] == DOMAIN} & {HOUSE, *plants}:
+                registry.async_remove_device(device.id)
+            elif device.name_by_user:
+                self._adopt_name(device)
+
+    @callback
+    def _on_device(self, event: Event) -> None:
+        if event.data["action"] != "update":
+            return
+        device = dr.async_get(self.hass).async_get(event.data["device_id"])
+        if device is None or self.key_of(device) not in self.settings.plants:
+            return
+        if device.name_by_user:
+            self._adopt_name(device)
+        self.async_changed()
+
+    @staticmethod
+    def key_of(device: dr.DeviceEntry) -> str | None:
+        return next((identifier[1] for identifier in device.identifiers if identifier[0] == DOMAIN), None)
+
+    @callback
+    def _adopt_name(self, device: dr.DeviceEntry) -> None:
+        """In Home Assistant umbenannt: der Name gilt auch im Panel und in Mitteilungen. Danach gibt es wieder nur einen."""
+        key, name = self.key_of(device), (device.name_by_user or "").strip()[:60].strip()
+        if key not in self.settings.plants or not name:
+            return
+
+        async def adopt() -> None:
+            if key in self.settings.plants:
+                await self.settings.async_change(key, lambda plant: plant.update(name=name))
+                dr.async_get(self.hass).async_update_device(device.id, name_by_user=None)
+
+        self.hass.async_create_task(adopt())
+
+    @callback
+    def async_set_area(self, key: str, area_id: str | None) -> None:
+        if (device := self.device(key)) and device.area_id != area_id:
+            dr.async_get(self.hass).async_update_device(device.id, area_id=area_id)
+
+    def area(self, key: str) -> ar.AreaEntry | None:
+        device = self.device(key)
+        return ar.async_get(self.hass).async_get_area(device.area_id) if device and device.area_id else None
+
+    async def async_remove_plant(self, key: str) -> None:
+        await self.settings.async_remove_plant(key)
+        self.states.async_forget(key)
+        self.log.async_forget(key)
+
+    # ----- Stand -----
+
+    @callback
+    def _on_settings(self) -> None:
+        self._sync_devices()
+        self.tracker.async_follow()
+        async_dispatcher_send(self.hass, SIGNAL_SYNC)
+        self.async_changed()
+
+    @callback
+    def async_subscribe(self, send: Callable[[dict[str, Any]], None]) -> Callable[[], None]:
+        self._panels.add(send)
+        return lambda: self._panels.discard(send)
+
+    @callback
+    def async_changed(self) -> None:
+        """Mehrere Änderungen im selben Durchlauf ergeben eine Nachricht."""
+        if not self._scheduled:
+            self._scheduled = True
+            self.hass.loop.call_soon(self._publish)
+
+    @callback
+    def _publish(self) -> None:
+        self._scheduled = False
+        if not self._unsubs:
+            return  # inzwischen entladen
+        async_dispatcher_send(self.hass, SIGNAL_CHANGED)
+        if self._panels:
+            data = self.snapshot()
+            for send in list(self._panels):
+                send(data)
+
+    @callback
+    def view(self, key: str) -> dict[str, Any]:
+        """Was Kachel und Karte zeigen. Jeder Benutzer kann es lesen: darum eine feste Auswahl, ohne Empfänger und Regeln."""
+        plant, state, tracker, area = self.settings.plants[key], self.states.of(key), self.tracker, self.area(key)
+        species = plant["species"]
+        return {
+            "id": key,
+            "name": plant["name"],
+            "area_id": area.id if area else None,
+            "area": area.name if area else None,
+            "species": {name: value for name, value in species.items() if name != "limits"} if species else None,
+            "picture": plant["picture"],
+            "show": plant["show"],
+            "readings": tracker.readings.get(key, {}),
+            "battery": tracker.batteries.get(key, []),
+            "weak": "battery" in state["conditions"],
+            "status": tracker.status(key),
+            "problems": tracker.problems(key),
+            "lost": tracker.lost(key),
+            "tasks": tracker.tasks(key),
+            "watered": state["watered"],
+            "fertilized": state["fertilized"],
+        }
+
+    @callback
+    def snapshot(self) -> dict[str, Any]:
+        order = self.settings.order
+        keys = sorted(self.settings.plants, key=lambda key: order.index(key) if key in order else len(order))
+        return {
+            "plants": [{**self.view(key), "options": self.settings.plants[key]} for key in keys],
+            "groups": self.settings.groups,
+            "house": self.settings.house,
+            "version": self.version,
+            "admin": True,
+        }
+
+    @staticmethod
+    def for_everyone(snapshot: dict[str, Any]) -> dict[str, Any]:
+        """Der Stand für Benutzer ohne Administratorrechte: nur Kacheln, keine Empfänger, Gruppen, Regeln oder Zeiten."""
+        return {"plants": [{name: value for name, value in plant.items() if name != "options"} for plant in snapshot["plants"]], "version": snapshot["version"], "admin": False}

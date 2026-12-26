@@ -1,21 +1,21 @@
 # Konzept
 
-Stand 2026-12-26. Noch nichts ist gebaut. "Offen" heisst: der Nutzer hat noch nicht entschieden. "Annahme" heisst: begründet, aber nicht belegt.
+Stand 2026-12-26. "Annahme" heisst: begründet, aber nicht belegt.
 Mockup zum Ausprobieren: [mockups/grundlage-v1](mockups/grundlage-v1/README.md).
 
 ## Ziel
 
 Eine Installation statt drei. Sie ersetzt Plant Monitor (mit Flower Card) und die OpenPlantbook-Integration, kann aber daneben laufen. Einrichten ohne YAML.
 
-## Offene Entscheide
+## Entscheide (2026-12-26)
 
-| Nr. | Frage | Empfehlung | Warum |
-|---|---|---|---|
-| 1 | Varianten im Mockup (sechs Themen) | überall A | [README des Mockups](mockups/grundlage-v1/README.md) |
-| 2 | "Mindestens so viel wie heute" widerspricht "nicht in Version 1" bei Lichtsumme (DLI) und Upload von Messwerten | Version 1.0 ohne beide, direkt danach 1.1 mit DLI, 1.2 mit Upload | Beide hängen nicht an der Oberfläche. Wer sie heute braucht, lässt den Plant Monitor bis dahin weiterlaufen |
-| 3 | Dürfen Benutzer ohne Administratorrechte im Panel "Gegossen" drücken? | vorerst nein | Deine Regel lautet: ändern nur Administratoren. Der Knopf in der Mitteilung geht für jeden Empfänger, die Knopf-Entität und die Karte folgen den Rechten von Home Assistant |
-| 4 | Bilder von OpenPlantbook: direkt laden oder auf Home Assistant kopieren? | direkt laden | Beim direkten Laden sieht deren Bildserver die IP-Adresse des Browsers oder Telefons. Eine Kopie vermeidet das, erlaubt ist sie aber nirgends ausdrücklich |
-| 5 | Name "Open Plantbook Panel" | behalten, mit Hinweis "inoffizielles Projekt" | Siehe "Nutzungsbedingungen" |
+| Thema | Entscheid | Von |
+|---|---|---|
+| Varianten im Mockup | überall A, "Sensoren und Grenzwerte" B (getrennt) | Nutzer |
+| Lichtsumme (DLI), VPD, Vorhersage, Upload | nicht in 1.0. DLI, VPD und Vorhersage in 1.1, Upload in 1.2 | Empfehlung, Nutzer hat nicht widersprochen |
+| "Gegossen" im Panel | nur Administratoren. Der Knopf in der Mitteilung geht für jeden Empfänger, die Knopf-Entität folgt den Rechten von Home Assistant | ebenso |
+| Bilder von OpenPlantbook | direkt laden, nicht kopieren. Deren Bildserver sieht dabei die IP-Adresse des Browsers oder Telefons | ebenso |
+| Name "Open Plantbook Panel" | behalten, mit Hinweis "inoffizielles Projekt" | ebenso |
 
 ## Aufbau
 
@@ -29,7 +29,9 @@ Verworfen: ein Eintrag oder Untereintrag je Pflanze. Beides führt Einstellungen
 | `settings.py` | Pflanzen, Gruppen, Standardwerte, Anzeige: Schema, Speicher, Vererbung |
 | `readings.py` | Messwerte lesen, Einheiten umrechnen, Ausfall erkennen |
 | `judge.py` | Beurteilen: Grenzwert, Hysterese, Dauer, Giessen erkennen. Ohne Home Assistant testbar |
-| `manager.py` | Verbindet alles, Stand für offene Panels |
+| `state.py` | Laufzeitstand: Probleme, Erledigungen, Ausfälle. Getrennt von den Einstellungen |
+| `tracker.py` | Verfolgt jede Pflanze: Probleme mit Beginn, Ausfall, Giessen, Aufgaben |
+| `manager.py` | Verbindet alles, führt Geräte nach, Stand für offene Panels |
 | `book.py` | OpenPlantbook: Hülle um das SDK, Zwischenspeicher, Kontingent |
 | `pictures.py` | Eigene Bilder prüfen, verkleinern, ausliefern |
 | `entity.py`, `sensor.py`, `binary_sensor.py`, `number.py`, `button.py`, `todo.py` | Entitäten |
@@ -55,7 +57,8 @@ Meldung   je Pflanze und Grund: Zustand, seit wann, gemeldet am, Anzahl, nächst
 
 - **Messwerte:** Bodenfeuchte, Leitfähigkeit, Bodentemperatur, Temperatur, Luftfeuchte, Helligkeit, CO₂. Alle freiwillig.
 - **Sensor wählen:** Jeder Messwert hat seine eigene Auswahl. "Aus Gerät übernehmen" gibt es getrennt für "Erde" und "Raumklima" und füllt nur vor. Fehlt einem Sensor die passende Geräteklasse, zeigt "Alle anzeigen" ihn trotzdem.
-- **Umbenannte Entität:** Gespeichert wird die Kennung aus der Registry, nicht die Entity-ID.
+- **Umbenannte Entität:** Gespeichert wird die Entity-ID, denn Sensoren aus YAML haben keine Kennung in der Registry. Umbenennungen führt die Integration nach.
+- **Name und Bereich** stehen am Gerät. Wird es in Home Assistant umbenannt, übernimmt das Panel den Namen. Entity-IDs bleiben.
 - **Karte:** Übernimmt die Anzeige aus dem Panel oder hat eine eigene Auswahl je Karte.
 
 ### Vererbung
@@ -92,7 +95,7 @@ gut ──Grenze verletzt──> wartet ──Dauer um──> gemeldet ──wie
 
 - **Status und Mitteilung sind zweierlei.** Der Status wechselt sofort mit dem Grenzwert, die Mitteilung kommt erst nach der eingestellten Dauer. Was unter "Wann melden" nicht gewählt ist, gilt auch nicht als Problem, wird auf der Karte aber gefärbt.
 - **Hysterese:** Zurück auf "gut" erst, wenn der Wert die Grenze deutlich hinter sich hat: 5 % der Spanne zwischen Minimum und Maximum, bei Bodenfeuchte mindestens 2 Punkte, bei Temperatur mindestens 0.5 °C. Gilt auch, solange erst gewartet wird.
-- **Ausfall:** `unavailable`, `unknown`, kein Zahlenwert, unmöglicher Wert oder 24 Stunden ohne neue Meldung des Geräts. Dann friert die Beurteilung ein: kein "gut", kein "zu trocken", keine Erinnerung zu diesem Messwert. Status `no_data`, sofern kein anderer Messwert ein Problem hat. Nach der eingestellten Dauer (ab Werk 12 Stunden) kommt eine eigene Mitteilung. Verglichen wird `last_reported`, nicht `last_changed`: Ein gleichbleibender Wert ist kein Ausfall.
+- **Ausfall:** `unavailable`, `unknown`, kein Zahlenwert, unmöglicher Wert oder 24 Stunden ohne neue Meldung des Geräts. Aussetzer unter 10 Minuten werden überbrückt. Danach friert die Beurteilung ein: kein "gut", kein "zu trocken", keine Erinnerung zu diesem Messwert. Status `no_data`, sofern kein anderer Messwert ein Problem hat. Nach der eingestellten Dauer (ab Werk 12 Stunden) kommt eine eigene Mitteilung. Verglichen wird `last_reported`, nicht `last_changed`: Ein gleichbleibender Wert ist kein Ausfall.
 - **Akku:** eigene Mitteilung unter dem Grenzwert (ab Werk 15 %), einmal, bis der Akku wieder mindestens 10 Punkte darüber liegt.
 - **Leitfähigkeit** hängt von der Feuchte ab und sinkt in trockener Erde. Sie wird nur beurteilt, wenn die Bodenfeuchte mindestens 10 Punkte über dem Minimum liegt.
 
@@ -125,7 +128,7 @@ Der höhere Wert muss sich mit einer zweiten Meldung oder nach 10 Minuten bestä
 3. Vor dem Senden wird neu geprüft: Was sich erledigt hat, fällt weg.
 4. Ab zwei Pflanzen je Empfänger eine Sammelmeldung mit "Alle erledigt" und "Später erinnern". Wird eine Pflanze erledigt, wird die Sammelmeldung nachgeführt. Abschaltbar.
 5. **Nichts doppelt:** Zuerst wird gespeichert, dann gesendet. Bricht Home Assistant dazwischen ab, fällt diese eine Mitteilung aus, die nächste Erinnerung kommt trotzdem. Wiederholt wird nur bei einem eindeutigen Fehler, nicht bei Zeitüberschreitung.
-6. Nach dem Start wartet die Beurteilung, bis die Sensoren da sind.
+6. Nach dem Start gilt bis 10 Minuten lang der letzte bekannte Stand. Ein Sensor, der schon vorher ausgefallen war, zählt erst wieder, wenn sich sein Wert ändert oder er sich später erneut meldet: Viele Integrationen stellen beim Start nur den alten Wert wieder her.
 
 ### Empfänger
 
@@ -215,11 +218,11 @@ Quelle: README der drei Projekte, nur Funktionsumfang.
 | Zähler über das ganze Haus, Pflegetipps, Namen in der eigenen Sprache | Version 1 |
 | Eigene Auslöser und Bedingungen in Automationen | über die Entitäten möglich, eigene Auslöser später |
 | Dampfdruckdefizit (VPD), Vorhersage der nächsten Bewässerung | 1.1 |
-| Lichtsumme (DLI) | 1.1, siehe offener Entscheid 2 |
-| Messwerte zu OpenPlantbook hochladen | 1.2, siehe offener Entscheid 2 |
+| Lichtsumme (DLI) | 1.1, siehe Entscheide |
+| Messwerte zu OpenPlantbook hochladen | 1.2, siehe Entscheide |
 | Neu: Mitteilungen ohne YAML mit Empfängern, Gruppen, Zeiten, Knöpfen, Sammelmeldung | Version 1 |
 
-## Etappen nach der Freigabe
+## Etappen
 
 1. Pflanzen und Sensoren: Speicher, Beurteilung, Entitäten, Konfigurationsdialog, CI.
 2. Panel und Karte: Übersicht, Detail, Einstellungen, Anzeige, eigene Bilder.

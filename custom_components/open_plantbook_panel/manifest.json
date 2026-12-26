@@ -1,0 +1,16 @@
+{
+  "domain": "open_plantbook_panel",
+  "name": "Open Plantbook Panel",
+  "codeowners": [
+    "@Diegofuego871"
+  ],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/Diegofuego871/ha-open-plantbook-panel",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Diegofuego871/ha-open-plantbook-panel/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

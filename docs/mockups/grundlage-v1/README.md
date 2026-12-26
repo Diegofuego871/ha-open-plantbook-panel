@@ -2,6 +2,8 @@
 
 Stand 2026-12-26, alle Daten erfunden. [mockup.html](mockup.html) ist eine einzige Datei ohne Netzzugriff: herunterladen und im Browser öffnen. Unten rechts schaltet "Mockup: Varianten" alle Varianten um, dazu hell und dunkel, "Kein Konto", "Kontingent aufgebraucht" und den leeren Anfang.
 
+**Entscheid (2026-12-26):** überall A, "Sensoren und Grenzwerte" B.
+
 | Thema | Varianten | Empfehlung | Warum |
 |---|---|---|---|
 | Kachel | A Ring um das Bild, B grosses Foto, C Foto links | A | Ring wie im V-ZUG Panel, Bodenfeuchte und guter Bereich auf einen Blick. B ist am schönsten bei wenigen Pflanzen, braucht aber am meisten Höhe. C wird am Telefon eng |
