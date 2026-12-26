@@ -12,6 +12,9 @@
 ### Behoben
 
 - Das Feld zum Hochladen eines eigenen Bildes ist wieder sichtbar.
+- Auf iPhone, iPad und Mac zeichnet sich die Linie der Grafik mit dem Punkt. Vorher stand sie sofort da.
+- In Safari konnte das Panel leer bleiben, je nachdem, in welcher Reihenfolge die Dateien ankamen.
+- Fotos vom Telefon werden vor dem Senden auf dem Gerät verkleinert. HEIC und Fotos über 15 MB gehen, wenn das Gerät sie lesen kann.
 
 ## [0.2.0] - 2026-12-26
 

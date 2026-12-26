@@ -137,6 +137,8 @@ export function chart(ctx, k, points, limits, days, drops = []) {
     const x = (at) => L + ((Math.max(start, at) - start) / (end - start)) * (W - L - R);
     const y = (v) => 10 + (1 - (v - y0) / (y1 - y0)) * (H - B - 10);
     const shown = thin(points, (W - L - R) * 2);
+    if (shown.at(-1) !== points.at(-1)) shown.push(points.at(-1)); // die Linie endet beim jetzigen Wert
+    const drawn = shown.filter((p) => p.y !== null);
     let path = "";
     let pen = "M";
     for (const p of shown) { if (p.y === null) { pen = "M"; continue; } path += `${pen}${x(p.at).toFixed(1)} ${y(ctx.shown(k, p.y)).toFixed(1)}`; pen = "L"; }
@@ -157,17 +159,18 @@ export function chart(ctx, k, points, limits, days, drops = []) {
       cross.innerHTML = `<line class="pb-cross" x1="${px}" x2="${px}" y1="10" y2="${H - B}"/><circle class="pb-end2" cx="${px}" cy="${y(ctx.shown(k, near.y))}" r="5"/>`;
       showTip({ wrap, tip }, px, ctx.value(k, near.y), days > 60 ? ctx.date(near.at, { day: "numeric", month: "short", year: "numeric" }) : ctx.when(near.at));
     };
-    const last = known.at(-1);
+    const last = drawn.at(-1);
     return (part) => {
       const now = start + (end - start) * part;
-      reveal.style.width = `${part === 1 ? W : x(now)}px`;
+      // Als Attribut: über den Stil beachtet Safari die Breite eines inneren <svg> nicht, die ganze Linie stünde sofort da
+      reveal.setAttribute("width", part === 1 ? W : x(now));
       // Der Punkt sitzt auf der Linie, auch zwischen zwei Messwerten
-      const next = known.findIndex((p) => p.at >= now);
-      const [a, b] = part === 1 || next < 0 ? [last, last] : [known[Math.max(0, next - 1)], known[next]];
+      const next = drawn.findIndex((p) => p.at >= now);
+      const [a, b] = part === 1 || next < 0 ? [last, last] : [drawn[Math.max(0, next - 1)], drawn[next]];
       const value = a === b || b.at === a.at ? b.y : a.y + (b.y - a.y) * ((now - a.at) / (b.at - a.at));
       dot.setAttribute("cx", x(a === b ? b.at : now));
       dot.setAttribute("cy", y(ctx.shown(k, value)));
-      dot.style.opacity = part && (part === 1 || now >= known[0].at) ? 1 : 0;
+      dot.style.opacity = part && (part === 1 || now >= drawn[0].at) ? 1 : 0;
       marks.forEach((el, i) => el.classList.toggle("pb-in", inside[i] <= now));
     };
   });

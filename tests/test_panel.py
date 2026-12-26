@@ -77,6 +77,22 @@ def test_preload_list_is_complete() -> None:
     assert set(re.findall(r'"([\w-]+)"', listed[1])) == {f.stem for f in PANEL.glob("*.js")} - {"entry", "frame", "card", "card-editor", "window"}
 
 
+def test_modules_start_after_what_they_import() -> None:
+    """startTo() startet die Module in dieser Reihenfolge, sonst bliebe das Panel in Safari manchmal leer. Was erst später geladen wird, steht nicht am Zeilenanfang."""
+    listed = re.search(r"MODULES = \[(.*?)\]", (PANEL / "frame.js").read_text(encoding="utf-8"), re.S)
+    assert listed
+    names = re.findall(r'"([\w-]+)"', listed[1])
+    for at, name in enumerate(names):
+        text = (PANEL / f"{name}.js").read_text(encoding="utf-8")
+        needs = set()
+        for start in re.findall(r"^const [\[{].*? = await (?:import|Promise\.all)\(.*?;$", text, re.M | re.S):
+            needs |= set(re.findall(r"\./([\w-]+)\.js", start)) | set(re.findall(r'"([\w-]+)"', start))
+        assert needs <= set(names[:at]), name
+    for name in ("entry", "card", "card-editor", "window"):
+        text = (PANEL / f"{name}.js").read_text(encoding="utf-8")
+        assert "startTo(" in text and "Promise.all(" not in text, name
+
+
 def test_every_theme_variable_is_used() -> None:
     """Was frame.js von Home Assistant ins Dokument des Panels überträgt, kommt dort auch vor."""
     listed = re.search(r"THEME_VARS = \[(.*?)\]", (PANEL / "frame.js").read_text(encoding="utf-8"), re.S)

@@ -12,6 +12,9 @@
 ### Fixed
 
 - The field for uploading your own picture is visible again.
+- On iPhone, iPad and Mac the line of the chart draws itself together with the dot. Before, it was there at once.
+- The panel could stay empty in Safari, depending on the order in which its files arrived.
+- Photos from the phone are reduced on the device before they are sent. HEIC and photos over 15 MB work if the device can read them.
 
 ## [0.2.0] - 2026-12-26
 

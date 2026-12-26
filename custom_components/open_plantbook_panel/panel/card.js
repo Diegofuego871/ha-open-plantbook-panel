@@ -6,7 +6,7 @@ const { translate } = await import(`./strings.js${V}`);
 
 // Home Assistant lädt dieses Modul auf jeder Seite: den Rest erst, wenn eine Karte zu sehen ist
 let parts;
-const load = () => (parts ||= Promise.all(["styles", "tiles", "metrics"].map((name) => import(`./${name}.js${V}`))).then(([{ STYLES }, { createTile, reallyWatered }, { localContext }]) => ({ STYLES, createTile, reallyWatered, localContext })).catch(() => { parts = null; }));
+const load = () => (parts ||= import(`./frame.js${V}`).then(({ startTo }) => startTo("tiles", V)).then(({ styles: { STYLES }, tiles: { createTile, reallyWatered }, metrics: { localContext } }) => ({ STYLES, createTile, reallyWatered, localContext })).catch(() => { parts = null; }));
 const say = (hass, key) => translate(hass?.locale?.language || hass?.language || "en", key);
 
 const PLATFORM = "open_plantbook_panel";

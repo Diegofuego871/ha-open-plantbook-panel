@@ -13,7 +13,7 @@ for (const mobile of devices) {
   check("Öffnet mit der Statistik", (await tab("Statistik").getAttribute("aria-selected")) === "true" && (await dialog.getByRole("radio", { name: "Bodenfeuchte" }).getAttribute("aria-checked")) === "true");
   const reveal = dialog.locator(".pb-reveal");
   await reveal.waitFor({ state: "attached" });
-  const wide = () => reveal.evaluate((el) => parseFloat(el.style.width));
+  const wide = () => reveal.evaluate((el) => Number(el.getAttribute("width")));
   const widths = [];
   for (let i = 0; i < 8; i += 1) { widths.push(await wide()); await page.waitForTimeout(60); }
   const full = await dialog.locator(".pb-chartbox").first().evaluate((el) => el.clientWidth);
@@ -179,7 +179,7 @@ for (const mobile of devices) {
   const curve = calm.frame.getByRole("dialog").locator(".pb-reveal");
   await curve.waitFor({ state: "attached" });
   const drawn = [];
-  for (let i = 0; i < 8; i += 1) { drawn.push(await curve.evaluate((el) => parseFloat(el.style.width) / el.closest(".pb-chartbox").clientWidth)); await calm.page.waitForTimeout(60); }
+  for (let i = 0; i < 8; i += 1) { drawn.push(await curve.evaluate((el) => Number(el.getAttribute("width")) / el.closest(".pb-chartbox").clientWidth)); await calm.page.waitForTimeout(60); }
   check("Bewegung reduziert: die Kurve zeichnet sich trotzdem", (await calm.page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) && drawn[0] < 0.9 && drawn.at(-1) > drawn[0], JSON.stringify(drawn));
   await calm.ctx.close();
 }

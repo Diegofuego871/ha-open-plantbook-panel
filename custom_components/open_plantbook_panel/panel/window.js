@@ -2,7 +2,8 @@
 // Administratoren, und der Server prüft jeden Befehl selbst.
 // Es hängt am Dokument statt an der Karte: sonst schlösse es sich, wenn Home Assistant die Karte neu zeichnet, und jeder Tipp darin träfe auch die Karte.
 const V = new URL(import.meta.url).search;
-const [{ STYLES }, { panelContext }, { openDetail }] = await Promise.all(["styles", "context", "detail"].map((name) => import(`./${name}.js${V}`)));
+const { startTo } = await import(`./frame.js${V}`);
+const { styles: { STYLES }, context: { panelContext }, detail: { openDetail } } = await startTo("detail", V);
 
 export async function openWindow(hass, plantId) {
   const host = document.createElement("div");
@@ -34,8 +35,6 @@ export async function openWindow(hass, plantId) {
     dialog = await openDetail(ctx, plantId, { onClose: end });
   });
   if (!dialog) return void setTimeout(end, 8000); // so lange steht der Hinweis auf den Fehler
-  // Damit das Zahnrad sofort öffnet
-  if (data.admin) import(`./settings-dialog.js${V}`).catch(() => {});
   // Zurück oder eine andere Seite: das Fenster gehört zu diesem Dashboard
   window.addEventListener("popstate", end);
   window.addEventListener("location-changed", end);

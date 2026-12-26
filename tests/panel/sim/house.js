@@ -292,6 +292,7 @@ export class House {
       async callService(domain, service, data) { house.calls.push({ type: "service", service: `${domain}.${service}`, ...data }); if (house.fail.service) throw { code: "unauthorized" }; },
       async fetchWithAuth(path, init) {
         house.calls.push({ type: "fetch", path, method: init?.method, size: init?.body?.size });
+        house.sent = init?.body;
         const error = house.fail.fetch;
         return new Response(JSON.stringify(error ? { error } : { file: hex("9") }), { status: error ? 400 : 200 });
       },

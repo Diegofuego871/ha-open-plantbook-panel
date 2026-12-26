@@ -1,5 +1,11 @@
 // Einstellungen einer Pflanze: Anzeige mit Vorschau, Sensoren und Grenzwerte, Bild, Art, Erinnerungen, Speichern
+import { crc32, deflateSync } from "node:zlib";
 import { calls, check, devices, done, launch, open, overflow, outDir, tooSmall } from "../lib.mjs";
+
+// Ein grosses Foto: unverdichtet, damit es über der Grenze des Servers liegt
+const part = (kind, data) => { const body = Buffer.concat([Buffer.from(kind), data]); const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)]; size.writeUInt32BE(data.length); sum.writeUInt32BE(crc32(body)); return Buffer.concat([size, body, sum]); };
+const photo = (width, height) => { const head = Buffer.alloc(13); head.writeUInt32BE(width); head.writeUInt32BE(height, 4); head.set([8, 2], 8); return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), part("IHDR", head), part("IDAT", deflateSync(Buffer.alloc((width * 3 + 1) * height), { level: 0 })), part("IEND", Buffer.alloc(0))]); };
+const big = { name: "gross.png", mimeType: "image/png", buffer: photo(3000, 2000) };
 
 const browser = await launch();
 for (const mobile of devices) {
@@ -96,7 +102,16 @@ for (const mobile of devices) {
   await page.evaluate(() => { window.__server.fail.fetch = null; });
   await top.locator('[data-key="file"]').setInputFiles(image);
   await top.locator(".pb-crop img").waitFor();
+  check("Was das Gerät nicht lesen kann, geht unverändert an den Server", (await page.evaluate(() => window.__server.sent.size)) === 1);
   await fits("Bild");
+  await page.screenshot({ path: `${outDir}picture-${mobile ? "mobile" : "desktop"}.png` });
+  // Fotos vom Telefon: umwandeln und verkleinern, bevor sie gesendet werden. So gehen auch HEIC und mehr als 15 MB
+  await page.evaluate(() => { window.__server.sent = null; });
+  await top.locator('[data-key="file"]').setInputFiles(big);
+  await page.waitForFunction(() => window.__server.sent, null, { timeout: 8000 }).catch(() => {});
+  const got = await page.evaluate(async () => { const blob = window.__server.sent; if (!blob) return null; const { width, height } = await createImageBitmap(blob); return [blob.type, width, height, blob.size < 1e6].join(); });
+  check("Grosses Foto geht verkleinert als JPEG hinaus", got === "image/jpeg,1600,1067,true", String(got));
+  check("Dasselbe Foto lässt sich nochmals wählen", (await top.locator('[data-key="file"]').evaluate((el) => el.value)) === "");
   await top.locator('[data-key="apply"]').click();
   await dialog.locator('[data-key="picture"]').click();
   await top.getByRole("tab", { name: "Adresse" }).click();

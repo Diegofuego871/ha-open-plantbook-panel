@@ -65,6 +65,31 @@ export function openManual(ctx, p, onDone) {
 }
 
 /* ---------- Bild ---------- */
+// Fotos vom Telefon sind oft HEIC oder grösser als 15 MB, beides nimmt der Server nicht an. Das Gerät kann seine eigenen Fotos lesen:
+// es schreibt sie verkleinert als JPEG, das geht auch unterwegs schneller. Kann es ein File nicht lesen, prüft der Server das Original.
+const EDGE = 1600;
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(1, EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = h("canvas");
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    const pen = canvas.getContext("2d");
+    pen.fillStyle = "#fff"; // JPEG kennt nichts Durchsichtiges
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return (await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9))) || file;
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 // openSpecies kommt von aussen: species.js baut selbst auf diesen Bausteinen auf
 export function openPicture(ctx, p, onDone, openSpecies) {
   const { t, root } = ctx;
@@ -85,8 +110,9 @@ export function openPicture(ctx, p, onDone, openSpecies) {
     return h("div", {}, box, h("p", { class: "pb-sub pb-mid" }, t("picDrag")));
   };
   const upload = (file, el) => file && ctx.busy(el, async () => {
-    if (file.size > 15 * 1024 * 1024) throw { code: "too_large" };
-    const answer = await ctx.hass().fetchWithAuth("/api/open_plantbook_panel/picture", { method: "POST", body: file });
+    const body = await shrink(file);
+    if (body.size > 15 * 1024 * 1024) throw { code: "too_large" };
+    const answer = await ctx.hass().fetchWithAuth("/api/open_plantbook_panel/picture", { method: "POST", body });
     const said = await answer.json().catch(() => ({}));
     if (!answer.ok) throw { code: said.error || "unknown" };
     now = { from: "own", url: "", file: said.file, pos: [50, 50] };
@@ -101,7 +127,7 @@ export function openPicture(ctx, p, onDone, openSpecies) {
         h("div", { class: "pb-actions" }, !own && from?.image && button(t("picOwnSpecies"), { iconName: "restore", onclick: () => { now = null; draw(); } }), button(t("picOther"), { iconName: "search", "data-key": "other", onclick: () => openSpecies(ctx, p, null, (url) => { now = { from: "opb", url, file: "", pos: [50, 50] }; draw(); }) }))];
     },
     own: () => {
-      const pick = (extra) => h("input", { type: "file", accept: "image/*", hidden: true, onchange: (e) => upload(e.target.files[0], choose), ...extra });
+      const pick = (extra) => h("input", { type: "file", accept: "image/*", hidden: true, onchange: (e) => { const chosen = e.target.files[0]; e.target.value = ""; upload(chosen, choose); }, ...extra });
       const [file, camera] = [pick({ "data-key": "file" }), pick({ capture: "environment" })];
       const choose = button(t("picChoose"), { iconName: "upload", primary: true, onclick: () => file.click() });
       return [now.from === "own" && now.file && crop(),

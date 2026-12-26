@@ -12,17 +12,33 @@ export const THEME_VARS = [
 ];
 
 // Alle Module gleichzeitig anfordern: sie importieren einander der Reihe nach, sonst holte der Browser eine Datei nach der anderen.
-// Neue Datei unter panel/: hier eintragen (tests/test_panel.py prüft die Liste).
+// Neue Datei unter panel/: hier eintragen, nach allem, was sie beim Start importiert (tests/test_panel.py prüft Liste und Reihenfolge).
 export const MODULES = ["styles", "icons", "strings", "ui", "metrics", "order", "context", "pictures", "tiles", "parts", "species", "text", "times", "push", "hub", "settings-dialog", "chart", "stats", "detail", "open-plantbook-panel"];
 
 // Gleicher Cache-Buster wie am Einstieg (?v=...), damit nach einem Update nie eine alte Datei zum neuen Einstieg geladen wird
-export function preload(doc, base, search) {
-  for (const name of MODULES) {
+function preload(doc, base, search, names) {
+  for (const name of names) {
     const link = doc.createElement("link");
     link.rel = "modulepreload";
     link.href = new URL(`./${name}.js${search}`, base).href;
     doc.head.appendChild(link);
   }
+}
+
+// Startet die Module der Reihe nach bis und mit last und liefert sie nach Namen. Geladen werden sie gleichzeitig, gestartet nicht: Wollen in WebKit
+// (Safari, iPhone) zwei Module gleichzeitig ein drittes, das selbst noch wartet, bekommt eines es zu früh, und das Panel bliebe leer. Aus demselben
+// Grund warten auch zwei Aufrufe aufeinander, etwa Karte und Karteneditor.
+let before = Promise.resolve();
+export function startTo(last, search) {
+  const names = MODULES.slice(0, MODULES.indexOf(last) + 1);
+  preload(document, import.meta.url, search, names);
+  const all = before.then(async () => {
+    const found = {};
+    for (const name of names) found[name] = await import(`./${name}.js${search}`);
+    return found;
+  });
+  before = all.catch(() => {});
+  return all;
 }
 
 // Werte am iframe-Element im Elternfenster lesen statt am <html>: dort sind alle Variablen aufgelöst, die Home Assistant entlang des Pfads bis zum

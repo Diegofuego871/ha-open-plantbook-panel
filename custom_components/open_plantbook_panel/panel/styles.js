@@ -390,7 +390,7 @@ section + .pb-frame { margin-top: 18px; }
 .pb-spec { display: grid; gap: 14px; margin: 16px 0; }
 .pb-spec > div { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .pb-care { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--pb-line); }
-.pb-drop { display: grid; justify-items: center; gap: 12px; padding: 34px 18px; border: 2px dashed color-mix(in srgb, var(--pb-accent) 55%, transparent); border-radius: 22px; text-align: center; }
+.pb-drop { margin-top: 14px; display: grid; justify-items: center; gap: 12px; padding: 34px 18px; border: 2px dashed color-mix(in srgb, var(--pb-accent) 55%, transparent); border-radius: 22px; text-align: center; }
 .pb-crop { width: min(320px, 100%); aspect-ratio: 1; margin: 0 auto 10px; border-radius: 26px; overflow: hidden; cursor: grab; touch-action: none; }
 .pb-spin { width: 28px; height: 28px; margin: 40px auto; border: 3px solid var(--pb-line); border-top-color: var(--pb-accent); border-radius: 50%; animation: pb-turn .8s linear infinite; }
 @keyframes pb-turn { to { transform: rotate(1turn); } }

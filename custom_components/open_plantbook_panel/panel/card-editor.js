@@ -1,6 +1,7 @@
 // Editor der Dashboard-Karte: Pflanze wählen, dann "Wie im Panel" oder eine eigene Anzeige nur für diese Karte. Die Vorschau zeigt Home Assistant daneben.
 const V = new URL(import.meta.url).search;
-const [{ STYLES }, { h, chips, field, section }, { panelContext }, { displayPart, info }] = await Promise.all(["styles", "ui", "context", "parts"].map((name) => import(`./${name}.js${V}`)));
+const { startTo } = await import(`./frame.js${V}`);
+const { styles: { STYLES }, ui: { h, chips, field, section }, context: { panelContext }, parts: { displayPart, info } } = await startTo("parts", V);
 
 class PlantCardEditor extends HTMLElement {
   constructor() {
