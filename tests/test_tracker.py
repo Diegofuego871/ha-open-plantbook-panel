@@ -250,6 +250,18 @@ async def test_an_earlier_date_does_not_touch_a_problem(garden: Garden) -> None:
     assert garden.state("sensor.plant_monstera_last_watered") == "2026-06-07T10:00:00+00:00"
 
 
+async def test_an_older_date_does_not_replace_a_newer_one(garden: Garden) -> None:
+    key, _ = await monstera(garden, 14, tasks=[{"id": "a" * 32, "kind": "water", "every": 7}])
+    now = dt_util.utcnow()
+    garden.manager.tracker.async_done(key, "water")
+    garden.manager.tracker.async_done(key, "water", at=now - timedelta(days=5))
+    assert parse(garden.manager.states.of(key)["watered"]) == now and parse(garden.manager.tracker.tasks(key)[0]["last"]) == now
+    # Zurücknehmen des alten Eintrags lässt alles, wie es ist: auch das Problem bleibt erledigt
+    assert garden.manager.states.of(key)["conditions"]["moisture_low"]["acked"]
+    assert garden.manager.tracker.async_undo(key, garden.manager.log.entries(key)[-1]["id"])
+    assert parse(garden.manager.states.of(key)["watered"]) == now and garden.manager.states.of(key)["conditions"]["moisture_low"]["acked"]
+
+
 async def test_everything_survives_a_restart(garden: Garden) -> None:
     key, _ = await monstera(garden, 14, tasks=[{"id": "a" * 32, "kind": "feed", "every": 30}])
     garden.manager.tracker.async_done(key, "feed")

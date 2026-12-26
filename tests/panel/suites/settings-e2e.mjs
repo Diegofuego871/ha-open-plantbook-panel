@@ -104,6 +104,28 @@ for (const mobile of devices) {
   await top.locator(".pb-crop img").waitFor();
   check("Was das Gerät nicht lesen kann, geht unverändert an den Server", (await page.evaluate(() => window.__server.sent.size)) === 1);
   await fits("Bild");
+  // Ausschnitt: das Bild ist 3000 x 2000, ragt also nur waagrecht hinaus. Zwei Finger zoomen und schieben gleichzeitig
+  const crop = top.locator(".pb-crop");
+  await page.waitForFunction(() => [...document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel").shadowRoot.querySelectorAll(".pb-crop img")].at(-1)?.naturalWidth > 0);
+  const touch = (type, list) => crop.evaluate((el, [kind, points]) => {
+    const rect = el.getBoundingClientRect();
+    el.setPointerCapture = () => {};
+    for (const [pointerId, x, y] of points) el.dispatchEvent(new el.ownerDocument.defaultView.PointerEvent(kind, { pointerId, clientX: rect.left + x * rect.width, clientY: rect.top + y * rect.height, bubbles: true }));
+  }, [type, list]);
+  // Wo eine Stelle des Bildes (0 bis 1 je Achse) im Rahmen liegt
+  const spot = (fx, fy) => crop.evaluate((el, [px, py]) => { const img = el.querySelector("img"); const [a, b] = [el.getBoundingClientRect(), img.getBoundingClientRect()]; const [sx, sy] = getComputedStyle(img).objectPosition.split(" ").map((v) => parseFloat(v) / 100); const fit = Math.max(b.width / img.naturalWidth, b.height / img.naturalHeight); const [w, hi] = [img.naturalWidth * fit, img.naturalHeight * fit]; return [(b.left - a.left - (w - b.width) * sx + px * w) / a.width, (b.top - a.top - (hi - b.height) * sy + py * hi) / a.height]; }, [fx, fy]);
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 0.02);
+  const centre = await spot(0.5, 0.5);
+  await touch("pointerdown", [[1, 0.4, 0.5], [2, 0.6, 0.5]]);
+  await touch("pointermove", [[1, 0.2, 0.6], [2, 0.6, 0.6]]);
+  await touch("pointerup", [[1, 0.2, 0.6], [2, 0.6, 0.6]]);
+  const after = await spot(0.5, 0.5);
+  check("Zwei Finger: zoomen und schieben zugleich", near(centre, [0.5, 0.5]) && near(after, [0.4, 0.6]) && (await top.locator('[data-key="zoom"]').inputValue()) === "2", JSON.stringify([centre, after]));
+  await touch("pointerdown", [[1, 0.5, 0.5]]);
+  await touch("pointermove", [[1, 0.6, 0.45]]);
+  await touch("pointerup", [[1, 0.6, 0.45]]);
+  const moved = await spot(0.5, 0.5);
+  check("Ein Finger: das Bild folgt genau", near(moved, [0.5, 0.55]), JSON.stringify(moved));
   await page.screenshot({ path: `${outDir}picture-${mobile ? "mobile" : "desktop"}.png` });
   // Fotos vom Telefon: umwandeln und verkleinern, bevor sie gesendet werden. So gehen auch HEIC und mehr als 15 MB
   await page.evaluate(() => { window.__server.sent = null; });

@@ -14,7 +14,7 @@ from .common import Garden
 @pytest.mark.parametrize("bad", [
     {"limits": {"moisture": [60, 20]}}, {"limits": {"moisture": [0, 101]}}, {"limits": {"moisture": [float("nan"), 5]}}, {"limits": {"moisture": [True, 5]}}, {"limits": {"x": [1, 2]}},
     {"sensors": {"moisture": "light.lampe"}}, {"sensors": {"moisture": ["sensor.x"]}}, {"picture": {"url": "http://example.com/a.jpg"}}, {"picture": {"url": "javascript:alert(1)"}},
-    {"picture": {"url": "data:image/svg+xml,x"}}, {"picture": {"url": "https://x/\"onerror=1"}}, {"picture": {"file": "../../secrets"}}, {"show": {"color": "red"}}, {"name": "  "},
+    {"picture": {"url": "data:image/svg+xml,x"}}, {"picture": {"url": "https://x/\"onerror=1"}}, {"picture": {"file": "../../secrets"}}, {"picture": {"zoom": 0.5}}, {"picture": {"zoom": 6}}, {"picture": {"zoom": float("nan")}}, {"show": {"color": "red"}}, {"name": "  "},
     {"own": {"recipients": {"list": ["light.turn_on"]}}}, {"tasks": [{"kind": "water", "every": 0}]}, {"unbekannt": 1},
 ])
 def test_invalid_input_is_refused(bad: dict) -> None:
@@ -26,7 +26,7 @@ def test_defaults_are_never_shared() -> None:
     first, second = PLANT({"name": "a"}), PLANT({"name": "b"})
     first["show"]["hide"].append("moisture")
     first["picture"]["pos"][0] = 1
-    assert "moisture" not in second["show"]["hide"] and second["picture"]["pos"] == [50, 50]
+    assert "moisture" not in second["show"]["hide"] and second["picture"]["pos"] == [50, 50] and second["picture"]["zoom"] == 1
     one, two = HOUSE({}), HOUSE({})
     one["defaults"]["rules"]["moisture"]["low"] = False
     one["times"]["at"].append("12:00")

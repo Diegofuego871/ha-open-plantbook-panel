@@ -42,6 +42,8 @@ COMMANDS: dict[str, dict] = {
     "save_order": {"plant_ids": [KEY]},
     "save_areas": {"area_ids": [""]},
     "done": {"plant_id": KEY, "kind": "water"},
+    "find_waterings": {"plant_id": KEY},
+    "add_waterings": {"plant_id": KEY, "items": [{"at": "2026-06-01T08:00:00Z", "from": 20, "to": 45}]},
     "undo": {"plant_id": KEY, "entry_id": "x"},
     "save_house": {"house": {}},
     "save_group": {"group": {"name": "x", "phones": ["notify.mobile_app_x"]}},
@@ -88,7 +90,7 @@ async def test_other_users_only_read_what_the_tile_shows(hass: HomeAssistant, ga
     for data in (first, later):
         assert set(data) == {"plants", "areas", "version", "admin", "water"} and data["admin"] is False and data["water"] is False
         (tile,) = data["plants"]
-        assert set(tile) == {"id", "name", "area_id", "area", "species", "picture", "show", "readings", "battery", "weak", "status", "problems", "lost", "tasks", "watered", "fertilized", "soaked"}
+        assert set(tile) == {"id", "name", "area_id", "area", "species", "picture", "show", "readings", "battery", "weak", "status", "problems", "lost", "tasks", "watered", "fertilized", "soaked", "dry"}
         assert not [secret for secret in ("anna", "Geheime", group["id"]) if secret in json.dumps(data)]
     await client.send_json_auto_id({"type": f"{DOMAIN}/log", "plant_id": key})
     while (answer := await client.receive_json())["type"] != "result":

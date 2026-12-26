@@ -2,6 +2,20 @@
 
 [English](CHANGELOG.md)
 
+## [0.3.0] - 2026-12-26
+
+### Neu
+
+- Geschätzte Tage bis zum Giessen auf Kachel und Karte. Die Schätzung lernt aus dem Abfall der Bodenfeuchte und passt sich dem Wetter der letzten Tage an.
+- Früheres Giessen suchen: In der Statistik unter "Giessen" findet ein Knopf vergangenes Giessen in den gespeicherten Messwerten. Eingetragen wird, was du bestätigst.
+- Bild wählen: Den Ausschnitt mit zwei Fingern zoomen und gleichzeitig verschieben, am Computer mit Mausrad oder Regler.
+
+### Behoben
+
+- Wer ein älteres Giessen nachträgt, setzt "Zuletzt gegossen" und den Zeitplan nicht mehr zurück.
+- Das Protokoll ordnet Nachgetragenes nach seinem Zeitpunkt ein.
+- Das Übersetzen der Pflegetipps nach dem Start läuft im richtigen Thread.
+
 ## [0.2.1] - 2026-12-26
 
 ### Geändert

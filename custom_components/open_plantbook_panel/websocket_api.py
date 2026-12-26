@@ -21,6 +21,7 @@ from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import area_registry as ar
 from homeassistant.util import dt as dt_util
 
+from . import past
 from .book import MIN_LETTERS, BookError
 from .const import DATA_MANAGER, DOMAIN, TASK_KINDS
 from .manager import Manager
@@ -40,7 +41,7 @@ PUBLIC = ("reason", "reasons", "value", "limit", "metrics", "how", "from", "to",
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for command in (
-        ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_save_areas, ws_done, ws_undo, ws_save_house, ws_save_group, ws_delete_group,
+        ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_save_areas, ws_done, ws_find_waterings, ws_add_waterings, ws_undo, ws_save_house, ws_save_group, ws_delete_group,
         ws_preview, ws_test_plant, ws_test_target, ws_book_search, ws_book_species, ws_translate,
     ):
         websocket_api.async_register_command(hass, command)
@@ -218,6 +219,38 @@ def ws_done(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
         task_id = msg.get("task_id") if connection.user.is_admin else None
         manager.tracker.async_done(msg["plant_id"], msg["kind"], task_id=task_id, user=connection.user.id, at=msg.get("at"))
         connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/find_waterings", vol.Required("plant_id"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_find_waterings(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """Vergangenes Giessen in den gespeicherten Messwerten suchen. Trägt nichts ein."""
+    if (manager := _manager(hass, connection, msg)) is not None:
+        connection.send_result(msg["id"], await past.async_find(hass, manager.settings.plants[msg["plant_id"]], manager.log, msg["plant_id"]))
+
+
+PERCENT = vol.All(vol.Coerce(float), vol.Range(0, 100))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/add_waterings", vol.Required("plant_id"): str,
+        vol.Required("items"): vol.All([{vol.Required("at"): _past, vol.Required("from"): PERCENT, vol.Required("to"): PERCENT}], vol.Length(1, 400)),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_add_waterings(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """Gefundenes Giessen eintragen, das Älteste zuerst. Was inzwischen schon im Protokoll steht, bleibt weg."""
+    if (manager := _manager(hass, connection, msg)) is None:
+        return
+    key, added = msg["plant_id"], 0
+    for item in sorted(msg["items"], key=lambda item: item["at"]):
+        if not past.known(manager.log, key, item["at"]):
+            manager.tracker.async_done(key, "water", how="history", user=connection.user.id, at=item["at"], **{"from": item["from"], "to": item["to"]})
+            added += 1
+    connection.send_result(msg["id"], {"added": added})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/undo", vol.Required("plant_id"): str, vol.Required("entry_id"): str})

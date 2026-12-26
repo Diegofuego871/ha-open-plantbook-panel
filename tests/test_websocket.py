@@ -16,20 +16,6 @@ from custom_components.open_plantbook_panel.settings import HOUSE, PLANT
 from .common import Garden
 
 
-@pytest.fixture
-async def ask(hass: HomeAssistant, garden: Garden, hass_ws_client):
-    client = await hass_ws_client(hass)
-
-    async def send(command: str, **values: Any) -> Any:
-        await client.send_json_auto_id({"type": f"{DOMAIN}/{command}", **values})
-        while (answer := await client.receive_json())["type"] != "result":
-            pass
-        await hass.async_block_till_done()
-        return answer["result"] if answer["success"] else answer["error"]["code"]
-
-    return send
-
-
 async def test_add_change_and_remove(hass: HomeAssistant, garden: Garden, ask, hass_admin_user) -> None:
     room = ar.async_get(hass).async_create("Wohnzimmer")
     assert await ask("add_plant", plant={"name": "Monstera"}, area_id="fehlt") == "unknown_area"

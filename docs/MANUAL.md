@@ -43,7 +43,7 @@ Tap "+" in the "Plants" panel. Only the name is required.
 
 ## Pictures
 
-From OpenPlantbook, uploaded or taken with the camera, or by address. Move the crop with your finger. Uploaded pictures are scaled down and saved anew, which removes the location and other metadata.
+From OpenPlantbook, uploaded or taken with the camera, or by address. Move the crop with one finger; two fingers zoom and move it at the same time. On a computer use the mouse wheel or the slider. Notifications always show the whole picture. Uploaded pictures are scaled down and saved anew, which removes the location and other metadata.
 
 The browser loads OpenPlantbook pictures directly from there. Source and licence are shown with the picture.
 
@@ -53,7 +53,7 @@ The browser loads OpenPlantbook pictures directly from there. Source and licence
 
 For each plant, with preview: full or compact, picture, Latin name, units, big value, bars, which readings in which order, battery, extra values from any entity, when the "Watered" button appears, and the colour.
 
-**Compact** shows a bar with both limits for the large value and the distance in words, for example "8 % left until watering". In the last tenth of the good range it turns yellow, below it orange.
+**Compact** shows a bar with both limits for the large value and the distance in words, for example "8 % left · water in about 3 days". In the last tenth of the good range it turns yellow, below it orange.
 
 ## Order
 
@@ -99,6 +99,22 @@ So that a single wrong value does not count:
 - If the sensor stops reporting after the rise, the value counts only after two hours.
 
 Then the reminder ends, the message disappears from the phones, the schedule starts anew, and the log shows it as detected with the values before and after. If it was wrong, undo it in the log. Threshold and number of readings are set per plant under "Sensors"; the detection can also be switched off.
+
+### Search past watering
+
+In the statistics of a plant under "Watering", the button "Search past watering" applies the same check to the stored readings, up to one year back. You see every find with its time and values, switch off what is wrong and add the rest. Next to it you can add a single watering by hand. Both are for administrators only.
+
+- Home Assistant keeps single readings for ten days by default, before that only an hourly mean. Older watering is therefore detected less reliably.
+- If the sensor was in another pot before, those finds do not belong to this plant.
+
+## Days until watering
+
+Tile, card and statistics show in how many days the soil moisture will probably reach the minimum. The calculation uses the readings of the last 60 days:
+
+- How much does this pot lose per day, depending on how moist the soil is?
+- Has it been faster or slower than usual in the last days? This is where the weather comes in. The latest days count most.
+
+Every new reading changes the number at once, learning happens every hour. When the weather turns, the estimate needs a few days to catch up fully. No weather forecast is used. For a new plant the number appears after about two to three days, once the moisture has fallen clearly. Until then the statistics say that readings are still missing.
 
 ## Notifications
 

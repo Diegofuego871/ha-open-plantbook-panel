@@ -24,6 +24,7 @@
 - **OpenPlantbook eingebaut.** Art mit Vorschaubildern suchen, Bild, Grenzwerte und Pflegetipps übernehmen. Oder eigenes Foto und eigene Grenzwerte.
 - **Mitteilungen, die helfen.** An Telefone, eigene Gruppen oder Notify-Gruppen, für jede Person zu ihren Uhrzeiten, mit Ruhezeit und einer Sammelmeldung, wenn mehrere Pflanzen Durst haben.
 - **Giessen wird bemerkt.** Steigt die Bodenfeuchte deutlich und bleibt oben, endet die Erinnerung und die Meldung verschwindet von den Telefonen.
+- **Tage bis zum Giessen.** Geschätzt aus dem Abfall der Bodenfeuchte, laufend angepasst an das Wetter der letzten Tage.
 - **Geht auch ohne Sensoren.** Ein Zeitplan erinnert ans Giessen, Düngen oder Umtopfen.
 - **Alles als Entitäten.** Status, Grund, Grenzwerte, Knöpfe und eine Aufgabenliste für deine Automationen.
 

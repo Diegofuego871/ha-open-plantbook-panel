@@ -52,9 +52,17 @@ for (const mobile of devices) {
   await page.evaluate(() => { window.__server.plants[window.ID.monstera].show.layout = "compact"; window.__server.publish(); });
   const far = async (value) => { await page.evaluate((v) => window.__server.set("sensor.topf_1_feuchte", v), value); return [(await monstera.locator(".pb-far").textContent()).replace(/\u00a0/g, " "), await monstera.locator(".pb-lead2").getAttribute("class")]; };
   const [dry, near, fine, wet] = [await far(14), await far(23), await far(28), await far(65)];
-  check("Abstand in Worten", dry[0] === "6 % unter der Grenze" && near[0] === "noch 3 % bis zum Giessen" && fine[0] === "noch 8 % bis zum Giessen" && wet[0] === "5 % über der Grenze", JSON.stringify([dry, near, fine, wet]));
+  check("Abstand in Worten", dry[0] === "6 % unter der Grenze" && near[0] === "noch 3 % · Giessen in etwa 1 Tag" && fine[0] === "noch 8 % · Giessen in etwa 3 Tagen" && wet[0] === "5 % über der Grenze", JSON.stringify([dry, near, fine, wet]));
   check("Knapp ist gelb, darunter orange", /pb-dry/.test(dry[1]) && /pb-near/.test(near[1]) && /pb-fine/.test(fine[1]));
   check("Balken mit beiden Grenzen", /^20.%60.%$/.test(await monstera.locator(".pb-ends").textContent()) && await monstera.locator(".pb-lead2 .pb-bar").isVisible());
+  const rate = (value) => page.evaluate((v) => { window.__server.rates = { [window.ID.monstera]: v }; }, value);
+  await rate(0.1);
+  const slow = await far(28);
+  await rate(0);
+  const unknown = await far(29);
+  await rate(9);
+  const fast = await far(24);
+  check("Schätzung: lang, unbekannt, kurz", slow[0] === "noch 8 % · Giessen in über 30 Tagen" && unknown[0] === "noch 9 % bis zum Giessen" && fast[0] === "noch 4 % · Giessen in unter 1 Tag", JSON.stringify([slow, unknown, fast]));
   await far(23);
   await page.screenshot({ path: `${outDir}base-compact-${mobile ? "mobile" : "desktop"}.png` });
 

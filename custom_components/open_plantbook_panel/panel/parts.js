@@ -1,7 +1,7 @@
 // Bausteine der Fenster: Art, Bild, Sensoren, Grenzwerte, Anzeige, Erinnerungen. Alle arbeiten auf einem Entwurf p; gespeichert wird erst im Fenster.
 // p hat die Form von PLANT in settings.py, dazu area_id.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, toggle, chips, picker, stepper, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, COLORS, newId, read, same }, { batteryIcon, extraOf }, { picture }, { sorter }] = await Promise.all(
+const [{ h, icon, button, iconButton, badge, toggle, chips, picker, stepper, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, COLORS, newId, read, same }, { batteryIcon, extraOf }, { picture, place }, { sorter }] = await Promise.all(
   ["ui", "metrics", "tiles", "pictures", "order"].map((name) => import(`./${name}.js${V}`)));
 
 export const info = (text, iconName = "info", amber = false) => h("div", { class: `pb-info2${amber ? " pb-amber" : ""}` }, icon(iconName), h("div", {}, text));
@@ -68,6 +68,7 @@ export function openManual(ctx, p, onDone) {
 // Fotos vom Telefon sind oft HEIC oder grösser als 15 MB, beides nimmt der Server nicht an. Das Gerät kann seine eigenen Fotos lesen:
 // es schreibt sie verkleinert als JPEG, das geht auch unterwegs schneller. Kann es ein File nicht lesen, prüft der Server das Original.
 const EDGE = 1600;
+const ZOOM = 5; // wie in settings.py
 async function shrink(file) {
   const url = URL.createObjectURL(file);
   try {
@@ -98,16 +99,39 @@ export function openPicture(ctx, p, onDone, openSpecies) {
   let typed = now.from === "url" ? now.url : "";
   const pane = h("div");
   const crop = () => {
-    const img = picture(ctx, { ...p, picture: now });
-    const box = h("div", { class: "pb-crop", onpointerdown: (e) => {
-      const [x, y, from] = [e.clientX, e.clientY, [...now.pos]];
-      box.setPointerCapture(e.pointerId);
-      box.onpointermove = (m) => {
-        now.pos = [from[0] - (m.clientX - x) / 2.5, from[1] - (m.clientY - y) / 2.5].map((v) => Math.round(Math.min(100, Math.max(0, v))));
-        img.style.objectPosition = `${now.pos[0]}% ${now.pos[1]}%`;
-      };
-    }, onpointerup: () => { box.onpointermove = null; }, onpointercancel: () => { box.onpointermove = null; } }, img);
-    return h("div", {}, box, h("p", { class: "pb-sub pb-mid" }, t("picDrag")));
+    const el = picture(ctx, { ...p, picture: now });
+    const img = el.firstChild;
+    const limit = (v, low, high) => Math.min(high, Math.max(low, v));
+    const fingers = new Map();
+    let held = null; // was beim Ansetzen unter den Fingern lag
+    // Wie weit das Bild in dieser Vergrösserung über den Rahmen hinausragt, in Pixeln je Achse
+    const over = (zoom) => { const { clientWidth: w, clientHeight: hi } = box; const fit = Math.max(w / img.naturalWidth, hi / img.naturalHeight); return [img.naturalWidth * fit * zoom - w, img.naturalHeight * fit * zoom - hi]; };
+    // Welche Stelle des Bildes (unvergrössert) an diesem Punkt des Rahmens liegt
+    const under = (at) => { const zoom = now.zoom || 1; return over(zoom).map((room, i) => (at[i] + (now.pos[i] / 100) * room) / zoom); };
+    // Vergrössern und so verschieben, dass diese Stelle an diesen Punkt kommt
+    const put = (spot, at, wanted) => {
+      const zoom = Math.round(limit(wanted, 1, ZOOM) * 100) / 100;
+      now.pos = over(zoom).map((room, i) => (room < 1 ? now.pos[i] : Math.round(limit(((spot[i] * zoom - at[i]) / room) * 100, 0, 100) * 10) / 10));
+      now.zoom = zoom;
+      slider.value = zoom;
+      place(img, now);
+    };
+    const middle = () => { const list = [...fingers.values()]; return [0, 1].map((i) => list.reduce((sum, at) => sum + at[i], 0) / list.length); };
+    const apart = () => { const [a, b] = [...fingers.values()]; return b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; };
+    const where = (e) => { const rect = box.getBoundingClientRect(); return [e.clientX - rect.left, e.clientY - rect.top]; };
+    // Kommt ein Finger dazu oder geht einer weg, beginnt die Rechnung neu: sonst spränge das Bild
+    const hold = () => { held = fingers.size && img.naturalWidth ? { spot: under(middle()), zoom: now.zoom || 1, apart: apart() } : null; };
+    const end = (e) => { if (fingers.delete(e.pointerId)) hold(); };
+    const box = h("div", {
+      class: "pb-crop",
+      onpointerdown: (e) => { if (fingers.size > 1 || e.button) return; fingers.set(e.pointerId, where(e)); box.setPointerCapture(e.pointerId); hold(); },
+      onpointermove: (e) => { if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, where(e)); if (held) put(held.spot, middle(), held.apart ? (held.zoom * apart()) / held.apart : held.zoom); },
+      onpointerup: end, onpointercancel: end, onlostpointercapture: end,
+      // Mausrad und Touchpad; das Zusammenziehen auf dem Touchpad meldet der Browser als Rad mit ctrlKey
+      onwheel: (e) => { e.preventDefault(); if (!img.naturalWidth) return; const at = where(e); put(under(at), at, (now.zoom || 1) * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002))); },
+    }, el);
+    const slider = h("input", { type: "range", min: 1, max: ZOOM, step: 0.05, value: now.zoom || 1, "aria-label": t("picZoom"), "data-key": "zoom", oninput: (e) => { if (!img.naturalWidth) return; const at = [box.clientWidth / 2, box.clientHeight / 2]; put(under(at), at, Number(e.target.value)); } });
+    return h("div", {}, box, h("label", { class: "pb-zoom" }, icon("image", 16), slider, icon("image", 24)), h("p", { class: "pb-sub pb-mid" }, t("picDrag")));
   };
   const upload = (file, el) => file && ctx.busy(el, async () => {
     const body = await shrink(file);

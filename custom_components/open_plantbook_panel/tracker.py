@@ -263,12 +263,15 @@ class Tracker:
         plant, state, now = self.settings.plants[key], self.states.of(key), dt_util.utcnow()
         stamp = (at or now).isoformat()
         before: dict[str, Any] = {"tasks": {}}
-        for task in plant["tasks"]:
+        field = {"water": "watered", "feed": "fertilized"}.get(kind)
+        # Älter als das letzte Mal: gehört nur ins Protokoll, "Zuletzt" und der Zeitplan bleiben
+        newest = at is None or field is None or (last := parse(state[field])) is None or at >= last
+        for task in plant["tasks"] if newest else ():
             if task["id"] == task_id or (task_id is None and task["kind"] == kind):
                 if old := state["tasks"].get(task["id"]):
                     before["tasks"][task["id"]] = old["last"]
                 state["tasks"] = {**state["tasks"], task["id"]: TASK({"last": stamp})}
-        if field := {"water": "watered", "feed": "fertilized"}.get(kind):
+        if field and newest:
             before[field] = state[field]
             state[field] = stamp
         if at is None:
@@ -314,7 +317,8 @@ class Tracker:
                 state[field] = before[field] if parse(before[field]) else None
         state["tasks"] = {**state["tasks"], **{task_id: TASK({"last": last}) for task_id, last in (before.get("tasks") or {}).items() if task_id in state["tasks"] and parse(last)}}
         if cure := {"watered": "moisture_low", "fertilized": "conductivity_low"}.get(entry["kind"]):
-            if cure in state["conditions"]:
+            # Ein nachgetragener Eintrag hat das laufende Problem nie berührt
+            if cure in state["conditions"] and not entry["data"].get("earlier"):
                 state["conditions"] = {**state["conditions"], cure: {**state["conditions"][cure], "acked": None}}
         self.log.async_drop(key, entry_id)
         self.states.async_save()

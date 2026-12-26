@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.config_entries import ConfigEntryState
@@ -21,6 +23,8 @@ def hass_config_dir(hass_tmp_config_dir: str) -> str:
 @pytest.fixture(autouse=True)
 def custom_integration(request: pytest.FixtureRequest) -> None:
     """Lädt custom_components in jedem Test mit Home Assistant; das Frontend-Paket fehlt im Test und gilt als geladen."""
+    if "recorder_mock" in request.fixturenames:
+        request.getfixturevalue("recorder_mock")  # muss vor hass bereitstehen
     if "hass" in request.fixturenames:
         request.getfixturevalue("enable_custom_integrations")
         hass = request.getfixturevalue("hass")
@@ -59,3 +63,17 @@ async def garden(hass: HomeAssistant, freezer) -> Garden:
     garden = Garden(hass, freezer)
     await garden.start()
     return garden
+
+
+@pytest.fixture
+async def ask(hass: HomeAssistant, garden: Garden, hass_ws_client):
+    client = await hass_ws_client(hass)
+
+    async def send(command: str, **values: Any) -> Any:
+        await client.send_json_auto_id({"type": f"{DOMAIN}/{command}", **values})
+        while (answer := await client.receive_json())["type"] != "result":
+            pass
+        await hass.async_block_till_done()
+        return answer["result"] if answer["success"] else answer["error"]["code"]
+
+    return send

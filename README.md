@@ -24,6 +24,7 @@
 - **OpenPlantbook built in.** Search a species with preview pictures, take over picture, limits and care tips. Or use your own photo and your own limits.
 - **Notifications that help.** To phones, own groups or notify groups, at each person's own times, with quiet hours, and one combined message when several plants are thirsty.
 - **Watering is noticed.** When the soil moisture rises clearly and stays up, the reminder ends and the message disappears from the phones.
+- **Days until watering.** Estimated from the fall of the soil moisture and adjusted to the weather of the last days.
 - **Works without sensors too.** A schedule reminds you to water, fertilize or repot.
 - **Everything as entities.** Status, reason, limits, buttons and a to-do list for your automations.
 

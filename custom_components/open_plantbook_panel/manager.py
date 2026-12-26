@@ -13,6 +13,7 @@ from homeassistant.helpers.start import async_at_started
 
 from .book import Book
 from .const import DOMAIN, SIGNAL_CHANGED, SIGNAL_SYNC
+from .forecast import Forecast
 from .log import Log
 from .notifier import Notifier
 from .pictures import async_tidy
@@ -32,6 +33,7 @@ class Manager:
         self.book = Book(hass, entry, self.async_changed)
         self.notifier = Notifier(hass, self.settings, self.states, self.tracker, self.log, lambda key: area.name if (area := self.area(key)) else None)
         self.translator = Translator(hass, self.settings, self.async_changed)
+        self.forecast = Forecast(hass, self.settings, self.async_changed)
         self._panels: set[Callable[[dict[str, Any]], None]] = set()
         self._unsubs: list[CALLBACK_TYPE] = []
         self._scheduled = False
@@ -46,8 +48,9 @@ class Manager:
         self._unsubs = [self.settings.async_listen(self._on_settings), self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._on_device)]
         self.notifier.async_start()
         self.tracker.async_start()
+        self.forecast.async_start()
         # Vorher sind die KI-Aufgaben noch nicht geladen
-        self._unsubs.append(async_at_started(self.hass, lambda _: self.translator.async_wake()))
+        self._unsubs.append(async_at_started(self.hass, self._on_started))
         await self.async_tidy_pictures()
 
     async def async_stop(self) -> None:
@@ -55,6 +58,7 @@ class Manager:
             unsub()
         self._unsubs = []
         await self.translator.async_stop()
+        self.forecast.async_stop()
         self.tracker.async_stop()
         await self.notifier.async_stop()
         await self.states.async_save_now()
@@ -136,11 +140,17 @@ class Manager:
     # ----- Stand -----
 
     @callback
+    def _on_started(self, _: HomeAssistant) -> None:
+        # Als @callback und nicht als lambda: das liefe in einem anderen Thread
+        self.translator.async_wake()
+
+    @callback
     def _on_settings(self) -> None:
         self._sync_devices()
         self.tracker.async_follow()
         async_dispatcher_send(self.hass, SIGNAL_SYNC)
         self.translator.async_wake()
+        self.forecast.async_wake()
         self.async_changed()
 
     @callback
@@ -186,6 +196,8 @@ class Manager:
             "problems": tracker.problems(key),
             "lost": tracker.lost(key),
             "tasks": tracker.tasks(key),
+            # Geschätzt: Tage bis zum Giessen und Verlust je Tag
+            "dry": self.forecast.of(plant, tracker.readings.get(key, {}).get("moisture")),
             "watered": state["watered"],
             "fertilized": state["fertilized"],
             # Wann der Sensor zuletzt ein Giessen erkannt hat: sonst fragt "Gegossen" zuerst nach

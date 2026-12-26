@@ -60,6 +60,28 @@ for (const mobile of devices) {
   check("Statistik: alles gross genug", !(await tooSmall(frame)), await tooSmall(frame));
   await page.evaluate((key) => { window.__server.logs[key] = window.__server.logs[key].filter((e) => !e.id.startsWith("w")); window.__server.done[key].watered = new Date(Date.now() - 9 * 86400000).toISOString(); window.__server.publish(); }, id);
 
+  // Früheres Giessen in den Messwerten suchen und auswählen
+  await dialog.locator('[data-key="find"]').click();
+  const search = frame.getByRole("dialog").last();
+  await search.locator(".pb-line").first().waitFor();
+  check("Suche: Funde mit Werten", (await search.locator(".pb-line").count()) === 3 && /von 22\s% auf 51\s%/.test(await search.locator(".pb-line").first().textContent()) && /Durchsucht seit/.test(await search.textContent()));
+  check("Suche ragt nicht hinaus", !(await overflow(frame)), await overflow(frame));
+  await page.screenshot({ path: `${outDir}find-${mobile ? "mobile" : "desktop"}.png` });
+  await search.getByRole("switch").nth(1).click();
+  await search.getByRole("button", { name: "2 eintragen" }).click();
+  await page.waitForFunction(() => document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel").shadowRoot.querySelectorAll(".pb-col").length === 3);
+  const [{ items }] = await calls(page, "add_waterings");
+  check("Nur das Ausgewählte wird eingetragen", items.length === 2 && items.map((x) => x.to).join() === "51,38", JSON.stringify(items));
+  await dialog.locator('[data-key="find"]').click();
+  await search.locator(".pb-line").first().waitFor();
+  check("Eingetragenes kommt nicht nochmals", (await search.locator(".pb-line").count()) === 1);
+  await search.getByRole("button", { name: "Abbrechen" }).click();
+  await tab("Protokoll").click();
+  await dialog.locator(".pb-ev").first().waitFor();
+  const times = await dialog.locator(".pb-ev time").evaluateAll((all) => all.map((el) => Date.parse(el.dateTime)));
+  check("Protokoll nach Zeitpunkt, nicht nach Eintrag", times.length > 3 && times.every((x, i) => !i || x <= times[i - 1]) && /nachträglich in den Messwerten/.test(await dialog.textContent()));
+  await page.evaluate((key) => { window.__server.logs[key] = window.__server.logs[key].filter((e) => !e.id.startsWith("h")); window.__server.publish(); }, id);
+
   await tab("Übersicht").click();
   check("Fünf Messwerte und zwei Akkus", (await dialog.locator("button.pb-read").count()) === 5 && (await dialog.locator("div.pb-read").count()) === 2);
   check("Woher ein Wert kommt", /Raumklima Temperatur/.test(await dialog.locator('[data-key="read:temperature"]').textContent()));
@@ -160,7 +182,9 @@ for (const mobile of devices) {
   const seen = reader.frame.getByRole("dialog");
   await seen.waitFor();
   await seen.locator(".pb-reveal").waitFor({ state: "attached" });
-  check("Ohne Rechte: Statistik", true);
+  await seen.locator('[data-id="water"]').click();
+  await seen.locator(".pb-col").first().waitFor();
+  check("Ohne Rechte: Statistik zum Giessen, aber weder suchen noch nachtragen", (await seen.locator('[data-key="find"], [data-key="earlier"]').count()) === 0);
   await seen.getByRole("tab", { name: "Übersicht" }).click();
   check("Ohne Rechte: im Fenster nur \"Gegossen\"", (await seen.locator('[data-key^="do:"], [data-key="earlier"], [data-key^="task:"]').count()) === 1 && (await seen.locator('[data-key="gear"]').isHidden()));
   await seen.locator('[data-key="do:water"]').click();

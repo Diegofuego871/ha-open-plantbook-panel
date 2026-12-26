@@ -146,6 +146,6 @@ export function preview(ctx, draft, { live = null, area = null, house } = {}) {
   return {
     id: live?.id, name: draft.name || ctx.t("newPlant"), area_id: area, area: hass.areas?.[area]?.name || null, species: draft.species, picture: draft.picture, show: draft.show, readings, battery,
     weak: battery.some((b) => b.value !== null && b.value < rules.battery.below), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks,
-    watered: live?.watered || null, fertilized: live?.fertilized || null,
+    dry: live?.dry || null, watered: live?.watered || null, fertilized: live?.fertilized || null,
   };
 }

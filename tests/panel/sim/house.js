@@ -153,8 +153,14 @@ export class House {
     const tasks = p.tasks.map((x) => { const last = done.tasks?.[x.id] || ago(0); const next = new Date(Date.parse(last) + x.every * DAY).toISOString(); return { ...x, last, next, due: Date.parse(next) <= Date.now() }; }).sort((a, b) => a.next.localeCompare(b.next));
     return structuredClone({
       id, name: p.name, area_id: this.seats[id], area: AREAS[this.seats[id]]?.name || null, species: p.species && { ...Object.fromEntries(Object.entries(p.species).filter(([k]) => k !== "limits")), ...(this.translated(p.species) && { translated: this.translated(p.species) }) }, picture: p.picture, show: p.show, readings, battery,
-      weak: battery.some((b) => b.value !== null && b.value < 15), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks, watered: done.watered || null, fertilized: done.fertilized || null, soaked: this.soaked?.[id] || null,
+      weak: battery.some((b) => b.value !== null && b.value < 15), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks, watered: done.watered || null, fertilized: done.fertilized || null, soaked: this.soaked?.[id] || null, dry: this.dryOf(id, readings.moisture),
     });
+  }
+
+  // Geschätzte Tage bis zum Giessen: hier einfach fester Verlust je Tag
+  dryOf(id, r) {
+    const rate = this.rates?.[id] ?? 3.2;
+    return r && r.value > r.min && rate ? { days: Math.round(((r.value - r.min) / rate) * 10) / 10, rate } : null;
   }
 
   // Wie der Server: übersetzt wird je Art einmal, sobald es eingeschaltet ist
@@ -241,6 +247,11 @@ export class House {
         if (msg.kind === "water") now.watered = at;
         for (const x of this.plants[msg.plant_id].tasks) if (x.id === msg.task_id || (!msg.task_id && x.kind === msg.kind)) (now.tasks ||= {})[x.id] = at;
         (this.logs[msg.plant_id] ||= []).push({ id: `n${this.calls.length}`, at: ago(0), kind: { water: "watered", feed: "fertilized" }[msg.kind] || "done", data: { how: "panel", ...(msg.at && { earlier: msg.at }) }, who: "Kim" });
+      },
+      find_waterings: () => ({ since: ago(60), found: this.unknown ? [] : [[14, 22, 51], [20.4, 18, 47], [29, 21, 38]].filter(([d]) => !(this.logs[msg.plant_id] || []).some((e) => e.kind === "watered" && Math.abs(Date.parse(e.data.earlier || e.at) - Date.parse(ago(d))) < DAY / 2)).map(([d, from, to]) => ({ at: ago(d), from, to })) }),
+      add_waterings: () => {
+        for (const { at, from, to } of msg.items) (this.logs[msg.plant_id] ||= []).push({ id: `h${at}`, at: ago(0), kind: "watered", data: { how: "history", earlier: at, from, to }, who: "Kim" });
+        return { added: msg.items.length };
       },
       undo: () => { this.logs[msg.plant_id] = this.logs[msg.plant_id].filter((e) => e.id !== msg.entry_id); },
       book_search: () => {

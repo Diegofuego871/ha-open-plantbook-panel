@@ -1,6 +1,6 @@
 // Fenster einer Pflanze zum Nachsehen: Statistik, Übersicht, Protokoll, Pflege. Für alle Benutzer; ausser "Gegossen" sehen die Knöpfe nur Administratoren.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, same, verdict }, { bar, batteryIcon, paintFace, reallyWatered }, { picture }, { statsPane }, { info, line }, { careRows, credit }] = await Promise.all(
+const [{ h, icon, button, iconButton, badge, toggle, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, same, verdict }, { bar, batteryIcon, paintFace, reallyWatered }, { picture }, { statsPane }, { info, line }, { careRows, credit }] = await Promise.all(
   ["ui", "metrics", "tiles", "pictures", "stats", "parts", "species"].map((name) => import(`./${name}.js${V}`)));
 
 const PAGE = 60;
@@ -21,9 +21,9 @@ export async function markDone(ctx, plant, kind, task, el, at) {
 export function sentence(ctx, entry) {
   const { t } = ctx;
   const d = entry.data;
-  const from = [d.how && d.how !== "sensor" && d.how !== "panel" && t(`how_${d.how}`), entry.who && t("logBy", { name: entry.who }), d.count > 1 && t("logConfirmed", { count: d.count }), d.earlier && t("logEarlier")].filter(Boolean).join(", ");
+  const from = [d.how && d.how !== "sensor" && d.how !== "panel" && t(`how_${d.how}`), entry.who && t("logBy", { name: entry.who }), d.count > 1 && t("logConfirmed", { count: d.count }), d.earlier && d.how !== "history" && t("logEarlier")].filter(Boolean).join(", ");
   const names = (list) => (list || []).map((k) => ctx.metric(k)).join(", ");
-  if (entry.kind === "watered") return ["can", d.how === "sensor" ? t("log_wateredSensor", { from: ctx.value("moisture", d.from), to: ctx.value("moisture", d.to) }) : t("log_watered"), from];
+  if (entry.kind === "watered") return ["can", ["sensor", "history"].includes(d.how) ? t("log_wateredSensor", { from: ctx.value("moisture", d.from), to: ctx.value("moisture", d.to) }) : t("log_watered"), from];
   if (entry.kind === "fertilized") return ["feed", t("log_fertilized"), from];
   if (entry.kind === "done") return [TASKS[d.task]?.[0] || "check", t("log_done", { name: d.name || t(`task_${d.task}`) }), from];
   if (entry.kind === "added") return ["sprout", t("log_added"), from];
@@ -42,7 +42,7 @@ export function sentence(ctx, entry) {
 }
 const reasonText = (ctx, reason) => (reason === "battery" ? ctx.t("batteryWeak") : reason === "lost" ? ctx.t("no_data") : reason?.startsWith("task:") ? ctx.t("isDue", { name: reason.slice(5) }) : ctx.t(reason));
 
-function openEarlier(ctx, plant) {
+function openEarlier(ctx, plant, onDone = () => {}) {
   const { t } = ctx;
   const items = [{ id: "water", label: t("task_water"), iconName: "can" }, { id: "feed", label: t("task_feed"), iconName: "feed" }, ...plant.tasks.filter((task) => !["water", "feed"].includes(task.kind)).map((task) => ({ id: task.id, label: ctx.task(task), iconName: TASKS[task.kind][0] }))];
   let what = "water";
@@ -53,10 +53,41 @@ function openEarlier(ctx, plant) {
     const at = new Date(when.value);
     if (Number.isNaN(at.getTime()) || at > Date.now() || at < Date.now() - 1095 * 86400000) return void toast(ctx.root, t("earlierBad"), true);
     const task = plant.tasks.find((x) => x.id === what);
-    if (await markDone(ctx, plant, task?.kind || what, task, save, at.toISOString())) dialog.close();
+    if (await markDone(ctx, plant, task?.kind || what, task, save, at.toISOString())) { dialog.close(); onDone(); }
   } });
   const dialog = openDialog(ctx.root, t, { title: t("earlierTitle"), small: true, body: h("div", {}, h("div", { class: "pb-section" }, h("div", { class: "pb-ch" }, t("earlierWhat")), chips({ label: t("earlierWhat"), value: what, items, onChange: (v) => { what = v; } })), field(t("earlierWhen"), when)),
     footer: [button(t("cancel"), { onclick: () => dialog.close() }), save] });
+}
+
+// Vergangenes Giessen aus den Messwerten: Der Server sucht mit derselben Prüfung wie laufend, eingetragen wird nur, was der Mensch bestätigt
+function openFind(ctx, plant, onDone) {
+  const { t } = ctx;
+  const body = h("div", {}, h("div", { class: "pb-spin", role: "status", "aria-label": t("findTitle") }));
+  const off = new Set();
+  let found = [];
+  const save = button("", { primary: true, iconName: "check", "data-key": "add", onclick: async () => {
+    if (await ctx.busy(save, () => ctx.call("add_waterings", { plant_id: plant.id, items: found.filter((item) => !off.has(item)) }))) { dialog.close(); toast(ctx.root, t("doneToast", { name: plant.name })); onDone(); }
+  } });
+  const count = () => { const n = found.length - off.size; save.disabled = !n; save.querySelector("span").textContent = n === 1 ? t("findAddOne") : t("findAdd", { count: n }); };
+  const cancel = button(t("cancel"), { onclick: () => dialog.close() });
+  save.hidden = true;
+  const dialog = openDialog(ctx.root, t, { title: t("findTitle"), small: true, body, footer: [cancel, save] });
+  (async () => {
+    try {
+      const answer = await ctx.call("find_waterings", { plant_id: plant.id });
+      found = answer.found;
+      const since = answer.since && t("findSince", { date: ctx.date(Date.parse(answer.since), { day: "numeric", month: "long", year: "numeric" }) });
+      if (!found.length) return void body.replaceChildren(info(answer.since ? `${t("findNone")} ${since}` : t("findNoData")));
+      body.replaceChildren(h("p", { class: "pb-sub pb-lead" }, `${t("findText")} ${since}`), ...found.map((item) => {
+        const when = ctx.date(Date.parse(item.at), { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        return line(badge("can", TASKS.water[1]), when, t("findRise", { from: ctx.value("moisture", item.from), to: ctx.value("moisture", item.to) }), toggle(when, true, (on) => { if (on) off.delete(item); else off.add(item); count(); }));
+      }), info(t("findOther")));
+      save.hidden = false;
+      count();
+    } catch (err) {
+      body.replaceChildren(info(ctx.errorText(err), "alert", true));
+    }
+  })();
 }
 
 export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } = {}) {
@@ -91,7 +122,9 @@ export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } 
           mayDo(ctx, task.kind) && button(t("done_own"), { iconName: "check", "data-key": `task:${task.id}`, onclick: (e) => markDone(ctx, plant, task.kind, task, e.currentTarget) })))]));
     },
     stats: () => {
-      const { el, refresh } = statsPane(ctx, { live, state: choice, alive: () => now === "stats" && pane.contains(el) });
+      const { el, refresh } = statsPane(ctx, { live, state: choice, alive: () => now === "stats" && pane.contains(el), add: (again) => admin() && h("div", { class: "pb-actions" },
+        live().readings.moisture && button(t("find"), { iconName: "search", "data-key": "find", onclick: () => openFind(ctx, live(), again) }),
+        button(t("earlier"), { iconName: "calendar", "data-key": "earlier", onclick: () => openEarlier(ctx, live(), again) })) });
       queueMicrotask(() => { if (now === "stats") pane.refresh = refresh; });
       return el;
     },
@@ -99,7 +132,9 @@ export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } 
       const list = h("div", { class: "pb-log" });
       const draw = () => {
         const kinds = GROUPS[part];
-        const found = entries.filter((e) => !kinds || kinds.includes(e.kind)).reverse();
+        // Nachgetragenes steht dort, wo es hingehört, nicht zuoberst
+        const time = (e) => Date.parse(e.data.earlier || e.at);
+        const found = entries.filter((e) => !kinds || kinds.includes(e.kind)).reverse().sort((a, b) => time(b) - time(a));
         const newest = new Set();
         const can = new Set();
         // Zurücknehmen geht nur beim jeweils letzten seiner Art

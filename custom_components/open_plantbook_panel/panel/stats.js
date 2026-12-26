@@ -129,7 +129,8 @@ function rhythm(ctx, events, days) {
 }
 
 // state behält die Auswahl, solange das Fenster offen ist. alive() ist falsch, sobald ein anderer Reiter gewählt ist
-export function statsPane(ctx, { live, state, alive }) {
+// add(again) liefert die Knöpfe zum Nachtragen, nur für Administratoren; again zeichnet danach neu
+export function statsPane(ctx, { live, state, alive, add }) {
   const { t } = ctx;
   const head = h("div");
   const bar = h("div");
@@ -154,7 +155,7 @@ export function statsPane(ctx, { live, state, alive }) {
     const r = plant.readings[k];
     if (!r) return undefined;
     const source = ctx.hass().states[r.entity]?.attributes.friendly_name || r.entity;
-    head.replaceChildren(h("div", { class: "pb-now2" }, h("div", {}, h("div", { class: "pb-big" }, ctx.plain(k, r.value), h("small", {}, ` ${ctx.unit(k)}`)), h("div", { class: "pb-sub" }, source)), r.value === null ? h("div", { class: "pb-sub" }, t("no_data")) : lead(ctx, k, r)));
+    head.replaceChildren(h("div", { class: "pb-now2" }, h("div", {}, h("div", { class: "pb-big" }, ctx.plain(k, r.value), h("small", {}, ` ${ctx.unit(k)}`)), h("div", { class: "pb-sub" }, source), k === "moisture" && r.value > r.min && h("div", { class: "pb-sub" }, plant.dry ? t("dryRate", { value: `${ctx.number(plant.dry.rate, 1)}\u00a0%` }) : t("dryUnknown"))), r.value === null ? h("div", { class: "pb-sub" }, t("no_data")) : lead(ctx, k, r, plant.dry)));
   };
   const draw = async () => {
     const mine = (turn += 1);
@@ -165,7 +166,7 @@ export function statsPane(ctx, { live, state, alive }) {
     if (k === "water") {
       try {
         const found = await events();
-        if (now()) spot.replaceChildren(...(found.length ? rhythm(ctx, found, state.long) : [info(t("waterNone"))]));
+        if (now()) spot.replaceChildren(...[found.length ? rhythm(ctx, found, state.long) : info(t("waterNone")), add(() => { log = null; if (alive()) draw(); })].flat().filter(Boolean));
       } catch (err) {
         if (now()) spot.replaceChildren(info(ctx.errorText(err), "alert", true));
       }

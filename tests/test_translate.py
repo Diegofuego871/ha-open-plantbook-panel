@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
+import threading
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.open_plantbook_panel.settings import HOUSE
+from custom_components.open_plantbook_panel.translate import Translator
 
 from .common import Garden
 
@@ -118,3 +121,12 @@ async def test_without_any_ai(hass: HomeAssistant, garden: Garden) -> None:
     await garden.plant(species=SPECIES)
     await switch(garden)
     assert garden.manager.translator.state() == {"missing": 1, "busy": False, "problem": "ai_missing"}
+
+
+async def test_after_a_restart_it_starts_in_the_event_loop(hass: HomeAssistant, garden: Garden) -> None:
+    # Home Assistant ruft beim Start alles ohne @callback in einem anderen Thread auf. Eine Aufgabe darf dort nicht entstehen
+    threads = []
+    with patch.object(Translator, "async_wake", lambda _: threads.append(threading.get_ident())):
+        await hass.config_entries.async_reload(garden.entry.entry_id)
+        await settle(garden)
+    assert threads and set(threads) == {threading.get_ident()}

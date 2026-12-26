@@ -74,6 +74,8 @@ PICTURE = vol.Schema(
         # Kennung des hochgeladenen Bilds
         vol.Optional("file", default=""): vol.Any("", IDENT),
         vol.Optional("pos", default=lambda: [50, 50]): vol.All([vol.All(vol.Coerce(float), vol.Range(0, 100))], vol.Length(min=2, max=2)),
+        # 1: das Bild füllt gerade den Rahmen
+        vol.Optional("zoom", default=1): vol.All(vol.Coerce(float), vol.Range(1, 5)),
     }
 )
 TEXT = vol.All(str, vol.Length(max=2000))

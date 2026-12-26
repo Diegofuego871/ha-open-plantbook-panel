@@ -43,7 +43,7 @@ Im Panel "Pflanzen" auf "+" tippen. Nur der Name ist Pflicht.
 
 ## Bilder
 
-Von OpenPlantbook, als Foto hochgeladen oder mit der Kamera aufgenommen, oder über eine Adresse. Den Ausschnitt verschiebst du mit dem Finger. Hochgeladene Bilder werden verkleinert und neu gespeichert, Aufnahmeort und andere Zusatzdaten fallen dabei weg.
+Von OpenPlantbook, als Foto hochgeladen oder mit der Kamera aufgenommen, oder über eine Adresse. Den Ausschnitt verschiebst du mit einem Finger, mit zwei Fingern zoomst und verschiebst du gleichzeitig. Am Computer zoomen Mausrad und Regler. In Mitteilungen erscheint immer das ganze Bild. Hochgeladene Bilder werden verkleinert und neu gespeichert, Aufnahmeort und andere Zusatzdaten fallen dabei weg.
 
 Bilder von OpenPlantbook lädt der Browser direkt von dort. Quelle und Lizenz stehen beim Bild.
 
@@ -53,7 +53,7 @@ Bilder von OpenPlantbook lädt der Browser direkt von dort. Quelle und Lizenz st
 
 Für jede Pflanze einstellbar, mit Vorschau: ausführlich oder kompakt, Bild, lateinischer Name, Einheiten, grosser Wert, Balken, welche Werte in welcher Reihenfolge, Akku, Zusatzwerte aus beliebigen Entitäten, wann der Knopf "Gegossen" erscheint und die Farbe.
 
-**Kompakt** zeigt für den grossen Wert einen Balken mit beiden Grenzen und den Abstand in Worten, zum Beispiel "noch 8 % bis zum Giessen". Im letzten Zehntel des guten Bereichs wird er gelb, darunter orange.
+**Kompakt** zeigt für den grossen Wert einen Balken mit beiden Grenzen und den Abstand in Worten, zum Beispiel "noch 8 % · Giessen in etwa 3 Tagen". Im letzten Zehntel des guten Bereichs wird er gelb, darunter orange.
 
 ## Reihenfolge
 
@@ -99,6 +99,22 @@ Damit ein einzelner falscher Wert nicht zählt:
 - Meldet der Sensor nach dem Anstieg nichts mehr, gilt der Wert erst nach zwei Stunden.
 
 Danach endet die Erinnerung, die Meldung verschwindet von den Telefonen, der Zeitplan beginnt neu, und im Protokoll steht "erkannt" mit den Werten vorher und nachher. War es falsch, nimmst du es im Protokoll zurück. Schwelle und Anzahl Messwerte stellst du je Pflanze unter "Sensoren" ein, die Erkennung lässt sich auch ausschalten.
+
+### Früheres Giessen suchen
+
+In der Statistik einer Pflanze unter "Giessen" sucht der Knopf "Früheres Giessen suchen" mit derselben Prüfung in den gespeicherten Messwerten, höchstens ein Jahr zurück. Du siehst jeden Fund mit Zeitpunkt und Werten, schaltest Falsches aus und trägst den Rest ein. Daneben trägst du mit "Nachtragen" ein einzelnes Giessen von Hand ein. Beides können nur Administratoren.
+
+- Einzelne Messwerte bewahrt Home Assistant ab Werk zehn Tage auf, davor nur ein Mittel je Stunde. Älteres Giessen wird darum weniger sicher erkannt.
+- Steckte der Sensor früher in einem anderen Topf, gehören diese Funde nicht zu dieser Pflanze.
+
+## Tage bis zum Giessen
+
+Kachel, Karte und Statistik zeigen, in wie vielen Tagen die Bodenfeuchte voraussichtlich den Mindestwert erreicht. Gerechnet wird mit den Messwerten der letzten 60 Tage:
+
+- Wie viel verliert dieser Topf am Tag, je nachdem, wie feucht die Erde ist?
+- Geht es in den letzten Tagen schneller oder langsamer als üblich? Darin steckt das Wetter. Die neusten Tage zählen am meisten.
+
+Jeder neue Messwert ändert die Zahl sofort, gelernt wird jede Stunde. Schlägt das Wetter um, braucht die Schätzung einige Tage, bis sie ganz nachkommt. Eine Wettervorhersage fliesst nicht ein. Bei einer neuen Pflanze erscheint die Zahl nach etwa zwei bis drei Tagen, sobald die Feuchte deutlich gefallen ist. Bis dahin steht in der Statistik, dass noch Messwerte fehlen.
 
 ## Mitteilungen
 

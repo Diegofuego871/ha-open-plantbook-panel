@@ -27,14 +27,22 @@ async function sign(ctx, path, again) {
   return url;
 }
 
+// Der Ausschnitt. pos in Prozent sagt je Achse, welcher Teil des Überstands links und oben wegfällt, zoom vergrössert. Liegt der Fixpunkt der
+// Vergrösserung an derselben Stelle, gilt pos für das vergrösserte Bild genau gleich, unabhängig davon, wie gross es gerade gezeigt wird.
+export function place(img, { pos: [x, y] = [50, 50], zoom = 1 }) {
+  img.style.objectPosition = `${x}% ${y}%`;
+  img.style.transformOrigin = `${x}% ${y}%`;
+  img.style.transform = zoom > 1 ? `scale(${zoom})` : "";
+}
+
 // Dasselbe Element weiterverwenden, solange das Bild dasselbe ist: sonst lädt und blinkt es bei jeder Änderung eines Messwerts
 export function picture(ctx, plant, old, lazy = false) {
   const path = pathOf(plant);
-  const pos = plant.picture.pos || [50, 50];
   // Der Bildserver soll nicht erfahren, unter welcher Adresse dieses Home Assistant läuft
-  const img = old?.dataset.path === String(path) ? old : h("img", { class: "pb-pic", alt: "", draggable: "false", referrerpolicy: "no-referrer", decoding: "async", loading: lazy ? "lazy" : undefined, "data-path": String(path) });
-  img.style.objectPosition = `${pos[0]}% ${pos[1]}%`;
-  if (img === old) return img;
+  const el = old?.dataset.path === String(path) ? old : h("span", { class: "pb-pic", "data-path": String(path) }, h("img", { alt: "", draggable: "false", referrerpolicy: "no-referrer", decoding: "async", loading: lazy ? "lazy" : undefined }));
+  const img = el.firstChild;
+  place(img, plant.picture);
+  if (el === old) return el;
   if (!path) img.src = DRAWING;
   else if (path.startsWith("https://") || path.startsWith("/local/")) {
     img.onerror = () => { img.onerror = null; img.src = DRAWING; };
@@ -45,5 +53,5 @@ export function picture(ctx, plant, old, lazy = false) {
     img.onerror = () => { img.onerror = () => { img.onerror = null; img.src = DRAWING; }; put(true); };
     put(false);
   }
-  return img;
+  return el;
 }

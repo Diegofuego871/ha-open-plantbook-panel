@@ -29,6 +29,8 @@ Verworfen: ein Eintrag oder Untereintrag je Pflanze. Beides führt Einstellungen
 | `settings.py` | Pflanzen, Gruppen, Standardwerte, Anzeige: Schema, Speicher, Vererbung |
 | `readings.py` | Messwerte lesen, Einheiten umrechnen, Ausfall erkennen |
 | `judge.py` | Beurteilen: Grenzwert, Hysterese, Dauer, Giessen erkennen. Ohne Home Assistant testbar |
+| `past.py` | Früheres Giessen in den gespeicherten Messwerten suchen, mit derselben Prüfung wie `judge.py` |
+| `forecast.py` | Tage bis zum Giessen schätzen |
 | `state.py` | Laufzeitstand: Probleme, Erledigungen, Ausfälle. Getrennt von den Einstellungen |
 | `tracker.py` | Verfolgt jede Pflanze: Probleme mit Beginn, Ausfall, Giessen, Aufgaben |
 | `manager.py` | Verbindet alles, führt Geräte nach, Stand für offene Panels |
@@ -125,6 +127,20 @@ Die Prüfung überlebt einen Neustart. Im Protokoll steht: von, auf, und durch w
 
 **Danach:** Erinnerung beendet, Mitteilung auf den Telefonen entfernt, Frist im Zeitplan beginnt neu, Eintrag im Protokoll. Meldet jemand "Gegossen" und der Sensor bleibt 12 Stunden zu trocken, beginnt das Problem von vorn.
 
+**Nachträglich:** `past.py` spielt die gespeicherten Messwerte durch dieselbe Prüfung, 30 Tage einzeln, davor bis ein Jahr als Stundenmittel. Eingetragen wird erst nach Bestätigung, mit dem Beginn des Anstiegs als Zeitpunkt. Was im Protokoll innert 12 Stunden schon steht, kommt nicht nochmals. Ein älterer Eintrag ändert "Zuletzt" und Zeitplan nicht.
+
+### Tage bis zum Giessen
+
+Eine Gerade durch die letzten Werte genügt nicht: Der Tagesgang vieler Sensoren ist grösser als der Verlust eines Tages, nasse Erde trocknet schneller als trockene, und kurz nach dem Giessen gibt es noch keine Gerade. Darum in drei Schritten (`forecast.py`):
+
+1. **Verluste:** Differenz über je 24 Stunden, ohne Giessen, Ausfall und die ersten 12 Stunden nach dem Giessen.
+2. **Üblich:** Verlust je Tag bei jeder Feuchte, aus 60 Tagen. Unter der tiefsten bekannten Feuchte sinkt er im Verhältnis zur Feuchte.
+3. **Zurzeit:** Verhältnis der letzten Tage zum Üblichen bei gleicher Feuchte, Halbwertszeit anderthalb Tage. Es gilt nach dem Giessen weiter. Fiel die Feuchte kaum, zählt eher das Übliche.
+
+Gelernt wird stündlich, gerechnet mit jedem neuen Messwert. Unter 24 Vergleichen oder 2 Punkten Abfall gibt es keine Zahl, über 30 Tage nur "über 30 Tage".
+
+**Geprüft nur an nachgestellten Töpfen:** Bei gleichbleibendem Wetter liegt die Schätzung meist auf 10 % genau, vier Tage nach einem Umschlag auf das 0,5- oder 1,8-Fache rund ein Viertel bis ein Drittel daneben. An echten Töpfen ist sie nicht gemessen. Die Schätzung löst keine Mitteilung aus.
+
 ### Erinnerungen
 
 1. **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens 3 Mal.
@@ -188,7 +204,7 @@ Der Link "Terms and privacy policy" im Registrierungsformular führt auf eine re
 
 ## Eigene Bilder
 
-Hochladen, am Telefon aufnehmen oder Adresse angeben. Das Gerät verkleinert das Foto vor dem Senden auf 1600 Pixel und schreibt es als JPEG, denn HEIC und mehr als 15 MB nimmt der Server nicht an. Kann es das File nicht lesen, geht das Original hinaus. Der Server verlässt sich nicht darauf: Hochgeladenes wird im Hintergrund geöffnet, verkleinert und neu geschrieben: Das entfernt Aufnahmeort und andere Zusatzdaten und lässt nur echte Bilder durch. `image_upload` von Home Assistant kommt nicht in Frage, weil es Bilder ohne Anmeldung ausliefert.
+Hochladen, am Telefon aufnehmen oder Adresse angeben. Das Gerät verkleinert das Foto vor dem Senden auf 1600 Pixel und schreibt es als JPEG, denn HEIC und mehr als 15 MB nimmt der Server nicht an. Gespeichert wird das ganze Foto, der Ausschnitt nur als Lage und Vergrösserung (1 bis 5), damit er in jeder Grösse stimmt. Kann das Gerät das File nicht lesen, geht das Original hinaus. Der Server verlässt sich nicht darauf: Hochgeladenes wird im Hintergrund geöffnet, verkleinert und neu geschrieben: Das entfernt Aufnahmeort und andere Zusatzdaten und lässt nur echte Bilder durch. `image_upload` von Home Assistant kommt nicht in Frage, weil es Bilder ohne Anmeldung ausliefert.
 
 ## Sicherheit
 

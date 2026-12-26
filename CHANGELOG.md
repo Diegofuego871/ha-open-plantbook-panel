@@ -2,6 +2,20 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.3.0] - 2026-12-26
+
+### Added
+
+- Estimated days until watering on tile and card. The estimate learns from the fall of the soil moisture and follows the weather of the last days.
+- Search past watering: in the statistics under "Watering" a button finds past watering in the stored readings. Only what you confirm is added.
+- Choose picture: zoom the crop with two fingers and move it at the same time, on a computer with the mouse wheel or the slider.
+
+### Fixed
+
+- Adding an older watering no longer resets "Last watered" and the schedule.
+- The log sorts entries added later by their own time.
+- Translating the care tips after a start runs in the right thread.
+
 ## [0.2.1] - 2026-12-26
 
 ### Changed

@@ -17,7 +17,13 @@ export function bar(k, r) {
 }
 
 // Wie weit es noch bis zur Grenze ist: der Abstand sagt mehr als der Wert allein (Wunsch des Nutzers). near: das letzte Zehntel des guten Bereichs
-function distance(ctx, k, r) {
+// dry ist die Schätzung des Servers
+export function dryTime(ctx, dry) {
+  const { t } = ctx;
+  if (dry.days === null || dry.days > 30) return t("dryLong");
+  return dry.days < 0.75 ? t("dryLess") : dry.days < 1.5 ? t("dryOne") : t("dryDays", { count: Math.round(dry.days) });
+}
+function distance(ctx, k, r, dry) {
   const { t } = ctx;
   const gap = (a, b) => `${ctx.number(Math.abs(ctx.shown(k, a) - ctx.shown(k, b)), METRICS[k].digits)}\u00a0${ctx.unit(k)}`;
   if (r.value < r.min) return { mood: "dry", text: t("farUnder", { value: gap(r.value, r.min) }) };
@@ -26,10 +32,11 @@ function distance(ctx, k, r) {
   if (["low", "high"].includes(r.is)) return { mood: "dry", text: t("farEdge") };
   const low = k === "moisture" || r.value - r.min <= r.max - r.value;
   const near = Math.abs(r.value - (low ? r.min : r.max)) <= (r.max - r.min) / 10;
-  return { mood: near ? "near" : "fine", text: t(k === "moisture" ? "farWater" : low ? "farLow" : "farHigh", { value: gap(r.value, low ? r.min : r.max) }) };
+  const value = gap(r.value, low ? r.min : r.max);
+  return { mood: near ? "near" : "fine", text: k === "moisture" && dry ? t("farWaterDays", { value, days: dryTime(ctx, dry) }) : t(k === "moisture" ? "farWater" : low ? "farLow" : "farHigh", { value }) };
 }
-export function lead(ctx, k, r) {
-  const { mood, text } = distance(ctx, k, r);
+export function lead(ctx, k, r, dry) {
+  const { mood, text } = distance(ctx, k, r, dry);
   const ends = [r.min, r.max].map((value) => h("span", {}, ctx.value(k, value)));
   return h("div", { class: `pb-lead2 pb-${mood}` }, h("span", { class: "pb-far" }, icon(k === "moisture" ? "can" : METRICS[k].icon, 17), text), bar(k, r), h("span", { class: "pb-ends" }, ends));
 }
@@ -130,7 +137,7 @@ export function createTile(ctx, { on = {}, preview = false, can = () => true } =
     const mark = (r) => (r.is === "low" ? "↓" : r.is === "high" ? "↑" : "");
     if (show.image) image = picture(ctx, plant, image);
 
-    const info = h("div", { class: "pb-info" }, line, big, goal && h("span", { class: "pb-sub" }, goal));
+    const info = h("div", { class: "pb-info" }, line, big, goal && h("span", { class: "pb-sub" }, goal), main && show.ring === "moisture" && plant.dry && h("span", { class: "pb-sub" }, t("dryUntil", { days: dryTime(ctx, plant.dry) })));
     const meters = bars.length > 0 && h("div", { class: `pb-meters pb-per${show.bars}` }, bars.map((k) => {
       const r = plant.readings[k];
       return h("div", { class: `pb-meter pb-${r.is}`, title: about(k) }, h("span", { class: "pb-mv" }, icon(METRICS[k].icon, 17), h("b", {}, text(k)), mark(r) && h("em", {}, mark(r))), bar(k, r));
@@ -144,7 +151,7 @@ export function createTile(ctx, { on = {}, preview = false, can = () => true } =
     const root = el.getRootNode();
     const focus = el.contains(root.activeElement) ? root.activeElement.dataset.key : null;
     const parts = compact
-      ? [open, h("div", { class: "pb-tl" }, pic, name, h("div", { class: "pb-cr" }, big, line), gear, grip), main && main.value !== null && lead(ctx, show.ring, main),
+      ? [open, h("div", { class: "pb-tl" }, pic, name, h("div", { class: "pb-cr" }, big, line), gear, grip), main && main.value !== null && lead(ctx, show.ring, main, plant.dry),
         (bars.length > 0 || battery) && h("div", { class: "pb-mini" }, bars.map((k) => h("span", { class: `pb-${plant.readings[k].is}`, title: about(k) }, icon(METRICS[k].icon, 15), `${text(k)}${mark(plant.readings[k]) ? ` ${mark(plant.readings[k])}` : ""}`)), battery), row, done]
       : [open, h("div", { class: "pb-tl" }, name, battery, gear, grip), h("div", { class: "pb-ringrow" }, pic, info), meters, row, done];
     el.replaceChildren(...parts.filter(Boolean));
