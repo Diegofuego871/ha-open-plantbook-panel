@@ -14,11 +14,11 @@
 
 <p align="center"><b>English</b> · <a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/README.de.md">Deutsch</a> · <a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/docs/MANUAL.md">Manual</a></p>
 
-<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/overview-en.jpg" alt="Tiles of five plants, grouped by area, with moisture ring, readings and the button Watered" width="100%" loading="lazy"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/overview-en.jpg" alt="Tiles of five plants, grouped by area, with picture, status, readings and the button Watered" width="100%" loading="lazy"></p>
 
 ## What you get
 
-- **All plants at a glance.** Tiles by area with a moisture ring around the picture, in the sidebar and as a card on any dashboard.
+- **All plants at a glance.** Tiles by area with picture, status and readings, in the sidebar and as a card on any dashboard.
 - **Add a plant in four steps.** Name, sensors, limits, notifications. Each reading picks its own sensor: soil from the pot, climate from the room sensor, battery from wherever.
 - **You decide what the card shows.** Readings, order, big value, battery, units, colour, picture, layout.
 - **OpenPlantbook built in.** Search a species with preview pictures, take over picture, limits and care tips. Or use your own photo and your own limits.

@@ -29,7 +29,7 @@ for (const mobile of devices) {
   await next();
   await fits("Schritt 3");
   check("Nur Grenzwerte gewählter Sensoren", (await dialog.locator(".pb-limits").count()) === 1);
-  check("Vorschau mit echtem Wert", /41/.test(await dialog.locator(".pb-tile .pb-big").textContent()));
+  check("Vorschau mit echtem Wert", /41/.test(await dialog.locator(".pb-tile .pb-meter").textContent()));
   await next();
   await fits("Schritt 4");
   check("Mit Feuchtesensor kein Giessplan vorgeschlagen", (await dialog.locator("[data-task]").count()) === 0);

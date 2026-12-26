@@ -26,7 +26,7 @@ for (const mobile of devices) {
   check("Eigene Anzeige nur für diese Karte", (await own.getAttribute("class")).includes("pb-compact") && (await own.locator("img").count()) === 0);
   check("Unbekannte Pflanze: Hinweis", await page.locator("open-plantbook-card").nth(2).locator(".pb-none").isVisible());
   await page.evaluate(() => window.__server.set("sensor.topf_1_feuchte", 45));
-  check("Folgt dem Zustand", /45/.test(await card.locator(".pb-big").textContent()));
+  check("Folgt dem Zustand", /45/.test(await card.locator(".pb-meter").first().textContent()));
   await page.evaluate(() => window.__server.set("sensor.topf_1_feuchte", 14));
   await card.locator(".pb-do").click();
   check("Knopf drückt die Knopf-Entität", (await page.evaluate(() => window.__server.calls.find((c) => c.type === "service"))).entity_id === "button.plant_aaaa_watered");

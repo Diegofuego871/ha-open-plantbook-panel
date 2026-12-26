@@ -60,6 +60,8 @@ class OpenPlantbookPanel extends HTMLElement {
     const before = this._hass;
     this._hass = hass;
     this._language = language;
+    // Home Assistant meldet hell oder dunkel nur hier: an den Stilen des Dokuments ist es nicht abzulesen
+    this.style.colorScheme = hass.themes?.darkMode ? "dark" : "light";
     this._drawHead();
     if (this.isConnected) this._subscribe();
     if (changed) {

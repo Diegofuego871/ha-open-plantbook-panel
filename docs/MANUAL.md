@@ -51,7 +51,7 @@ The browser loads OpenPlantbook pictures directly from there. Source and licence
 
 ![Display settings with preview](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/display-en.jpg)
 
-For each plant, with preview: full or compact, picture, Latin name, units, big value, bars, which readings in which order, battery, extra values from any entity, when the "Watered" button appears, and the colour.
+For each plant, with preview: full or compact, picture, Latin name, units, bars, which readings in which order, battery, extra values from any entity, when the "Watered" button appears, and the colour.
 
 ## Dashboard card
 

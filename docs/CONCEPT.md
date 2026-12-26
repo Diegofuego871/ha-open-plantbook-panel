@@ -206,7 +206,7 @@ Hochladen, am Telefon aufnehmen oder Adresse angeben. Hochgeladenes wird im Hint
 | Auslieferung des Panels, Module mit `?v=`, Speicher ohne Neuladen, Konflikt beim Speichern | übernommen |
 | Rechte, Sicherheitstests, CI (HACS, hassfest, pytest, Playwright) | übernommen |
 | Empfänger, Ruhezeit, Zuordnung Telefon zu Benutzer, Knöpfe, Aufrufe mit Zeitlimit | übernommen, erweitert um eigene Gruppen |
-| Kachel | angepasst: Ring zeigt Bodenfeuchte mit gutem Bereich um das Bild der Pflanze, Balken für die übrigen Werte |
+| Kachel | angepasst: Bild, Zustand und letzte Pflege oben, darunter alle Messwerte als Balken mit gutem Bereich. Der Ring um das Bild ist auf Wunsch des Nutzers weggefallen (2026-12-26) |
 | Details der Meldung ordnen | angepasst: wird zu "Werte und Reihenfolge" auf der Karte |
 | Text mit Bausteinen, Vorschau, Test | angepasst: Pflanze, Bereich, Messwert, Sollwert, letzte Bewässerung, Bild |
 | Erinnerung | angepasst: Zustand über Tage statt Zeitpunkt, Höchstzahl, Zeitplan, Sammelmeldung, Uhrzeiten |

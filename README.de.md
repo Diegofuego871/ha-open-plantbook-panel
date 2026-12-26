@@ -14,11 +14,11 @@
 
 <p align="center"><a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/README.md">English</a> · <b>Deutsch</b> · <a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/docs/MANUAL.de.md">Handbuch</a></p>
 
-<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/overview-de.jpg" alt="Kacheln von fünf Pflanzen nach Bereichen, mit Ring für die Bodenfeuchte, Messwerten und dem Knopf Gegossen" width="100%" loading="lazy"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/overview-de.jpg" alt="Kacheln von fünf Pflanzen nach Bereichen, mit Bild, Zustand, Messwerten und dem Knopf Gegossen" width="100%" loading="lazy"></p>
 
 ## Das bekommst du
 
-- **Alle Pflanzen auf einen Blick.** Kacheln nach Bereichen mit einem Feuchtering um das Bild, in der Seitenleiste und als Karte auf jedem Dashboard.
+- **Alle Pflanzen auf einen Blick.** Kacheln nach Bereichen mit Bild, Zustand und Messwerten, in der Seitenleiste und als Karte auf jedem Dashboard.
 - **Eine Pflanze in vier Schritten.** Name, Sensoren, Grenzwerte, Mitteilungen. Jeder Messwert hat seinen eigenen Sensor: die Erde vom Topf, das Klima vom Raumfühler, der Akku von wo du willst.
 - **Du bestimmst, was auf der Karte steht.** Messwerte, Reihenfolge, grosser Wert, Akku, Einheiten, Farbe, Bild, Darstellung.
 - **OpenPlantbook eingebaut.** Art mit Vorschaubildern suchen, Bild, Grenzwerte und Pflegetipps übernehmen. Oder eigenes Foto und eigene Grenzwerte.

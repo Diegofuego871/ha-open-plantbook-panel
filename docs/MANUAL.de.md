@@ -51,7 +51,7 @@ Bilder von OpenPlantbook lädt der Browser direkt von dort. Quelle und Lizenz st
 
 ![Einstellungen der Anzeige mit Vorschau](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/display-de.jpg)
 
-Für jede Pflanze einstellbar, mit Vorschau: ausführlich oder kompakt, Bild, lateinischer Name, Einheiten, grosser Wert, Balken, welche Werte in welcher Reihenfolge, Akku, Zusatzwerte aus beliebigen Entitäten, wann der Knopf "Gegossen" erscheint und die Farbe.
+Für jede Pflanze einstellbar, mit Vorschau: ausführlich oder kompakt, Bild, lateinischer Name, Einheiten, Balken, welche Werte in welcher Reihenfolge, Akku, Zusatzwerte aus beliebigen Entitäten, wann der Knopf "Gegossen" erscheint und die Farbe.
 
 ## Dashboard-Karte
 

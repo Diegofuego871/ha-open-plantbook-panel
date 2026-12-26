@@ -41,8 +41,6 @@ export function syncTheme(win) {
     if (value) style.setProperty(name, value);
     else style.removeProperty(name);
   }
-  // Native Bedienelemente (Auswahllisten, Suchfeld) passend hell/dunkel.
-  style.colorScheme = cs.colorScheme || "";
 }
 
 // Schriften gelten nur im Dokument, das sie lädt. Ohne diese Übernahme stünde das Panel überall dort in einer Ersatzschrift, wo "Roboto" nicht
