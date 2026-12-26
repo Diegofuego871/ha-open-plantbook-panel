@@ -14,7 +14,7 @@ Eine Installation statt drei. Sie ersetzt Plant Monitor (mit Flower Card) und di
 | 1 | Varianten im Mockup (sechs Themen) | überall A | [README des Mockups](mockups/grundlage-v1/README.md) |
 | 2 | "Mindestens so viel wie heute" widerspricht "nicht in Version 1" bei Lichtsumme (DLI) und Upload von Messwerten | Version 1.0 ohne beide, direkt danach 1.1 mit DLI, 1.2 mit Upload | Beide hängen nicht an der Oberfläche. Wer sie heute braucht, lässt den Plant Monitor bis dahin weiterlaufen |
 | 3 | Dürfen Benutzer ohne Administratorrechte im Panel "Gegossen" drücken? | vorerst nein | Deine Regel lautet: ändern nur Administratoren. Der Knopf in der Mitteilung geht für jeden Empfänger, die Knopf-Entität und die Karte folgen den Rechten von Home Assistant |
-| 4 | Bilder von OpenPlantbook: direkt laden oder auf Home Assistant kopieren? | direkt laden, bis die Bedingungen geklärt sind | Beim direkten Laden sieht deren Bildserver die IP-Adresse des Browsers oder Telefons. Eine Kopie vermeidet das, ist rechtlich aber ungeklärt |
+| 4 | Bilder von OpenPlantbook: direkt laden oder auf Home Assistant kopieren? | direkt laden | Beim direkten Laden sieht deren Bildserver die IP-Adresse des Browsers oder Telefons. Eine Kopie vermeidet das, erlaubt ist sie aber nirgends ausdrücklich |
 | 5 | Name "Open Plantbook Panel" | behalten, mit Hinweis "inoffizielles Projekt" | Siehe "Nutzungsbedingungen" |
 
 ## Aufbau
@@ -154,9 +154,19 @@ Das Telefon lädt das Bild selbst. Es braucht dafür eine von aussen erreichbare
 - **Quelle und Lizenz:** Laut API-Schema (Version 202610) liefert jede Art `image_source` und `image_license`. Beides steht beim Bild. Was die Felder in der Praxis enthalten, ist ohne Konto nicht prüfbar.
 - **Ohne Konto:** Art, Grenzwerte und Bild von Hand. Alles andere bleibt gleich.
 
-### Nutzungsbedingungen (offen)
+### Nutzungsbedingungen (geprüft 2026-12-26)
 
-Gesucht in den offiziellen Repositories, im Wiki und in der API-Doku auf GitHub: nichts zu Zwischenspeichern, Bildrechten oder Verwendung des Namens gefunden. Die Seite open.plantbook.io selbst war aus der Entwicklungsumgebung nicht erreichbar. Bis zur Klärung gilt: Antworten nur für die eigenen Pflanzen speichern, Bilder direkt laden und nicht kopieren, Name mit Hinweis "inoffizielles Projekt", Quelle bei Pflegetipps und Bildern nennen.
+Der Link "Terms and privacy policy" im Registrierungsformular führt auf eine reine Datenschutzerklärung. Zu den drei Fragen steht weder dort noch in der API-Doku, auf den Seiten von Plantbook oder in den offiziellen Repositories etwas:
+
+| Frage | Stand | Was wir tun |
+|---|---|---|
+| Antworten zwischenspeichern | nicht geregelt. Der Dienst nennt sich frei und gemeinschaftlich | nur Arten speichern, die gesucht oder gewählt wurden, nie die ganze Datenbank |
+| Bilder anzeigen | nicht geregelt. Die Lizenz gilt je Bild (`image_license`), der Bildserver erlaubt das Laden von anderen Seiten | direkt laden, nicht kopieren, Quelle und Lizenz beim Bild zeigen |
+| Name | nicht geregelt | "inoffizielles Projekt" in README und Panel, kein Logo von OpenPlantbook |
+
+"Nicht geregelt" ist keine Erlaubnis. Vor der Veröffentlichung in HACS empfiehlt sich eine kurze Anfrage beim Betreiber (Name und Kopien der Bilder).
+
+**Datenschutz:** Laut Erklärung protokolliert der Dienst IP-Adressen. Beim direkten Laden der Bilder betrifft das jeden, der das Panel oder eine Mitteilung mit Bild öffnet.
 
 ## Eigene Bilder
 
