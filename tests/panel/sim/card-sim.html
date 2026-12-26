@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard-Nachbau Open Plantbook Panel</title>
+<style>
+  :root { --primary-background-color: #f4f6f9; --card-background-color: #fff; --primary-text-color: #1f2328; --secondary-text-color: #6b7280; --divider-color: rgba(15,23,42,.09); color-scheme: light; }
+  :root.dark { --primary-background-color: #111111; --card-background-color: #1c1c1c; --primary-text-color: #e6e6e6; --secondary-text-color: #9ba1a8; --divider-color: rgba(255,255,255,.08); color-scheme: dark; }
+  body { margin: 0; padding: 16px; background: var(--primary-background-color); font-family: system-ui, sans-serif; }
+  #board { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+</style>
+</head>
+<body>
+<home-assistant></home-assistant><div id="board"></div>
+<script type="module">
+  // Nachbau der Oberfläche von Home Assistant. ?admin=0, ?lang=de|en, ?theme=dark, ?late=1 (hass kommt erst später)
+  import { House, ID } from "./house.js";
+  const params = new URLSearchParams(location.search);
+  document.documentElement.classList.toggle("dark", params.get("theme") === "dark");
+  const house = (window.__server = new House());
+  const app = document.querySelector("home-assistant");
+  window.ID = ID;
+  window.__push = () => { app.hass = house.hass(); for (const el of board.children) el.hass = app.hass; };
+  house.listeners.add(window.__push);
+  // Wie die Kartenauswahl: Vorgabe des Eintrags über seinen Typ legen
+  window.__pick = (type) => ({ type: `custom:${type}`, ...customElements.get(type).getStubConfig(app.hass, [], []) });
+  window.__add = (config) => { const el = document.createElement(config.type.slice(7)); el.setConfig(config); el.hass = app.hass; board.append(el); return el; };
+  // Wie der Dialog von Home Assistant: jede Änderung des Editors kommt als neue Konfiguration zurück
+  window.__edit = async (config) => {
+    const el = await customElements.get(config.type.slice(7)).getConfigElement();
+    window.__config = config;
+    el.addEventListener("config-changed", (e) => { window.__config = e.detail.config; el.setConfig(structuredClone(e.detail.config)); });
+    el.setConfig(structuredClone(config));
+    el.hass = app.hass;
+    board.append(el);
+  };
+  if (!params.has("late")) window.__push();
+  window.customCards = [{ type: "andere-karte", name: "Andere", description: "" }];
+  await import("/open_plantbook_panel_files/card.js?v=test");
+  document.body.dataset.ready = "1";
+</script>
+</body>
+</html>

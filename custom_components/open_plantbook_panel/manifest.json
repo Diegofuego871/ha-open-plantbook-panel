@@ -1,11 +1,21 @@
 {
   "domain": "open_plantbook_panel",
   "name": "Open Plantbook Panel",
+  "after_dependencies": [
+    "history",
+    "mobile_app",
+    "recorder"
+  ],
   "codeowners": [
     "@Diegofuego871"
   ],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/Diegofuego871/ha-open-plantbook-panel",
   "integration_type": "service",
   "iot_class": "calculated",

@@ -9,9 +9,10 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from . import log, settings, state
+from . import log, pictures, settings, state, websocket_api
 from .const import DATA_MANAGER, DOMAIN
 from .manager import Manager
+from .panel import async_register_panel, async_remove_panel
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NUMBER, Platform.SENSOR]
@@ -20,6 +21,10 @@ type PanelConfigEntry = ConfigEntry[Manager]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Befehle und Bilder gelten für das ganze Haus und lassen sich nicht abmelden: einmal je Lauf. Ohne Eintrag antworten sie "not_loaded"."""
+    websocket_api.async_register(hass)
+    hass.http.register_view(pictures.UploadView())
+    hass.http.register_view(pictures.PictureView())
     return True
 
 
@@ -28,18 +33,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: PanelConfigEntry) -> boo
     await manager.async_start()
     entry.runtime_data = hass.data[DATA_MANAGER] = manager
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await async_register_panel(hass)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: PanelConfigEntry) -> bool:
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
+    async_remove_panel(hass)
     await hass.data.pop(DATA_MANAGER).async_stop()
     return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    for store in (settings, state, log):
+    for store in (settings, state, log, pictures):
         await store.async_remove(hass)
 
 

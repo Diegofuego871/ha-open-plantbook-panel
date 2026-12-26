@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import io
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+from PIL import Image
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.open_plantbook_panel.const import DATA_MANAGER, DOMAIN
@@ -74,3 +76,10 @@ class Garden:
 
     def log(self, key: str) -> list[str]:
         return [f"{item['kind']}:{item['data'].get('reason') or item['data'].get('how') or ''}" for item in self.manager.log.entries(key)]
+
+
+def jpeg(width: int = 40, height: int = 30, color: str = "green", kind: str = "JPEG", **options: Any) -> bytes:
+    """Ein kleines Bild als Datei."""
+    out = io.BytesIO()
+    Image.new("RGB", (width, height), color).save(out, kind, **options)
+    return out.getvalue()

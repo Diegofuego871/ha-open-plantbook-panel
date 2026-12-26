@@ -1,0 +1,135 @@
+"""
+Eigene Bilder: prüfen, verkleinern, ausliefern.
+
+Jedes Bild wird geöffnet und als JPEG neu geschrieben. Damit kommt nur durch, was wirklich ein Bild ist, und Aufnahmeort und andere
+Zusatzdaten bleiben draussen. Ausgeliefert wird nur mit Anmeldung oder mit einer signierten, kurz gültigen Adresse.
+"""
+
+from __future__ import annotations
+
+import io
+import logging
+from pathlib import Path
+import re
+import shutil
+import time
+from uuid import uuid4
+
+from aiohttp import web
+from PIL import Image, ImageOps
+
+from homeassistant.components.http import KEY_HASS, KEY_HASS_USER, HomeAssistantView
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import STORAGE_DIR
+
+from .const import DATA_MANAGER, DOMAIN, PICTURE_DIR, PICTURE_EDGE, PICTURE_MAX, PICTURE_URL
+
+_LOGGER = logging.getLogger(__name__)
+FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
+# Ein kleines File kann ein riesiges Bild enthalten: vor dem Auspacken prüfen
+MAX_PIXELS = 60_000_000
+# So lange darf ein hochgeladenes Bild auf das Speichern der Pflanze warten
+GRACE = 3600
+NAME = re.compile(r"[0-9a-f]{32}")
+
+
+class NotAPicture(Exception):
+    """Kein lesbares Bild oder zu gross."""
+
+
+def folder(hass: HomeAssistant) -> Path:
+    return Path(hass.config.path(STORAGE_DIR, PICTURE_DIR))
+
+
+def convert(data: bytes) -> bytes:
+    """Aufrecht drehen, verkleinern, als JPEG ohne Zusatzdaten. Durchsichtiges wird weiss."""
+    try:
+        with Image.open(io.BytesIO(data), formats=FORMATS) as source:
+            if source.width * source.height > MAX_PIXELS:
+                raise NotAPicture
+            source.draft("RGB", (PICTURE_EDGE, PICTURE_EDGE))
+            image = ImageOps.exif_transpose(source)
+            image.thumbnail((PICTURE_EDGE, PICTURE_EDGE))
+            layer = image.convert("RGBA")
+            flat = Image.new("RGB", layer.size, "white")
+            flat.paste(layer, mask=layer.getchannel("A"))
+            out = io.BytesIO()
+            flat.save(out, "JPEG", quality=86, optimize=True)
+            return out.getvalue()
+    except NotAPicture:
+        raise
+    # Pillow meldet beschädigte Dateien mit vielen verschiedenen Ausnahmen
+    except Exception as err:
+        raise NotAPicture from err
+
+
+def _store(path: Path, data: bytes) -> str:
+    image, name = convert(data), uuid4().hex
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    (path / f"{name}.jpg").write_bytes(image)
+    return name
+
+
+def _tidy(path: Path, used: set[str]) -> None:
+    if not path.is_dir():
+        return
+    for file in path.glob("*.jpg"):
+        if file.stem not in used and time.time() - file.stat().st_mtime > GRACE:
+            file.unlink(missing_ok=True)
+
+
+async def async_tidy(hass: HomeAssistant, used: set[str]) -> None:
+    """Bilder, die zu keiner Pflanze (mehr) gehören, verschwinden nach einer Stunde beim nächsten Aufräumen."""
+    try:
+        await hass.async_add_executor_job(_tidy, folder(hass), used)
+    except OSError as err:
+        _LOGGER.warning("Unused pictures could not be removed: %s", type(err).__name__)
+
+
+async def async_remove(hass: HomeAssistant) -> None:
+    await hass.async_add_executor_job(lambda: shutil.rmtree(folder(hass), ignore_errors=True))
+
+
+class UploadView(HomeAssistantView):
+    """Hochladen, nur für Administratoren. Antwort: die Kennung, mit der die Pflanze das Bild speichert."""
+
+    url = PICTURE_URL
+    name = f"api:{DOMAIN}:upload"
+
+    async def post(self, request: web.Request) -> web.Response:
+        hass = request.app[KEY_HASS]
+        if not request[KEY_HASS_USER].is_admin:
+            return self.json({"error": "unauthorized"}, 403)
+        if DATA_MANAGER not in hass.data:
+            return self.json({"error": "not_loaded"}, 503)
+        data = bytearray()
+        # Stückweise lesen: die angegebene Grösse kann falsch sein oder fehlen
+        async for chunk in request.content.iter_chunked(65536):
+            data += chunk
+            if len(data) > PICTURE_MAX:
+                return self.json({"error": "too_large"}, 413)
+        try:
+            return self.json({"file": await hass.async_add_executor_job(_store, folder(hass), bytes(data))})
+        except NotAPicture:
+            return self.json({"error": "not_a_picture"}, 400)
+        except OSError as err:
+            _LOGGER.warning("A picture could not be saved: %s", type(err).__name__)
+            return self.json({"error": "not_saved"}, 500)
+
+
+class PictureView(HomeAssistantView):
+    """Ausliefern, mit Anmeldung oder signierter Adresse."""
+
+    url = PICTURE_URL + "/{name}"
+    name = f"api:{DOMAIN}:picture"
+
+    async def get(self, request: web.Request, name: str) -> web.StreamResponse:
+        hass = request.app[KEY_HASS]
+        # Nur Kennungen: ein Pfad aus der Anfrage erreicht das Dateisystem nie
+        if not NAME.fullmatch(name):
+            raise web.HTTPNotFound
+        path = folder(hass) / f"{name}.jpg"
+        if not await hass.async_add_executor_job(path.is_file):
+            raise web.HTTPNotFound
+        # Eine Kennung bekommt nie ein anderes Bild
+        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Type": "image/jpeg"})

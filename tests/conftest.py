@@ -12,6 +12,12 @@ from custom_components.open_plantbook_panel.const import DOMAIN
 from .common import Garden
 
 
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """Jeder Test in seinem eigenen Ordner: hochgeladene Bilder liegen sonst im Repository und beim nächsten Test noch da."""
+    return hass_tmp_config_dir
+
+
 @pytest.fixture(autouse=True)
 def custom_integration(request: pytest.FixtureRequest) -> None:
     """Lädt custom_components in jedem Test mit Home Assistant; das Frontend-Paket fehlt im Test und gilt als geladen."""

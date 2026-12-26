@@ -1,0 +1,232 @@
+"""
+WebSocket-Befehle des Panels. Fehler gehen als Schlüssel ans Panel, nie als Ausnahmetext.
+
+Alles, was etwas ändert, auslöst oder Einstellungen zeigt, verlangt einen Administrator. Lesen dürfen alle Benutzer nur die Kacheln
+(ws_subscribe, für sie in einer gekürzten Fassung) und das Protokoll (ws_log, ohne Empfänger und Namen von Personen).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timedelta
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.components import websocket_api
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar
+from homeassistant.util import dt as dt_util
+
+from .const import DATA_MANAGER, DOMAIN, TASK_KINDS
+from .manager import Manager
+from .readings import sensors
+from .settings import GROUP, HOUSE, IDENT, PLANT, Conflict, Unknown
+from .state import parse
+
+type Connection = websocket_api.ActiveConnection
+type Msg = dict[str, Any]
+
+# Was jeder Benutzer im Protokoll sieht. Empfänger und Personen gehören nicht dazu
+PUBLIC = ("reason", "reasons", "value", "limit", "metrics", "how", "from", "to", "task", "name", "earlier", "again", "bundle")
+
+
+@callback
+def async_register(hass: HomeAssistant) -> None:
+    for command in (
+        ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_done, ws_undo, ws_save_house, ws_save_group, ws_delete_group,
+    ):
+        websocket_api.async_register_command(hass, command)
+
+
+def _manager(hass: HomeAssistant, connection: Connection, msg: Msg) -> Manager | None:
+    """Der laufende Verwalter; sonst geht "not_loaded" oder "unknown_plant" an das Panel und das Ergebnis ist None."""
+    manager: Manager | None = hass.data.get(DATA_MANAGER)
+    if manager is None:
+        connection.send_error(msg["id"], "not_loaded", "not_loaded")
+        return None
+    if "plant_id" in msg and msg["plant_id"] not in manager.settings.plants:
+        connection.send_error(msg["id"], "unknown_plant", "unknown_plant")
+        return None
+    return manager
+
+
+async def _change(connection: Connection, msg: Msg, save: Callable[[], Awaitable[Any]]) -> None:
+    try:
+        result = await save()
+    except Conflict:
+        connection.send_error(msg["id"], "conflict", "conflict")
+    except Unknown:
+        connection.send_error(msg["id"], "unknown_plant", "unknown_plant")
+    else:
+        connection.send_result(msg["id"], result)
+
+
+def _known_area(hass: HomeAssistant, connection: Connection, msg: Msg) -> bool:
+    if msg.get("area_id") is None or ar.async_get(hass).async_get_area(msg["area_id"]):
+        return True
+    connection.send_error(msg["id"], "unknown_area", "unknown_area")
+    return False
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe"})
+@callback
+def ws_subscribe(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    if (manager := _manager(hass, connection, msg)) is None:
+        return
+    last: dict[str, Any] | None = None
+
+    @callback
+    def send(data: dict[str, Any]) -> None:
+        nonlocal last
+        # Bei jeder Nachricht neu entschieden: wer das Recht verliert, bekommt es sofort zu spüren. Sonst geht nur Neues ans Panel
+        data = data if connection.user.is_admin else manager.for_everyone(data)
+        if data != last:
+            last = data
+            connection.send_message(websocket_api.event_message(msg["id"], data))
+
+    connection.subscriptions[msg["id"]] = manager.async_subscribe(send)
+    connection.send_result(msg["id"])
+    send(manager.snapshot())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/log", vol.Required("plant_id"): str})
+@websocket_api.async_response
+async def ws_log(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    if (manager := _manager(hass, connection, msg)) is None:
+        return
+    admin, names = connection.user.is_admin, {}
+    entries = []
+    for item in manager.log.entries(msg["plant_id"]):
+        data = {key: value for key, value in item["data"].items() if admin and key == "targets" or key in PUBLIC}
+        found = {"id": item["id"], "at": item["at"], "kind": item["kind"], "data": data}
+        if admin and (user_id := item["user"]):
+            if user_id not in names:
+                user = await hass.auth.async_get_user(user_id)
+                names[user_id] = user.name if user else None
+            found["who"] = names[user_id]
+        entries.append(found)
+    connection.send_result(msg["id"], {"entries": entries})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/choices"})
+@websocket_api.require_admin
+@callback
+def ws_choices(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """Auswahl für die Fenster des Panels."""
+    if _manager(hass, connection, msg) is not None:
+        connection.send_result(msg["id"], {"sensors": sensors(hass)})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/add_plant", vol.Required("plant"): PLANT, vol.Optional("area_id", default=None): vol.Any(None, str)})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_add_plant(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    if (manager := _manager(hass, connection, msg)) is None or not _known_area(hass, connection, msg):
+        return
+    connection.send_result(msg["id"], {"id": await manager.async_add_plant(msg["plant"], msg["area_id"], connection.user.id)})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/save_plant", vol.Required("plant_id"): str, vol.Required("plant"): PLANT, vol.Optional("base"): PLANT, vol.Optional("area_id"): vol.Any(None, str)}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_plant(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """`base`: der Stand, von dem das Panel ausging; ohne ihn wird nicht verglichen. `area_id` fehlt: der Bereich bleibt."""
+    if (manager := _manager(hass, connection, msg)) is None or not _known_area(hass, connection, msg):
+        return
+
+    async def save() -> None:
+        await manager.settings.async_save_plant(msg["plant_id"], msg["plant"], msg.get("base"))
+        if "area_id" in msg:
+            manager.async_set_area(msg["plant_id"], msg["area_id"])
+
+    await _change(connection, msg, save)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/remove_plant", vol.Required("plant_id"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_remove_plant(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    if (manager := _manager(hass, connection, msg)) is not None:
+        await _change(connection, msg, lambda: manager.async_remove_plant(msg["plant_id"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_order", vol.Required("plant_ids"): vol.All([str], vol.Length(min=1, max=500), vol.Unique())})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_order(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    if (manager := _manager(hass, connection, msg)) is None:
+        return
+    if set(msg["plant_ids"]) - set(manager.settings.plants):
+        connection.send_error(msg["id"], "unknown_plant", "unknown_plant")
+        return
+    await _change(connection, msg, lambda: manager.settings.async_save_order(msg["plant_ids"]))
+
+
+def _past(value: Any) -> datetime:
+    """Ein Zeitpunkt in der Vergangenheit, höchstens drei Jahre her."""
+    found, now = parse(value), dt_util.utcnow()
+    if found is None or not now - timedelta(days=1096) <= found <= now + timedelta(minutes=1):
+        raise vol.Invalid("invalid time")
+    return dt_util.as_utc(min(found, now))
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/done", vol.Required("plant_id"): str, vol.Required("kind"): vol.In(TASK_KINDS), vol.Optional("task_id"): IDENT, vol.Optional("at"): _past}
+)
+@websocket_api.require_admin
+@callback
+def ws_done(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """Gegossen, gedüngt oder eine Aufgabe erledigt. `at`: es war schon früher."""
+    if (manager := _manager(hass, connection, msg)) is not None:
+        manager.tracker.async_done(msg["plant_id"], msg["kind"], task_id=msg.get("task_id"), user=connection.user.id, at=msg.get("at"))
+        connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/undo", vol.Required("plant_id"): str, vol.Required("entry_id"): str})
+@websocket_api.require_admin
+@callback
+def ws_undo(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    if (manager := _manager(hass, connection, msg)) is None:
+        return
+    if manager.tracker.async_undo(msg["plant_id"], msg["entry_id"]):
+        connection.send_result(msg["id"])
+    else:
+        connection.send_error(msg["id"], "cannot_undo", "cannot_undo")
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_house", vol.Required("house"): HOUSE, vol.Optional("base"): HOUSE})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_house(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    if (manager := _manager(hass, connection, msg)) is not None:
+        await _change(connection, msg, lambda: manager.settings.async_save_house(msg["house"], msg.get("base")))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_group", vol.Required("group"): GROUP, vol.Optional("base"): GROUP})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_group(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    if (manager := _manager(hass, connection, msg)) is None:
+        return
+
+    async def save() -> dict[str, str]:
+        await manager.settings.async_save_group(msg["group"], msg.get("base"))
+        return {"id": msg["group"]["id"]}
+
+    await _change(connection, msg, save)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/delete_group", vol.Required("group_id"): IDENT})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_delete_group(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    if (manager := _manager(hass, connection, msg)) is not None:
+        try:
+            await manager.settings.async_delete_group(msg["group_id"])
+        except Unknown:
+            connection.send_error(msg["id"], "unknown_group", "unknown_group")
+        else:
+            connection.send_result(msg["id"])

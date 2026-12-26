@@ -1,0 +1,112 @@
+"""Eigene Bilder: hochladen, prüfen, verkleinern, ausliefern, aufräumen."""
+
+from __future__ import annotations
+
+import io
+import os
+from pathlib import Path
+import time
+
+import pytest
+from homeassistant.core import HomeAssistant
+from PIL import Image
+
+from custom_components.open_plantbook_panel import pictures
+from custom_components.open_plantbook_panel.const import PICTURE_EDGE
+from custom_components.open_plantbook_panel.pictures import NotAPicture, convert, folder
+
+from .common import Garden, jpeg
+
+URL = "/api/open_plantbook_panel/picture"
+
+
+def opened(data: bytes) -> Image.Image:
+    return Image.open(io.BytesIO(data))
+
+
+def test_pictures_are_shrunk_and_lose_all_extra_data() -> None:
+    source = Image.new("RGB", (3000, 1500), "green")
+    exif = Image.Exif()
+    exif[0x0112] = 6  # um 90 Grad gedreht aufgenommen
+    exif[0x010F] = "Geheime Kamera"
+    out = io.BytesIO()
+    source.save(out, "JPEG", exif=exif)
+    done = opened(convert(out.getvalue()))
+    assert done.format == "JPEG" and done.size == (PICTURE_EDGE // 2, PICTURE_EDGE)
+    assert not done.getexif() and b"Geheim" not in convert(out.getvalue())
+
+
+def test_transparent_becomes_white() -> None:
+    out = io.BytesIO()
+    Image.new("RGBA", (20, 20), (0, 0, 0, 0)).save(out, "PNG")
+    assert opened(convert(out.getvalue())).getpixel((5, 5)) == (255, 255, 255)
+
+
+@pytest.mark.parametrize("data", [b"", b"<svg xmlns='http://www.w3.org/2000/svg'/>", b"\xff\xd8\xff kaputt", jpeg()[:200], jpeg(kind="TIFF")])
+def test_only_real_pictures(data: bytes) -> None:
+    with pytest.raises(NotAPicture):
+        convert(data)
+
+
+def test_a_small_file_with_a_huge_picture_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(pictures, "MAX_PIXELS", 1000)
+    with pytest.raises(NotAPicture):
+        convert(jpeg(40, 30))
+
+
+async def test_upload_and_read(hass: HomeAssistant, garden: Garden, hass_client) -> None:
+    client = await hass_client()
+    answer = await client.post(URL, data=jpeg())
+    assert answer.status == 200
+    file = (await answer.json())["file"]
+    picture = await client.get(f"{URL}/{file}")
+    assert picture.status == 200 and picture.headers["Content-Type"] == "image/jpeg" and picture.headers["X-Content-Type-Options"] == "nosniff"
+    assert "private" in picture.headers["Cache-Control"]
+    assert opened(await picture.read()).size == (40, 30)
+    for name in ("0" * 32, "..%2F..%2Fconfiguration.yaml", file.upper(), f"{file}.jpg"):
+        assert (await client.get(f"{URL}/{name}")).status in (400, 404)
+
+
+async def test_everyone_sees_a_picture_but_only_admins_upload(hass: HomeAssistant, garden: Garden, hass_client, hass_read_only_access_token: str) -> None:
+    file = (await (await (await hass_client()).post(URL, data=jpeg())).json())["file"]
+    reader = await hass_client(hass_read_only_access_token)
+    assert (await reader.get(f"{URL}/{file}")).status == 200
+    answer = await reader.post(URL, data=jpeg())
+    assert answer.status == 403 and await answer.json() == {"error": "unauthorized"}
+
+
+async def test_upload_errors(hass: HomeAssistant, garden: Garden, hass_client, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = await hass_client()
+
+    async def error(data: bytes) -> tuple[int, str]:
+        answer = await client.post(URL, data=data)
+        return answer.status, (await answer.json())["error"]
+
+    assert await error(b"kein Bild") == (400, "not_a_picture")
+    monkeypatch.setattr(pictures, "PICTURE_MAX", 100)
+    assert await error(jpeg()) == (413, "too_large")
+    monkeypatch.undo()
+
+    def full(_path: Path, _data: bytes) -> str:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(pictures, "_store", full)
+    assert await error(jpeg()) == (500, "not_saved")
+    assert await hass.config_entries.async_unload(garden.entry.entry_id)
+    assert await error(jpeg()) == (503, "not_loaded")
+
+
+async def test_unused_pictures_disappear(hass: HomeAssistant, garden: Garden, hass_client) -> None:
+    client = await hass_client()
+    used, old, fresh = [(await (await client.post(URL, data=jpeg())).json())["file"] for _ in range(3)]
+    path = folder(hass)
+    for name in (used, old):
+        os.utime(path / f"{name}.jpg", (time.time() - 7200, time.time() - 7200))
+    key = await garden.plant(picture={"from": "own", "file": used})
+    await garden.manager.async_tidy_pictures()
+    # Ein eben hochgeladenes Bild wartet noch auf das Speichern seiner Pflanze
+    assert {file.stem for file in path.glob("*.jpg")} == {used, fresh}
+    await garden.manager.async_remove_plant(key)
+    assert {file.stem for file in path.glob("*.jpg")} == {fresh}
+    assert await hass.config_entries.async_remove(garden.entry.entry_id)
+    assert not path.exists()

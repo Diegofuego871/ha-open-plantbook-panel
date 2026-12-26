@@ -1,0 +1,203 @@
+// Nachgestelltes Home Assistant mit erfundenen Daten: Zustände, Bereiche, Einstellungen und die Befehle der Integration. Für Panel und Karte.
+const DAY = 86400000;
+const params = new URLSearchParams(location.search);
+export const ago = (days, minutes = 0) => new Date(Date.now() - days * DAY - minutes * 60000).toISOString();
+const hex = (letter) => letter.repeat(32);
+export const ID = { monstera: hex("a"), fig: hex("b"), pothos: hex("c"), olive: hex("d"), long: hex("e") };
+
+const state = (id, value, attributes = {}) => [id, { entity_id: id, state: String(value), attributes }];
+const sensor = (id, name, value, unit, device_class) => state(`sensor.${id}`, value, { friendly_name: name, unit_of_measurement: unit, device_class, state_class: "measurement" });
+const pot = (n, area, [moisture, conductivity, temperature, light, battery]) => [
+  sensor(`topf_${n}_feuchte`, `Topfsensor ${n} Bodenfeuchte`, moisture, "%", "moisture"), sensor(`topf_${n}_leitwert`, `Topfsensor ${n} Leitfähigkeit`, conductivity, "µS/cm", "conductivity"),
+  sensor(`topf_${n}_temperatur`, `Topfsensor ${n} Temperatur`, temperature, "°C", "temperature"), sensor(`topf_${n}_licht`, `Topfsensor ${n} Helligkeit`, light, "lx", "illuminance"), sensor(`topf_${n}_akku`, `Topfsensor ${n} Akku`, battery, "%", "battery")];
+const STATES = Object.fromEntries([
+  ...pot(1, "wohnen", [14, 620, 21.4, 2400, 78]), ...pot(2, "wohnen", [38, 890, 21.2, 1800, 9]), ...pot(3, "balkon", ["unavailable", "unavailable", "unavailable", "unavailable", "unavailable"]), ...pot(4, "kueche", [41, 1240, 22.3, 5200, 92]),
+  sensor("klima_temperatur", "Raumklima Temperatur", 21.8, "°C", "temperature"), sensor("klima_feuchte", "Raumklima Luftfeuchte", 46, "%", "humidity"), sensor("klima_co2", "Raumklima CO₂", 720, "ppm", "carbon_dioxide"), sensor("klima_akku", "Raumklima Akku", 71, "%", "battery"),
+  sensor("eigenbau", "Eigenbau <b>roh</b>", 33, "%", undefined), state("light.lampe", "on", { friendly_name: "Pflanzenlampe" }), state("binary_sensor.fenster", "off", { friendly_name: "Fenster <i>Süd</i>", device_class: "window" }),
+]);
+const AREAS = { wohnen: { area_id: "wohnen", name: "Wohnzimmer" }, kueche: { area_id: "kueche", name: "Küche" }, balkon: { area_id: "balkon", name: "Balkon <u>oben</u>" } };
+const METRIC = { feuchte: "moisture", leitwert: "conductivity", temperatur: "temperature", licht: "illuminance", akku: "battery" };
+const SENSORS = Object.values(STATES).filter((s) => s.entity_id.startsWith("sensor.")).map((s) => {
+  const [, n, what] = /^sensor\.topf_(\d)_(\w+)$/.exec(s.entity_id) || [];
+  const klima = /^sensor\.klima_(\w+)$/.exec(s.entity_id)?.[1];
+  const place = { 1: "wohnen", 2: "wohnen", 3: "balkon", 4: "kueche" }[n] || (klima && "wohnen");
+  const fits = n ? (what === "temperatur" ? ["temperature", "soil_temperature"] : [METRIC[what]]) : klima ? [{ temperatur: "temperature", feuchte: "humidity", co2: "co2", akku: "battery" }[klima], ...(klima === "temperatur" ? ["soil_temperature"] : [])] : [];
+  return { id: s.entity_id, name: s.attributes.friendly_name, device_id: n ? `topf${n}` : klima ? "klima" : null, device: n ? `Topfsensor ${n}` : klima ? "Raumklima" : null, area_id: place || null, area: place ? AREAS[place].name : null, fits, unit: s.attributes.unit_of_measurement };
+});
+
+const DEF = { moisture: [20, 60], conductivity: [350, 2000], soil_temperature: [12, 30], temperature: [15, 30], humidity: [40, 80], illuminance: [1000, 30000], co2: [400, 1500] };
+const rule = (low, high, hours) => ({ low, high, hours });
+const HOUSE = {
+  defaults: {
+    recipients: { list: [] },
+    rules: { moisture: rule(true, true, 2), conductivity: rule(true, false, 24), soil_temperature: rule(false, false, 6), temperature: rule(true, true, 1), humidity: rule(false, false, 24), illuminance: rule(false, false, 48), co2: rule(false, false, 6), battery: { on: true, below: 15 }, lost: { on: true, hours: 12 } },
+    repeat: { on: true, hours: 24, times: 3 }, text: { parts: [], image: true },
+  },
+  times: { at: ["09:00", "18:00"], urgent: true, quiet: true, quiet_from: "21:30", quiet_to: "07:30", bundle: true, snooze: 3 },
+};
+const SHOW = { layout: "full", image: true, latin: true, units: true, bars: 2, ring: "moisture", order: [...Object.keys(DEF), "watered", "due"], hide: ["soil_temperature", "co2"], battery: "low", water: "due", extra: [], color: "#3f8f4f" };
+const plant = (name, more = {}) => {
+  const sensors = more.sensors || {};
+  return { name, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, battery: [], own: {}, tasks: [], detect: true, detect_points: 10, ...more, sensors, limits: { ...Object.fromEntries(Object.keys(sensors).map((k) => [k, [...DEF[k]]])), ...more.limits }, show: { ...structuredClone(SHOW), ...more.show } };
+};
+const species = (latin, common) => ({ pid: "", latin, common, image: "", image_source: "", image_license: "", limits: {}, care: {} });
+const from = (n) => ({ moisture: `sensor.topf_${n}_feuchte`, conductivity: `sensor.topf_${n}_leitwert`, illuminance: `sensor.topf_${n}_licht` });
+const ROOM = { temperature: "sensor.klima_temperatur", humidity: "sensor.klima_feuchte" };
+export const task = (letter, kind, every, name = "") => ({ id: letter.repeat(32), kind, every, name });
+
+export class House {
+  constructor() {
+    this.language = params.get("lang") || "de";
+    this.admin = params.get("admin") !== "0";
+    this.case = params.get("case") || "plants";
+    this.fahrenheit = params.has("f");
+    this.states = { ...STATES };
+    this.areas = AREAS;
+    this.entities = {};
+    this.calls = [];
+    this.fail = {};
+    this.subscribers = new Set();
+    this.listeners = new Set();
+    this.house = structuredClone(HOUSE);
+    this.groups = [];
+    this.seats = { [ID.monstera]: "wohnen", [ID.fig]: "wohnen", [ID.pothos]: "wohnen", [ID.olive]: "balkon", [ID.long]: null };
+    this.plants = this.case === "empty" ? {} : {
+      [ID.monstera]: plant("Monstera <b>EG</b>", { species: species("Monstera deliciosa", "Fensterblatt"), sensors: { ...from(1), ...ROOM }, battery: ["sensor.topf_1_akku", "sensor.klima_akku"], tasks: [task("1", "feed", 30)], show: { battery: "always" } }),
+      [ID.fig]: plant("Geigenfeige", { species: species("Ficus lyrata", ""), sensors: { ...from(2), ...ROOM }, battery: ["sensor.topf_2_akku"], show: { color: "#0d9488", extra: ["light.lampe", "binary_sensor.fenster"] } }),
+      [ID.pothos]: plant("Efeutute", { tasks: [task("2", "water", 7), task("3", "own", 14, "Blätter <i>abwischen</i>")], show: { color: "#d97706", layout: "compact" } }),
+      [ID.olive]: plant("Olivenbaum", { sensors: from(3), show: { color: "#64748b" } }),
+      [ID.long]: plant("Donaudampfschifffahrtsgesellschaftskapitänspflanze im Treppenhaus", { sensors: from(4), show: { color: "#db2777" } }),
+    };
+    this.order = Object.keys(this.plants);
+    this.done = { [ID.monstera]: { watered: ago(9), tasks: { [hex("1")]: ago(12) } }, [ID.fig]: { watered: ago(1) }, [ID.pothos]: { watered: ago(8), tasks: { [hex("2")]: ago(8), [hex("3")]: ago(2) } } };
+    this.logs = { [ID.monstera]: [
+      { id: "l1", at: ago(40), kind: "added", data: {}, who: "Kim" }, { id: "l2", at: ago(12), kind: "fertilized", data: { how: "message" }, who: "Kim" }, { id: "l3", at: ago(9), kind: "watered", data: { how: "sensor", from: 12, to: 48 } },
+      { id: "l4", at: ago(3), kind: "start", data: { reason: "lost", metrics: ["moisture", "conductivity"] } }, { id: "l5", at: ago(2), kind: "end", data: { reason: "lost" } }, { id: "l6", at: ago(1), kind: "start", data: { reason: "moisture_low", value: 19, limit: 20 } },
+      { id: "l7", at: ago(0.5), kind: "start", data: { reason: "battery", value: 11 } }, { id: "l8", at: ago(0.1), kind: "end", data: { reason: "battery", value: 78 } },
+    ] };
+    this.rename();
+  }
+
+  // Jede Pflanze hat ihren Sensor "Dashboard-Karte" und ihre zwei Knöpfe
+  rename() {
+    for (const id of Object.keys(this.plants)) {
+      for (const [domain, key] of [["sensor", "card"], ["button", "watered"], ["button", "fertilized"]]) {
+        const entity_id = `${domain}.plant_${id.slice(0, 4)}_${key}`;
+        this.entities[entity_id] = { entity_id, platform: "open_plantbook_panel", device_id: `device-${id[0]}`, translation_key: key };
+      }
+      this.states[`sensor.plant_${id.slice(0, 4)}_card`] = { entity_id: `sensor.plant_${id.slice(0, 4)}_card`, state: this.plants[id].name, attributes: { plant: this.view(id) } };
+    }
+  }
+
+  view(id) {
+    const p = this.plants[id];
+    const rules = this.house.defaults.rules;
+    const value = (entity) => { const s = this.states[entity]; const v = Number(s?.state); return s && s.state !== "unavailable" && Number.isFinite(v) ? v : null; };
+    const readings = {};
+    for (const [k, entity] of Object.entries(p.sensors)) {
+      const v = value(entity);
+      const [min, max] = p.limits[k];
+      readings[k] = { entity, value: v, min, max, is: v === null ? "lost" : v < min ? "low" : v > max ? "high" : "ok" };
+    }
+    const battery = p.battery.map((entity) => ({ entity, value: value(entity) }));
+    const problems = Object.keys(DEF).filter((k) => ["low", "high"].includes(readings[k]?.is) && rules[k][readings[k].is]).map((k) => `${k}_${readings[k].is}`);
+    const lost = Object.keys(readings).filter((k) => readings[k].is === "lost");
+    const done = this.done[id] || {};
+    const tasks = p.tasks.map((x) => { const last = done.tasks?.[x.id] || ago(0); const next = new Date(Date.parse(last) + x.every * DAY).toISOString(); return { ...x, last, next, due: Date.parse(next) <= Date.now() }; }).sort((a, b) => a.next.localeCompare(b.next));
+    return structuredClone({
+      id, name: p.name, area_id: this.seats[id], area: AREAS[this.seats[id]]?.name || null, species: p.species && Object.fromEntries(Object.entries(p.species).filter(([k]) => k !== "limits")), picture: p.picture, show: p.show, readings, battery,
+      weak: battery.some((b) => b.value !== null && b.value < 15), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks, watered: done.watered || null, fertilized: done.fertilized || null,
+    });
+  }
+
+  snapshot() {
+    const plants = this.order.map((id) => ({ ...this.view(id), ...(this.admin && { options: structuredClone(this.plants[id]) }) }));
+    return { plants, version: "9.8.7", admin: this.admin, ...(this.admin && { groups: structuredClone(this.groups), house: structuredClone(this.house) }) };
+  }
+
+  publish() {
+    this.rename();
+    for (const send of this.subscribers) send(this.snapshot());
+    this.changed();
+  }
+
+  // Wie Home Assistant: bei jeder Änderung ein neues hass
+  changed() {
+    this.states = { ...this.states };
+    for (const listener of this.listeners) listener();
+  }
+
+  set(id, value) {
+    this.states[id] = { ...this.states[id], state: String(value) };
+    this.publish();
+  }
+
+  history(entity, start) {
+    const list = [];
+    for (let at = Date.parse(start); at < Date.now(); at += 1800000) list.push({ s: String(Math.round((30 + 15 * Math.sin(at / 9e6)) * 10) / 10), lu: at / 1000 });
+    if (list.length > 60) list[50].s = "unavailable";
+    return { [entity]: list };
+  }
+
+  answer(msg) {
+    const name = msg.type.replace("open_plantbook_panel/", "");
+    const own = {
+      choices: () => ({ sensors: SENSORS }),
+      log: () => ({ entries: (this.logs[msg.plant_id] || []).map(({ who, ...entry }) => ({ ...entry, ...(this.admin && who && { who }) })) }),
+      add_plant: () => { const id = hex("f"); this.plants[id] = structuredClone(msg.plant); this.order.push(id); this.seats[id] = msg.area_id; return { id }; },
+      save_plant: () => { if (this.foreign) { this.foreign = false; throw { code: "conflict" }; } this.plants[msg.plant_id] = structuredClone(msg.plant); if ("area_id" in msg) this.seats[msg.plant_id] = msg.area_id; },
+      remove_plant: () => { delete this.plants[msg.plant_id]; this.order = this.order.filter((id) => id !== msg.plant_id); },
+      save_order: () => { this.order = [...this.order.filter((id) => !msg.plant_ids.includes(id)), ...msg.plant_ids]; },
+      done: () => {
+        const at = msg.at || ago(0);
+        const now = (this.done[msg.plant_id] ||= {});
+        if (msg.kind === "water") now.watered = at;
+        for (const x of this.plants[msg.plant_id].tasks) if (x.id === msg.task_id || (!msg.task_id && x.kind === msg.kind)) (now.tasks ||= {})[x.id] = at;
+        (this.logs[msg.plant_id] ||= []).push({ id: `n${this.calls.length}`, at: ago(0), kind: { water: "watered", feed: "fertilized" }[msg.kind] || "done", data: { how: "panel", ...(msg.at && { earlier: msg.at }) }, who: "Kim" });
+      },
+      undo: () => { this.logs[msg.plant_id] = this.logs[msg.plant_id].filter((e) => e.id !== msg.entry_id); },
+      "auth/sign_path": () => ({ path: `/bild.svg?authSig=x&path=${encodeURIComponent(msg.path)}` }),
+      "history/history_during_period": () => this.history(msg.entity_ids[0], msg.start_time),
+      "recorder/statistics_during_period": () => {
+        const list = [];
+        for (let at = Date.parse(msg.start_time); at < Date.now(); at += msg.period === "day" ? DAY : 3600000) { const mean = 40 + 12 * Math.sin(at / 2e8); list.push({ start: at, end: at + 3600000, mean, min: mean - 3, max: mean + 3 }); }
+        return { [msg.statistic_ids[0]]: this.noStatistics ? [] : list };
+      },
+    };
+    if (!own[name]) throw { code: "unknown_command" };
+    const free = ["log", "auth/sign_path", "history/history_during_period", "recorder/statistics_during_period"];
+    if (!this.admin && !free.includes(name)) throw { code: "unauthorized" };
+    const result = own[name]();
+    if (/^(add|save|remove|done|undo)/.test(name)) this.publish();
+    return result;
+  }
+
+  hass() {
+    const house = this;
+    return {
+      locale: { language: this.language, time_format: "language", number_format: "language", time_zone: "local" }, language: this.language, dockedSidebar: "docked", kioskMode: false, themes: { darkMode: params.get("theme") === "dark" },
+      config: { time_zone: "Europe/Zurich", unit_system: { temperature: this.fahrenheit ? "°F" : "°C" } }, user: { is_admin: this.admin }, areas: this.areas, states: this.states, entities: this.entities, devices: {},
+      formatEntityState: (s) => `${{ on: "Ein", off: "Zu" }[s.state] || s.state}${s.attributes.unit_of_measurement ? ` ${s.attributes.unit_of_measurement}` : ""}`,
+      connection: { async subscribeMessage(send, msg) {
+        if (house.case === "error") throw { code: "not_loaded", message: "Interner Text" };
+        if (msg.type !== "open_plantbook_panel/subscribe") throw { code: "unknown_command" };
+        house.subscribers.add(send);
+        send(house.snapshot());
+        return () => house.subscribers.delete(send);
+      } },
+      async callWS(msg) {
+        house.calls.push(structuredClone(msg));
+        await new Promise((ok) => setTimeout(ok, 20));
+        const name = msg.type.replace("open_plantbook_panel/", "");
+        if (house.fail[name]) throw { code: house.fail[name], message: "Interner Text" };
+        return house.answer(msg);
+      },
+      async callService(domain, service, data) { house.calls.push({ type: "service", service: `${domain}.${service}`, ...data }); if (house.fail.service) throw { code: "unauthorized" }; },
+      async fetchWithAuth(path, init) {
+        house.calls.push({ type: "fetch", path, method: init?.method, size: init?.body?.size });
+        const error = house.fail.fetch;
+        return new Response(JSON.stringify(error ? { error } : { file: hex("9") }), { status: error ? 400 : 200 });
+      },
+    };
+  }
+}

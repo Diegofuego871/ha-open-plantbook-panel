@@ -12,6 +12,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import DOMAIN, SIGNAL_CHANGED, SIGNAL_SYNC
 from .log import Log
+from .pictures import async_tidy
 from .settings import Settings
 from .state import States
 from .tracker import Tracker
@@ -35,6 +36,7 @@ class Manager:
         self._sync_devices()
         self._unsubs = [self.settings.async_listen(self._on_settings), self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._on_device)]
         self.tracker.async_start()
+        await self.async_tidy_pictures()
 
     async def async_stop(self) -> None:
         for unsub in self._unsubs:
@@ -101,10 +103,20 @@ class Manager:
         device = self.device(key)
         return ar.async_get(self.hass).async_get_area(device.area_id) if device and device.area_id else None
 
+    async def async_add_plant(self, plant: dict[str, Any], area_id: str | None = None, user: str | None = None) -> str:
+        key = await self.settings.async_add(plant)
+        self.async_set_area(key, area_id)
+        self.log.async_add(key, "added", user=user)
+        return key
+
     async def async_remove_plant(self, key: str) -> None:
         await self.settings.async_remove_plant(key)
         self.states.async_forget(key)
         self.log.async_forget(key)
+        await self.async_tidy_pictures()
+
+    async def async_tidy_pictures(self) -> None:
+        await async_tidy(self.hass, {plant["picture"]["file"] for plant in self.settings.plants.values()})
 
     # ----- Stand -----
 

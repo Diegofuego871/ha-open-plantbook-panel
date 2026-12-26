@@ -52,3 +52,21 @@ METRICS: dict[str, Metric] = {
 }
 SIDES = ("low", "high")
 TASK_KINDS = ("water", "feed", "repot", "cut", "own")
+
+# Panel und Dashboard-Karte
+CARD_FILE = "card.js"
+PANEL_DIR = "panel"
+PANEL_ELEMENT = "open-plantbook-panel"
+PANEL_ENTRY_FILE = "entry.js"
+PANEL_ICON = "mdi:flower"
+PANEL_STATIC_URL_PATH = f"/{DOMAIN}_files"
+PANEL_URL_PATH = "open-plantbook-panel"
+# Cache-Buster: erhöhen, sobald sich nach einer Veröffentlichung eine Datei unter panel/ ändert
+PANEL_VERSION = "1"
+DATA_STATIC = f"{DOMAIN}_static"
+
+# Eigene Bilder: Ordner unter .storage, höchste Grösse beim Hochladen, Kantenlänge nach dem Verkleinern
+PICTURE_DIR = f"{DOMAIN}.pictures"
+PICTURE_URL = f"/api/{DOMAIN}/picture"
+PICTURE_MAX = 15 * 1024 * 1024
+PICTURE_EDGE = 1200

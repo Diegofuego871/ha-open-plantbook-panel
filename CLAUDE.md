@@ -44,4 +44,6 @@ Mockup: `node docs/mockups/grundlage-v1/src/build.mjs` und `node docs/mockups/gr
 Integration, in einer Umgebung mit `requirements_test.txt` und Python 3.14:
 `python -m pyflakes custom_components/open_plantbook_panel/*.py tests/*.py`
 `python -m pytest -q -n auto`
+Panel und Karte: `cd tests/panel && npm ci && CHROMIUM_PATH=/opt/pw-browsers/chromium node run.mjs` (Namensanfänge wählen Suiten, Bilder in `tests/panel/output`).
+Neue Module in `panel/` gehören in `MODULES` in `panel/frame.js`, Texte in beiden Sprachen in `panel/strings.js`; `test_panel.py` prüft beides.
 hassfest und HACS laufen in GitHub Actions (`validate.yml`).

@@ -79,8 +79,9 @@ PICTURE = vol.Schema(
 TEXT = vol.All(str, vol.Length(max=2000))
 SPECIES = vol.Schema(
     {
-        vol.Required("pid"): vol.All(str, vol.Length(min=1, max=100)),
-        vol.Required("latin"): vol.All(str, vol.Length(max=120)),
+        # Kennung bei OpenPlantbook; leer, wenn die Art von Hand eingetragen ist
+        vol.Optional("pid", default=""): vol.All(str, vol.Length(max=100)),
+        vol.Required("latin"): vol.All(str, vol.Strip, vol.Length(min=1, max=120)),
         vol.Optional("common", default=""): vol.All(str, vol.Length(max=120)),
         vol.Optional("image", default=""): vol.Any("", IMAGE_URL),
         vol.Optional("image_source", default=""): TEXT,

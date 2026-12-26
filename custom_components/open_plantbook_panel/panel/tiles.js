@@ -1,0 +1,136 @@
+// Kachel einer Pflanze: Ring um das Bild (Entscheid "Kachel A"). Gleich im Panel, in der Vorschau und auf der Dashboard-Karte.
+const V = new URL(import.meta.url).search;
+const [{ h, icon, iconButton }, { METRICS, TASKS, verdict }, { picture }] = await Promise.all(["ui", "metrics", "pictures"].map((name) => import(`./${name}.js${V}`)));
+
+export const batteryIcon = (value) => (value === null || value < 20 ? "battery20" : value < 60 ? "battery50" : "battery");
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+// Das Auge sieht Helligkeit in Verhältnissen: von 100 auf 1000 lx ist so weit wie von 1000 auf 10 000
+const curve = (k) => (k === "illuminance" ? (value) => Math.log10(Math.max(1, value)) : (value) => value);
+
+// Der gute Bereich liegt in der Mitte, der Punkt ist der Messwert
+export function bar(k, r) {
+  const f = curve(k);
+  const [a, b] = [f(r.min), f(r.max)];
+  const pad = (b - a) * 0.45 || 1;
+  const pos = (value) => clamp(((f(value) - (a - pad)) / (b - a + 2 * pad)) * 100, 2, 98);
+  return h("span", { class: `pb-bar pb-${r.is}` }, h("i", { style: `left:${pos(r.min)}%;width:${pos(r.max) - pos(r.min)}%` }), r.value !== null && h("b", { style: `left:${pos(r.value)}%` }));
+}
+
+const arc = (from, to, cls) => {
+  const point = (part) => { const a = part * 2 * Math.PI - Math.PI / 2; return `${68 + 62 * Math.cos(a)} ${68 + 62 * Math.sin(a)}`; };
+  return to - from < 0.002 ? "" : `<path class="${cls}" d="M${point(from)}A62 62 0 ${to - from > 0.5 ? 1 : 0} 1 ${point(Math.min(to, from + 0.9999))}"/>`;
+};
+
+function ring(plant, lead, water, k, image, ctx) {
+  const el = h("div", { class: `pb-ring${lead && ["low", "high"].includes(lead.is) ? " pb-out" : ""}` });
+  let inner = "";
+  if (lead) {
+    const f = curve(k);
+    const { from, to } = METRICS[k];
+    const part = (value) => clamp((f(value) - f(from)) / (f(to) - f(from)), 0, 1);
+    inner = `${arc(part(lead.min), part(lead.max), "pb-zone")}${lead.value === null ? "" : arc(0, part(lead.value), "pb-arc")}`;
+  } else if (water) inner = arc(0, clamp(ctx.until(water.next) / water.every, 0.01, 1), "pb-arc");
+  if (inner) el.innerHTML = `<svg viewBox="0 0 136 136" aria-hidden="true"><circle class="pb-track" cx="68" cy="68" r="62"/>${inner}</svg>`; // nur eigene Zahlen
+  el.append(image);
+  return el;
+}
+
+// Eine beliebige Entität als Zusatzwert
+const KINDS = { light: "lamp", binary_sensor: "window", cover: "window", input_text: "text", text: "text", select: "text", input_select: "text", switch: "bolt", weather: "sun", person: "home", calendar: "calendar" };
+const CLASSES = { temperature: "temp", humidity: "humid", moisture: "soil", illuminance: "sun", battery: "battery", carbon_dioxide: "co2", conductivity: "bolt", timestamp: "clock", date: "calendar" };
+export function extraOf(ctx, id) {
+  const state = ctx.hass().states[id];
+  if (!state) return { id, name: id, icon: "alert", value: "–", missing: true };
+  const attributes = state.attributes;
+  const shown = ctx.hass().formatEntityState?.(state) ?? `${state.state}${attributes.unit_of_measurement ? ` ${attributes.unit_of_measurement}` : ""}`;
+  return { id, name: attributes.friendly_name || id, icon: CLASSES[attributes.device_class] || KINDS[id.split(".")[0]] || "info", value: shown };
+}
+
+// on: { open, settings, done(kind, task, el), grab, key }. Fehlt etwas, fehlt der Knopf. can(kind) sagt, was dieser Benutzer auslösen darf
+export function createTile(ctx, { on = {}, preview = false, can = () => true } = {}) {
+  const el = h("article", { class: "pb-tile" });
+  let seen;
+  let image;
+
+  function update(plant, show = plant.show) {
+    const { t } = ctx;
+    const extras = show.extra.map((id) => extraOf(ctx, id));
+    const recent = plant.watered && Date.now() - Date.parse(plant.watered) < 60000;
+    const now = JSON.stringify([plant, show, extras, ctx.dayOf(Date.now()), recent, ctx.t("title"), plant.tasks.map((task) => can(task.kind)), can("water")]);
+    if (now === seen) return;
+    seen = now;
+
+    const state = verdict(ctx, plant);
+    const compact = show.layout === "compact";
+    const lead = show.ring !== "none" ? plant.readings[show.ring] : null;
+    const water = show.ring === "moisture" && !lead ? plant.tasks.find((task) => task.kind === "water") : null;
+    const shown = show.order.filter((id) => !show.hide.includes(id));
+    const bars = shown.filter((k) => METRICS[k] && plant.readings[k] && !(lead && k === show.ring));
+    // Mehrere Akkus: der schwächste zählt
+    const levels = plant.battery.map((item) => item.value).filter((value) => value !== null);
+    const level = levels.length ? Math.min(...levels) : null;
+    const seeBattery = plant.battery.length > 0 && (show.battery === "always" || show.battery === "icon" || (show.battery === "low" && plant.weak));
+    const battery = seeBattery && h("span", { class: `pb-batt${plant.weak ? " pb-weak" : ""}`, title: `${t("battery")}: ${level === null ? "–" : `${ctx.number(level, 0)} %`}` },
+      icon(batteryIcon(level), 17), (show.battery !== "icon" || plant.weak) && (level === null ? "–" : `${ctx.number(level, 0)}\u00a0%`));
+
+    const facts = [];
+    if (shown.includes("watered")) facts.push(["can", plant.watered ? t("lastWatered", { when: ctx.ago(plant.watered) }) : t("neverWatered")]);
+    if (shown.includes("due") && plant.tasks[0]) facts.push([TASKS[plant.tasks[0].kind][0], t("nextTask", { name: ctx.task(plant.tasks[0]), when: ctx.ahead(plant.tasks[0].next) })]);
+
+    // Was gerade nötig ist, sonst auf Wunsch immer "Gegossen"
+    const act = state.act && can(state.act) ? state.act : show.water === "always" && can("water") ? "water" : null;
+    const face = act && show.water !== "never" ? [icon(TASKS[act][0], 18), h("span", {}, t(`done_${act}`))] : null;
+    const cls = `pb-btn pb-do${state.act === act ? " pb-urgent" : ""}`;
+    const done = face && (preview ? h("span", { class: cls }, face) : on.done && h("button", { type: "button", class: cls, "data-key": "done", onclick: (e) => on.done(act, state.act === act ? state.task : undefined, e.currentTarget) }, face));
+
+    const name = h("div", { class: "pb-tx" }, h("h3", {}, plant.name), show.latin && plant.species?.latin && h("span", { class: "pb-sub pb-latin" }, plant.species.latin));
+    const gear = on.settings && iconButton("cog", t("settingsOf", { name: plant.name }), on.settings, { "data-key": "settings" });
+    const grip = on.grab && h("button", { type: "button", class: "pb-ib pb-move", "aria-label": t("move", { name: plant.name }), "data-key": "move", onpointerdown: (e) => on.grab(e, el), onkeydown: (e) => on.key(e, el) }, icon("drag"));
+    const line = h("span", { class: "pb-state" }, icon(state.icon, 16), h("span", {}, state.text));
+
+    let big = null;
+    let goal = "";
+    if (lead) {
+      big = h("div", { class: "pb-big" }, ctx.plain(show.ring, lead.value), show.units && h("span", { class: "pb-small-unit" }, ctx.unit(show.ring)));
+      goal = t("goal", { range: ctx.range(show.ring, [lead.min, lead.max]) });
+    } else if (water) {
+      const days = ctx.until(water.next);
+      big = h("div", { class: "pb-big" }, days <= 0 ? t("todayBig") : days === 1 ? t("tomorrowBig") : String(days), days > 1 && h("span", { class: "pb-small-unit" }, t("dayUnit")));
+      goal = t(days > 1 ? "untilWater" : "waterNow");
+    }
+    const text = (k) => (show.units ? ctx.value(k, plant.readings[k].value) : ctx.plain(k, plant.readings[k].value));
+    const about = (k) => { const r = plant.readings[k]; return `${ctx.metric(k)}: ${ctx.value(k, r.value)}, ${t(`is_${r.is}`)} (${ctx.range(k, [r.min, r.max])})`; };
+    const mark = (r) => (r.is === "low" ? "↓" : r.is === "high" ? "↑" : "");
+    if (show.image) image = picture(ctx, plant, image);
+
+    const info = h("div", { class: "pb-info" }, line, big, goal && h("span", { class: "pb-sub" }, goal));
+    const meters = bars.length > 0 && h("div", { class: `pb-meters pb-per${show.bars}` }, bars.map((k) => {
+      const r = plant.readings[k];
+      return h("div", { class: `pb-meter pb-${r.is}`, title: about(k) }, h("span", { class: "pb-mv" }, icon(METRICS[k].icon, 17), h("b", {}, text(k)), mark(r) && h("em", {}, mark(r))), bar(k, r));
+    }));
+    const row = (facts.length > 0 || extras.length > 0) && h("div", { class: "pb-facts2" }, facts.map(([sign, words]) => h("span", {}, icon(sign, 16), words)), extras.map((x) => h("span", { title: x.name }, icon(x.icon, 16), x.value)));
+    const open = on.open && h("button", { type: "button", class: "pb-open", "aria-label": t("openPlant", { name: plant.name }), "data-key": "open", onclick: (e) => on.open(e.currentTarget) });
+    const pic = show.image && ring(plant, lead, water, show.ring, image, ctx);
+
+    el.className = `pb-tile${compact ? " pb-compact" : ""} pb-s-${state.tone}`;
+    el.style.setProperty("--c", show.color);
+    const root = el.getRootNode();
+    const focus = el.contains(root.activeElement) ? root.activeElement.dataset.key : null;
+    const parts = compact
+      ? [open, h("div", { class: "pb-tl" }, pic, name, h("div", { class: "pb-cr" }, big, line), gear, grip),
+        (bars.length > 0 || battery) && h("div", { class: "pb-mini" }, bars.map((k) => h("span", { class: `pb-${plant.readings[k].is}`, title: about(k) }, icon(METRICS[k].icon, 15), `${text(k)}${mark(plant.readings[k]) ? ` ${mark(plant.readings[k])}` : ""}`)), battery), row, done]
+      : [open, h("div", { class: "pb-tl" }, name, battery, gear, grip), h("div", { class: "pb-ringrow" }, pic, info), meters, row, done];
+    el.replaceChildren(...parts.filter(Boolean));
+    if (focus) el.querySelector(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
+  }
+  return { el, update };
+}
+
+// Kleines Bild als Symbol im Kopf eines Fensters, dazu Farbe und Ort (openDialog)
+export function paintFace(ctx, dialog, plant, where) {
+  dialog.paintLook({ color: plant.show.color, symbol: "leaf", where });
+  const box = dialog.el.querySelector(".pb-sym");
+  dialog.face = picture(ctx, plant, dialog.face);
+  box.replaceChildren(dialog.face);
+  dialog.heading.textContent = plant.name;
+}

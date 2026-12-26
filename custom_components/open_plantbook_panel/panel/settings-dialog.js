@@ -1,0 +1,146 @@
+// Fenster einer Pflanze mit ihren Einstellungen, und der geführte Ablauf für eine neue (Entscheid "Schritt für Schritt").
+const V = new URL(import.meta.url).search;
+const [{ h, button, iconButton, field, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, parts] = await Promise.all(["ui", "metrics", "tiles", "parts"].map((name) => import(`./${name}.js${V}`)));
+const { areaSelect, discard, displayPart, input, limitsPart, openManual, openPicture, photoButton, sensorsPart, slot, tasksPart, withPreview } = parts;
+
+// Der Entwurf ohne das, was nicht zur Pflanze gehört
+const plantOf = ({ area_id, ...plant }) => ({ ...plant, name: plant.name.trim() });
+
+function identity(ctx, p, paint, adding) {
+  const { t } = ctx;
+  return slot((redraw) => {
+    const done = () => { redraw(); paint(); };
+    return h("div", {}, h("div", { class: "pb-idcard" }, photoButton(ctx, p, done), h("div", { class: "pb-tx" },
+      h("b", {}, p.species ? p.species.common || p.species.latin : t(adding ? "whichPlant" : "noSpecies")), h("span", { class: `pb-sub${p.species ? " pb-latin" : ""}` }, p.species ? p.species.latin : adding ? t("whichPlantText") : ""),
+      h("div", { class: "pb-actions" }, button(t(p.species ? "speciesChange" : "speciesEnter"), { iconName: "leaf", "data-key": "species", onclick: () => openManual(ctx, p, done) }), button(t("pictureChange"), { iconName: "camera", "data-key": "picture", onclick: () => openPicture(ctx, p, done) })))),
+    h("div", { class: "pb-duo" }, field(t("name"), input(t("name"), p.name, (v) => { p.name = v; paint(); }, { maxlength: 60, placeholder: t("nameHint"), "data-key": "name" })), field(t("area"), areaSelect(ctx, p.area_id, (v) => { p.area_id = v; paint(); }))));
+  });
+}
+
+export async function openSettings(ctx, id, tab = "look") {
+  const { t, root } = ctx;
+  const live = () => ctx.data().plants.find((x) => x.id === id);
+  if (!live()) return null;
+  const choices = await ctx.call("choices");
+  let base = structuredClone(live().options);
+  const area = live().area_id;
+  const p = { ...structuredClone(base), area_id: area };
+  const before = structuredClone(p);
+  const pane = h("div", { class: "pb-pane" });
+  const tile = createTile(ctx, { preview: true });
+  const view = () => preview(ctx, p, { live: live(), area: p.area_id, house: ctx.data().house });
+  const paint = () => {
+    const now = view();
+    tile.update(now, p.show);
+    paintFace(ctx, dialog, now, [t("settings"), now.area].filter(Boolean).join(" · "));
+  };
+  const panes = {
+    look: () => withPreview(t("preview"), [identity(ctx, p, paint), displayPart(ctx, view(), p.show, paint)], tile.el),
+    sensors: () => sensorsPart(ctx, choices, p, { changed: paint }),
+    remind: () => tasksPart(ctx, p, live()?.tasks || [], paint),
+  };
+  const show = (now) => { pane.replaceChildren(panes[now]()); paint(); dialog.content.scrollTop = 0; };
+  let gone = false;
+  const stop = ctx.onData(() => {
+    if (live()) return void paint();
+    if (gone) return;
+    gone = true;
+    dialog.close();
+    toast(root, t("err_unknown_plant"), true);
+  });
+  const save = button(t("save"), { iconName: "check", primary: true, "data-key": "save", onclick: () => {
+    if (!p.name.trim()) return void toast(root, t("needName"), true);
+    return ctx.busy(save, async () => {
+      try {
+        await ctx.call("save_plant", { plant_id: id, plant: plantOf(p), base, ...(p.area_id !== area && { area_id: p.area_id }) });
+      } catch (err) {
+        // Der Hinweis sagt es: nochmals speichern überschreibt
+        if (err?.code === "conflict") base = structuredClone(live().options);
+        throw err;
+      }
+      dialog.close();
+      toast(root, t("saved"));
+    });
+  } });
+  const remove = button(t("remove"), { iconName: "trash", extra: "pb-left", "data-key": "remove", onclick: async () => {
+    if (!await confirm(root, t, { title: t("removeTitle", { name: live()?.name || p.name }), text: t("removeText"), ok: t("remove") })) return;
+    // Vorher gesetzt: der Server meldet den neuen Stand, bevor er antwortet
+    gone = true;
+    gone = await ctx.busy(remove, () => ctx.call("remove_plant", { plant_id: id }));
+    if (gone) { dialog.close(); toast(root, t("removed")); }
+  } });
+  const dialog = openDialog(root, t, {
+    title: p.name, label: t("settingsOf", { name: p.name }), look: { color: p.show.color, symbol: "leaf", where: "" }, body: pane,
+    bar: h("div", { class: "pb-tabs" }, tabs([["look", "palette", "tabLook"], ["sensors", "device", "tabSensors"], ["remind", "repeat", "tabRemind"]].map(([key, iconName, label]) => ({ id: key, iconName, label: t(label) })), tab, (now) => show(now))),
+    footer: [remove, button(t("cancel"), { iconName: "close", onclick: () => dialog.ask() }), save],
+    canClose: async () => gone || same(p, before) || discard(ctx), onClose: () => stop(),
+  });
+  show(tab);
+  return dialog;
+}
+
+export async function openAdd(ctx) {
+  const { t, root } = ctx;
+  const choices = await ctx.call("choices");
+  const count = ctx.data().plants.length;
+  const p = {
+    name: "", area_id: null, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, sensors: {}, battery: [], limits: {},
+    // Jede neue Pflanze bekommt die nächste Farbe: so unterscheiden sich die Kacheln ohne Zutun
+    show: { ...structuredClone(SHOW), color: COLORS[count % COLORS.length] }, own: {}, tasks: [], detect: true, detect_points: 10,
+  };
+  const before = structuredClone(p);
+  let at = 0;
+  let suggested = false;
+  const pane = h("div", { class: "pb-pane" });
+  const tile = createTile(ctx, { preview: true });
+  const paint = () => {
+    const now = preview(ctx, p, { area: p.area_id, house: ctx.data().house });
+    tile.update(now, p.show);
+    paintFace(ctx, dialog, now, t("add"));
+  };
+  const suggest = () => {
+    // Ohne Sensor hilft nur der Zeitplan. Einmal vorschlagen: wer ihn entfernt, will ihn nicht
+    if (suggested || Object.keys(p.sensors).length || p.tasks.length) return;
+    suggested = true;
+    p.tasks = [{ id: newId(), kind: "water", every: TASKS.water[2], name: "" }];
+  };
+  const steps = [
+    ["stepPlant", () => [identity(ctx, p, paint, true)], true],
+    ["stepSensors", () => [h("p", { class: "pb-sub pb-lead" }, t("sensorsText")), sensorsPart(ctx, choices, p, { withLimits: false, changed: paint })]],
+    ["stepLimits", () => limitsPart(ctx, p, paint), true],
+    ["stepRemind", () => { suggest(); return [tasksPart(ctx, p, [], paint)]; }],
+  ];
+  const named = () => {
+    if (p.name.trim()) return true;
+    toast(root, t("needName"), true);
+    if (at !== 0) go(0);
+    pane.querySelector('[data-key="name"]')?.focus();
+    return false;
+  };
+  const finish = (e) => named() && ctx.busy(e.currentTarget, async () => {
+    suggest();
+    await ctx.call("add_plant", { plant: plantOf(p), area_id: p.area_id });
+    dialog.close();
+    toast(root, t("added", { name: p.name.trim() }));
+  });
+  const bar = h("div", { class: "pb-steps", role: "group", "aria-label": t("steps") });
+  function go(step) {
+    at = step;
+    bar.replaceChildren(...steps.map(([name], i) => h("button", { type: "button", class: i < at ? "pb-past" : undefined, "aria-current": i === at ? "step" : undefined, onclick: () => (i <= at || named()) && go(i) }, t(name))));
+    const [, make, side] = steps[at];
+    const body = make();
+    pane.replaceChildren(side ? withPreview(t("cardPreview"), body, tile.el) : h("div", {}, body));
+    const last = at === steps.length - 1;
+    dialog.el.querySelector(".pb-df").replaceChildren(...[
+      at > 0 && iconButton("back", t("back"), () => go(at - 1), { extra: "pb-backbtn" }), at > 0 && !last && button(t("finishNow"), { "data-key": "now", onclick: finish }),
+      last ? button(t("addNow"), { primary: true, iconName: "check", "data-key": "finish", onclick: finish }) : button(t("next"), { primary: true, iconName: "next", "data-key": "next", onclick: () => named() && go(at + 1) })].filter(Boolean));
+    paint();
+    dialog.content.scrollTop = 0;
+  }
+  const dialog = openDialog(root, t, {
+    title: t("newPlant"), label: t("add"), look: { color: p.show.color, symbol: "leaf", where: "" }, bar: h("div", { class: "pb-tabs" }, bar), body: pane, footer: [h("span")],
+    canClose: async () => same(p, before) || discard(ctx),
+  });
+  go(0);
+  return dialog;
+}
