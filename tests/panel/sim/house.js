@@ -256,7 +256,7 @@ export class House {
       } },
       async callWS(msg) {
         house.calls.push(structuredClone(msg));
-        await new Promise((ok) => setTimeout(ok, 20));
+        await new Promise((ok) => setTimeout(ok, house.slow || 20));
         const name = msg.type.replace("open_plantbook_panel/", "");
         if (house.fail[name]) throw { code: house.fail[name], message: "Interner Text" };
         return house.answer(msg);

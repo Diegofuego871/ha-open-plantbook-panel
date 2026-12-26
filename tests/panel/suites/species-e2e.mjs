@@ -10,7 +10,16 @@ for (const mobile of devices) {
   const cards = top.locator(".pb-cards > button");
   await frame.locator('[data-key="add"]').click();
   await dialog.locator('[data-key="species"]').click();
+  await page.evaluate(() => { window.__server.slow = 1500; });
   await find.pressSequentially("monstera", { delay: 40 });
+  // Der Kreis dreht sich an Ort: seine Mitte bleibt über die ganze Umdrehung stehen
+  const spin = await frame.locator(".pb-spin").first().evaluate((el) => {
+    const [turn] = el.getAnimations();
+    turn.pause();
+    return [0, 200, 400, 600].map((at) => { turn.currentTime = at; const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  });
+  check("Der Ladekreis bleibt an seinem Ort", spin.every(([x, y]) => Math.hypot(x - spin[0][0], y - spin[0][1]) < 1), JSON.stringify(spin));
+  await page.evaluate(() => { window.__server.slow = 0; });
   await cards.first().waitFor();
   check("Eine Anfrage je Wort, nicht je Buchstabe", (await calls(page, "book_search")).filter((c) => c.text.length >= 3).length === 1);
   check("Treffer mit Bild und beiden Namen", (await cards.count()) === 2 && /Fensterblatt/.test(await cards.first().textContent()) && (await cards.first().locator("img").getAttribute("referrerpolicy")) === "no-referrer");

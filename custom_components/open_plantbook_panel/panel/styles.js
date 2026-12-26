@@ -143,7 +143,6 @@ section + .pb-frame { margin-top: 18px; }
 .pb-select:disabled { cursor: default; }
 .pb-select.pb-wide { width: 100%; max-width: none; font-size: 16px; }
 /* Bewegung: eigener Schalter je Maschine */
-.pb-spin { transform-box: view-box; transform-origin: 100px 100px; }
 .pb-tile { --d: 2.6s; }
 /* Dialog */
 .pb-dlg { width: min(1080px, calc(100vw - 40px)); height: min(840px, calc(100dvh - 40px)); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 22px; background: var(--pb-card); color: var(--pb-text); overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
