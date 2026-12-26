@@ -9,6 +9,14 @@
 - Estimated days until watering on tile and card. The estimate learns from the fall of the soil moisture and follows the weather of the last days.
 - Search past watering: in the statistics under "Watering" a button finds past watering in the stored readings. Only what you confirm is added.
 - Choose picture: zoom the crop with two fingers and move it at the same time, on a computer with the mouse wheel or the slider.
+- Default card design: set it once under "Settings" > "Cards". Cards without a design of their own take over every change, and a button applies the default to the others too.
+
+### Changed
+
+- The "Times" tab shows the day from 0 to 24 with bells, times and quiet hours. Whoever follows the default is just a short line.
+- The "Default" tab is now called "Messages".
+- With the update the most common design of your cards becomes the default, the others keep theirs. Everything looks as before.
+- A version before 0.3.0 can no longer read the saved settings. Going back needs a Home Assistant backup.
 
 ### Fixed
 

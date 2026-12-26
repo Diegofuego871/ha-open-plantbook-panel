@@ -354,29 +354,47 @@ function detectPart(ctx, p) {
   return h("div", { class: "pb-sens" }, line(badge("can", "#2563eb"), t("detectTitle"), t("detectText"), toggle(t("detectTitle"), p.detect, (v) => { p.detect = v; more.hidden = !v; }, { "data-key": "detect" })), more);
 }
 
-/* ---------- Anzeige: was auf der Karte steht. plant ist die Sicht des Servers oder die Vorschau, show der Entwurf ---------- */
-export function displayPart(ctx, plant, show, paint) {
+/* ---------- Anzeige: was auf der Karte steht. show ist der Entwurf ---------- */
+const part = (title, text, ...body) => h("div", { class: "pb-section" }, h("div", { class: "pb-ch" }, title), text && h("p", { class: "pb-sub pb-why" }, text), body);
+
+// Kartendesign. plant ist die Sicht des Servers oder die Vorschau; null beim Standard: er gilt für alle Pflanzen und zeigt darum jeden Messwert
+export function designPart(ctx, plant, show, paint) {
   const { t } = ctx;
   let sort;
   const row = (id) => {
     const metric = METRICS[id];
-    const reading = metric && plant.readings[id];
-    const missing = metric && !reading;
+    const reading = metric && plant?.readings[id];
+    const missing = plant && metric && !reading;
     const name = metric ? ctx.metric(id) : t(`fact_${id}`);
-    const text = missing ? t("noSensor") : metric ? ctx.value(id, reading.value) : id === "watered" ? ctx.ago(plant.watered) : t("factDueText");
+    const text = !plant ? "" : missing ? t("noSensor") : metric ? ctx.value(id, reading.value) : id === "watered" ? ctx.ago(plant.watered) : t("factDueText");
     // Erst beim Greifen: vorher hängt die Zeile noch in keinem Fenster
     const move = (what) => (e) => { sort ??= sorter(el.closest(".pb-db") || el.parentElement, store); sort[what](e, el); };
     const el = h("div", { class: `pb-detail${show.hide.includes(id) || missing ? " pb-off" : ""}`, "data-id": id }, h("button", { type: "button", class: "pb-grip", "aria-label": t("move", { name }), onpointerdown: move("grab"), onkeydown: move("key") }, icon("drag", 22)),
-      icon(metric ? metric.icon : id === "watered" ? "can" : "calendar"), h("div", { class: "pb-tx" }, h("b", {}, name), h("span", { class: "pb-sub" }, text)),
+      icon(metric ? metric.icon : id === "watered" ? "can" : "calendar"), h("div", { class: "pb-tx" }, h("b", {}, name), text && h("span", { class: "pb-sub" }, text)),
       !missing && toggle(name, !show.hide.includes(id), (on) => { show.hide = on ? show.hide.filter((x) => x !== id) : [...show.hide, id]; el.classList.toggle("pb-off", !on); paint(); }, { "data-key": `show:${id}` }));
     return el;
   };
   const list = h("div", { class: "pb-details" }, show.order.map(row));
   const store = () => { show.order = [...list.children].map((el) => el.dataset.id); paint(); };
-  const part = (title, text, ...body) => h("div", { class: "pb-section" }, h("div", { class: "pb-ch" }, title), text && h("p", { class: "pb-sub pb-why" }, text), body);
   const choice = (title, key, items, text) => part(title, text, chips({ label: title, value: show[key], items, onChange: (v) => { show[key] = v; paint(); } }));
   const sw = (key, title, text, iconName) => line(badge(iconName), title, text, toggle(title, show[key], (v) => { show[key] = v; paint(); }, { "data-key": key }));
   const nameOf = (id) => ctx.hass().states[id]?.attributes.friendly_name || id;
+  const big = (plant ? Object.keys(plant.readings) : NAMES).map((k) => ({ id: k, label: ctx.metric(k), iconName: METRICS[k].icon }));
+  if (plant && !plant.readings.moisture && plant.tasks.some((task) => task.kind === "water")) big.push({ id: "moisture", label: t("bigDays"), iconName: "calendar" });
+  return [
+    choice(t("layout"), "layout", [{ id: "full", label: t("layout_full"), iconName: "grid" }, { id: "compact", label: t("layout_compact"), iconName: "list" }]),
+    h("div", { class: "pb-list" }, sw("image", t("showImage"), t("showImageText"), "image"), sw("latin", t("showLatin"), plant ? plant.species?.latin || t("noSpecies") : t("showLatinText"), "leaf"), sw("units", t("showUnits"), t("showUnitsText"), "temp")),
+    choice(t("bigValue"), "ring", [...big, { id: "none", label: t("none") }], t("bigValueText")),
+    part(t("values"), t("valuesText"), list),
+    choice(t("perRow"), "bars", [{ id: 1, label: t("one") }, { id: 2, label: t("two") }]),
+    choice(t("battery"), "battery", ["low", "always", "icon", "never"].map((id) => ({ id, label: t(`battery_${id}`) })), !plant ? "" : plant.battery.length ? t("batteryChosen", { names: plant.battery.map((b) => nameOf(b.entity)).join(", ") }) : t("batteryNone")),
+    choice(t("waterButton"), "water", ["due", "always", "never"].map((id) => ({ id, label: t(`water_${id}`) }))),
+  ];
+}
+
+// Was immer zur einzelnen Pflanze gehört, auch wenn ihre Karte dem Standard folgt
+export function ownPart(ctx, show, paint) {
+  const { t } = ctx;
   const extras = slot((redraw) => [
     show.extra.map((id) => { const x = extraOf(ctx, id); return line(badge(x.icon), x.missing ? t("missing", { name: id }) : x.name, x.value, iconButton("trash", t("extraRemove", { name: x.name }), () => { show.extra = show.extra.filter((y) => y !== id); redraw(); paint(); })); }),
     h("div", { class: "pb-actions" }, button(t("extraAdd"), { iconName: "plus", "data-key": "extra", onclick: () => {
@@ -386,24 +404,23 @@ export function displayPart(ctx, plant, show, paint) {
         footer: [button(t("cancel"), { onclick: () => dialog.close() }), button(t("apply"), { primary: true, iconName: "check", "data-key": "apply", onclick: () => { if (chosen.length > 10) return void toast(ctx.root, t("extraMax"), true); show.extra = chosen; dialog.close(); redraw(); paint(); } })] });
     } })),
   ]);
-  const big = Object.keys(plant.readings).map((k) => ({ id: k, label: ctx.metric(k), iconName: METRICS[k].icon }));
-  if (!plant.readings.moisture && plant.tasks.some((task) => task.kind === "water")) big.push({ id: "moisture", label: t("bigDays"), iconName: "calendar" });
   const colors = [...new Set([...COLORS, show.color])];
   return [
-    choice(t("layout"), "layout", [{ id: "full", label: t("layout_full"), iconName: "grid" }, { id: "compact", label: t("layout_compact"), iconName: "list" }]),
-    h("div", { class: "pb-list" }, sw("image", t("showImage"), t("showImageText"), "image"), sw("latin", t("showLatin"), plant.species?.latin || t("noSpecies"), "leaf"), sw("units", t("showUnits"), t("showUnitsText"), "temp")),
-    choice(t("bigValue"), "ring", [...big, { id: "none", label: t("none") }], t("bigValueText")),
-    part(t("values"), t("valuesText"), list),
-    choice(t("perRow"), "bars", [{ id: 1, label: t("one") }, { id: 2, label: t("two") }]),
-    choice(t("battery"), "battery", ["low", "always", "icon", "never"].map((id) => ({ id, label: t(`battery_${id}`) })), plant.battery.length ? t("batteryChosen", { names: plant.battery.map((b) => nameOf(b.entity)).join(", ") }) : t("batteryNone")),
     part(t("extras"), t("extrasText"), extras),
-    choice(t("waterButton"), "water", ["due", "always", "never"].map((id) => ({ id, label: t(`water_${id}`) }))),
     part(t("color"), "", h("div", { class: "pb-chips", role: "radiogroup", "aria-label": t("color") }, colors.map((c, i) => h("button", { type: "button", role: "radio", class: "pb-swatch", style: `--s:${c}`, "aria-checked": String(c === show.color), "aria-label": t("colorNumber", { number: i + 1 }), onclick: (e) => {
       show.color = c;
       for (const b of e.currentTarget.parentNode.children) b.setAttribute("aria-checked", String(b === e.currentTarget));
       paint();
     } })))),
   ];
+}
+export const displayPart = (ctx, plant, show, paint) => [designPart(ctx, plant, show, paint), ownPart(ctx, show, paint)];
+
+// Das Design in Worten, solange die Karte dem Standard folgt
+export function designText(ctx, show) {
+  const { t } = ctx;
+  const names = show.order.filter((id) => !show.hide.includes(id)).map((id) => (METRICS[id] ? ctx.metric(id) : t(`fact_${id}`)));
+  return [`${t(`layout_${show.layout}`)} · ${t("bigValue")}: ${show.ring === "none" ? t("none") : ctx.metric(show.ring)}`, `${t("values")}: ${names.join(", ") || "–"}`, `${t("waterButton")}: ${t(`water_${show.water}`)}`];
 }
 // Entscheid "Vorschau A": neben den Einstellungen, am Telefon darunter
 export const withPreview = (title, body, preview) => h("div", { class: "pb-two" }, h("div", {}, body), h("div", { class: "pb-stick" }, h("div", { class: "pb-ch" }, title), preview));

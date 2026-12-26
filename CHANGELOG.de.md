@@ -9,6 +9,14 @@
 - Geschätzte Tage bis zum Giessen auf Kachel und Karte. Die Schätzung lernt aus dem Abfall der Bodenfeuchte und passt sich dem Wetter der letzten Tage an.
 - Früheres Giessen suchen: In der Statistik unter "Giessen" findet ein Knopf vergangenes Giessen in den gespeicherten Messwerten. Eingetragen wird, was du bestätigst.
 - Bild wählen: Den Ausschnitt mit zwei Fingern zoomen und gleichzeitig verschieben, am Computer mit Mausrad oder Regler.
+- Standard für das Kartendesign: Unter "Einstellungen" > "Karten" legst du es einmal fest. Karten ohne eigenes Design übernehmen jede Änderung, ein Knopf wendet den Standard auch auf die anderen an.
+
+### Geändert
+
+- Der Reiter "Zeiten" zeigt den Tag von 0 bis 24 Uhr mit Glocken, Uhrzeiten und Ruhezeit. Wer dem Standard folgt, ist nur noch eine kurze Zeile.
+- Der Reiter "Standard" heisst neu "Meldungen".
+- Das häufigste Design deiner Karten wird beim Update zum Standard, die anderen bleiben als eigenes. Es sieht alles aus wie vorher.
+- Eine Version vor 0.3.0 kann die gespeicherten Einstellungen nicht mehr lesen. Für den Weg zurück braucht es eine Sicherung von Home Assistant.
 
 ### Behoben
 

@@ -1,6 +1,6 @@
 // Mitteilungen einrichten: Empfänger, wann, wie oft, Text. Dieselben Teile für den Standard des Hauses und die eigenen Werte einer Pflanze.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, toggle, chips, stepper, field, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, newId, same }, { picture }, { discard, info, input, line, origin, slot }, { textEditor }, { peopleOf, shortTimes, timesOf }] = await Promise.all(
+const [{ h, icon, button, iconButton, badge, toggle, chips, stepper, field, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, newId, same }, { picture }, { designPart, designText, discard, info, input, line, origin, slot }, { textEditor }, { peopleOf, shortTimes, timesOf }] = await Promise.all(
   ["ui", "metrics", "pictures", "parts", "text", "times"].map((name) => import(`./${name}.js${V}`)));
 
 const GROUP = "group:";
@@ -239,6 +239,7 @@ export const rulesBlock = (ctx, p, paint, options) => slot((redraw) => {
   head(own);
   return h("div", { class: "pb-blockcard", "data-block": "rules" }, bar, h("p", { class: "pb-sub pb-lead" }, t("rulesLead")), rulesEdit(ctx, p, rules, options));
 });
+export const designBlock = (ctx, p, view, paint) => inherit(ctx, p, "show", (value) => designText(ctx, value), (value, set) => designPart(ctx, view(), value, set), paint);
 export const repeatBlock = (ctx, p, paint) => inherit(ctx, p, "repeat", (value) => repeatText(ctx, value), (value, set) => repeatEdit(ctx, value, set), paint);
 
 // Wann die Empfänger dieser Pflanze ihre Mitteilungen bekommen: gleiche Zeiten stehen auf einer Zeile

@@ -38,7 +38,7 @@ for (const mobile of devices) {
   await shot("hub");
 
   // Standardwerte
-  await dialog.getByRole("tab", { name: "Standard" }).click();
+  await dialog.getByRole("tab", { name: "Meldungen" }).click();
   const topic = (name) => dialog.getByRole("tab", { name, exact: true }).last().click();
   check("Vier Themen, nur das erste offen", (await dialog.locator("[data-tab^='basis:']").count()) === 4 && (await dialog.locator(".pb-blockcard").count()) === 1);
   await dialog.locator(`[data-id="group:${group.id}"]`).click();
@@ -75,7 +75,11 @@ for (const mobile of devices) {
   await dialog.getByRole("tab", { name: "Zeiten" }).click();
   check("Die Themen gehören nur zum Standard", (await dialog.locator("[data-tab^='basis:']").count()) === 0);
   const person = (id) => dialog.locator(`[data-person="${id}"]`);
-  check("Standard und jede Person mit Telefon", (await dialog.locator("[data-person]").count()) === 3 && (await person(KIM).textContent()).includes("Standard") && (await person(KIM).textContent()).includes("Um 09:00 und 18:00"));
+  check("Standard und jede Person mit Telefon", (await dialog.locator("[data-person]").count()) === 3 && (await person(KIM).textContent()).includes("Wie Standard") && (await person("all").textContent()).includes("Um 09:00 und 18:00"));
+  check("Tagesstrahl nur beim Standard", (await dialog.locator(".pb-day").count()) === 1 && (await person("all").locator(".pb-pin").allTextContents()).join() === "09:00,18:00" && (await person("all").locator(".pb-sky i").count()) === 2 && (await person("all").textContent()).includes("Ruhe von 21:30 bis 07:30"));
+  const middle = (el) => el.evaluate((x) => { const { left, width } = x.getBoundingClientRect(); return left + width / 2; });
+  const [bell, hour] = [await middle(person("all").locator(".pb-pin i").nth(1)), await middle(person("all").locator(".pb-clock span").nth(3))];
+  check("Die Glocke um 18:00 steht über ihrer Stunde", Math.abs(bell - hour) < 1, `${bell} / ${hour}`);
   await fits("Zeiten");
   await person("all").click();
   // Beide fertig aufgegangen, dann messen
@@ -90,13 +94,15 @@ for (const mobile of devices) {
   await top.locator('[data-key="from"]').fill("17:30");
   await top.locator('[data-key="from"]').blur();
   check("Uhrzeit in der Ruhezeit wird erklärt", (await top.textContent()).includes("18:00 liegt in der Ruhezeit"), await top.textContent());
+  check("Tagesstrahl geht beim Bearbeiten mit", (await top.locator(".pb-pin.pb-late").allTextContents()).join() === "18:00" && (await top.locator(".pb-pin b.pb-up").allTextContents()).join() === "08:15", (await top.locator(".pb-pin").allTextContents()).join());
   await top.locator('[data-key="from"]').fill("22:00");
   await top.locator('[data-key="from"]').blur();
   await fits("Zeiten bearbeiten");
+  await top.locator(".pb-say").scrollIntoViewIfNeeded();
   await shot("times-edit");
   await top.locator('[data-key="savetimes"]').click();
-  await person("all").getByText("08:15").waitFor();
-  check("Speichern führt zurück zur Liste", (await frame.getByRole("dialog").count()) === 1 && (await person(KIM).textContent()).includes("08:15"));
+  await person("all").getByText("08:15").first().waitFor();
+  check("Speichern führt zurück zur Liste", (await frame.getByRole("dialog").count()) === 1);
   let { house } = await last("save_house");
   check("Zeiten sofort gespeichert, die offenen Standardwerte nicht", house.times.at.join() === "08:00,08:15,18:00" && !house.times.urgent && house.times.quiet_from === "22:00" && house.times.snooze === 3 && house.defaults.repeat.times === 3, JSON.stringify(house.times));
 
@@ -104,7 +110,9 @@ for (const mobile of devices) {
   check("Eine Person folgt zuerst dem Standard", (await top.textContent()).includes("3-mal am Tag") && (await top.locator(".pb-at").count()) === 0);
   await top.getByRole("radio", { name: "Eigene Zeiten" }).click();
   await top.getByRole("radio", { name: "Sofort" }).click();
-  check("Sofort: ohne Uhrzeiten", (await top.locator(".pb-at").count()) === 0 && (await top.textContent()).includes("aber nicht zwischen 22:00 und 07:30"));
+  check("Sofort: ohne Uhrzeiten", (await top.locator(".pb-at").count()) === 0 && (await top.textContent()).includes("aber nicht zwischen 22:00 und 07:30") && (await top.locator(".pb-pin").textContent()) === "Jederzeit");
+  await top.locator(".pb-say").scrollIntoViewIfNeeded();
+  await shot("times-now");
   await top.getByRole("radio", { name: "Zu festen Zeiten" }).click();
   check("Zurück: die Uhrzeiten sind noch da", (await top.locator(".pb-at li").count()) === 3);
   await top.getByRole("button", { name: "Uhrzeit entfernen" }).last().click();
@@ -112,18 +120,18 @@ for (const mobile of devices) {
   await top.locator('[data-key="savetimes"]').click();
   await frame.locator(".pb-toast", { hasText: "inzwischen anderswo geändert" }).waitFor();
   await top.locator('[data-key="savetimes"]').click();
-  await person(KIM).getByText("Eigen", { exact: true }).waitFor();
+  await person(KIM).getByText("Eigene Zeiten", { exact: true }).waitFor();
   ({ house } = await last("save_house"));
   check("Eigene Zeiten dieser Person", Object.keys(house.people).join() === KIM && house.people[KIM].at.length === 2 && !("snooze" in house.people[KIM]), JSON.stringify(house.people));
   await shot("times");
   await person(ALEX).click();
   await top.getByRole("radio", { name: "Eigene Zeiten" }).click();
   await top.locator('[data-key="savetimes"]').click();
-  await person(ALEX).getByText("Eigen", { exact: true }).waitFor();
+  await person(ALEX).getByText("Eigene Zeiten", { exact: true }).waitFor();
   await person(ALEX).click();
   await top.getByRole("radio", { name: "Wie Standard" }).click();
   await top.locator('[data-key="savetimes"]').click();
-  await person(ALEX).getByText("Standard", { exact: true }).waitFor();
+  await person(ALEX).getByText("Wie Standard", { exact: true }).waitFor();
   check("Zurück zum Standard", Object.keys((await last("save_house")).house.people).join() === KIM);
 
   // Allgemein: Pflegetipps übersetzen
@@ -208,7 +216,7 @@ for (const mobile of devices) {
   await dialog.locator('[data-key="save"]').click();
   await dialog.waitFor({ state: "detached" });
   let { plant } = await last("save_plant");
-  check("Gespeichert: nur Angepasstes", Object.keys(plant.own).sort().join() === "recipients,rules,text" && JSON.stringify(plant.own.rules) === '{"temperature":{"low":false,"high":false,"hours":1}}' && plant.own.recipients.list.length === 3 && plant.own.text.image === false, JSON.stringify(plant.own));
+  check("Gespeichert: nur Angepasstes", Object.keys(plant.own).sort().join() === "recipients,rules,show,text" && JSON.stringify(plant.own.rules) === '{"temperature":{"low":false,"high":false,"hours":1}}' && plant.own.recipients.list.length === 3 && plant.own.text.image === false, JSON.stringify(plant.own));
   check("Bausteine als Schlüssel", plant.own.text.parts.filter((x) => typeof x !== "string").map((x) => x.key).join() === "value,plant");
 
   // Eigenen Text verwerfen heisst: wieder der passende Satz

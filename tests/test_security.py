@@ -46,6 +46,7 @@ COMMANDS: dict[str, dict] = {
     "add_waterings": {"plant_id": KEY, "items": [{"at": "2026-06-01T08:00:00Z", "from": 20, "to": 45}]},
     "undo": {"plant_id": KEY, "entry_id": "x"},
     "save_house": {"house": {}},
+    "follow_design": {"plant_ids": [KEY]},
     "save_group": {"group": {"name": "x", "phones": ["notify.mobile_app_x"]}},
     "delete_group": {"group_id": KEY},
     "preview": {"plant": {"name": "x"}},

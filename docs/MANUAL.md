@@ -55,6 +55,18 @@ For each plant, with preview: full or compact, picture, Latin name, units, big v
 
 **Compact** shows a bar with both limits for the large value and the distance in words, for example "8 % left · water in about 3 days". In the last tenth of the good range it turns yellow, below it orange.
 
+### Default for all cards
+
+![Default card design with preview](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/cards-en.jpg)
+
+The gear at the top of the panel, tab "Cards", sets the design for all cards. Each card follows it or has its own:
+
+- **Follows the default:** a change applies as soon as you save. New plants always follow.
+- **Own design:** in the settings of the plant under "Display" with "Customize". "Back to default" discards it.
+- **"Apply default to all":** discards every own design at once, after asking.
+
+Colour and additional values always belong to the single plant. Dashboard cards with their own display stay as they are.
+
 ## Order
 
 The button with the arrows at the top of the panel starts arranging. Use the handle to move plants within their area and whole areas, by finger, mouse or arrow keys. The areas of Home Assistant stay as they are.
@@ -118,7 +130,7 @@ Every new reading changes the number at once, learning happens every hour. When 
 
 ## Notifications
 
-The gear at the top of the panel opens what applies to the whole house: recipients, default, times and general. "Default" is split into "Recipients", "What", "Repeat" and "Text". It says "As delivered" or "Changed" there, and "Reset" brings back the delivered values. "Save" keeps the window open.
+The gear at the top of the panel opens what applies to the whole house: recipients, messages, times, cards and general. "Messages" holds the defaults and is split into "Recipients", "What", "Repeat" and "Text". It says "As delivered" or "Changed" there, and "Reset" brings back the delivered values. "Save" keeps the window open.
 
 Each plant follows the default or has its own values. It also shows which one applies; "Back to default" resets it.
 
@@ -146,6 +158,10 @@ Under "Notifications" each plant has one switch per reading, plus switches for a
 ### Times per person
 
 "Times" lists the default for all and every person who owns a phone with the Home Assistant app. Tap to open the times; "Save" applies at once and returns to the list. "Like default" discards the own times.
+
+![Times: default and people](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/times-en.jpg)
+
+The strip is the day from 0 to 24: every bell is a message, dark with a moon is the quiet time. A grey bell lies in the quiet hours, its message only arrives afterwards. People without own times have no strip, the topmost one applies to them.
 
 - **At fixed times:** 09:00 and 18:00 by default, up to twelve times. Cold and heat can skip the wait. Messages go out within a minute.
 - **At once:** every message arrives as soon as it is due.

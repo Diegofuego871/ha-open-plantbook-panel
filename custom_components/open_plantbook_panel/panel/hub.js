@@ -1,6 +1,6 @@
-// Fenster "Einstellungen" fürs ganze Haus: Empfänger und Gruppen, Standard, Zeiten, Allgemeines.
+// Fenster "Einstellungen" fürs ganze Haus: Empfänger und Gruppen, Standard der Meldungen, Zeiten, Kartendesign, Allgemeines.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, badge, field, toggle, stepper, tabs, openDialog, toast }, { SHOW, same }, { block, discard, info, line, origin, slot, withPreview }, push, { timesList }] = await Promise.all(["ui", "metrics", "parts", "push", "times"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, button, badge, field, toggle, stepper, tabs, openDialog, confirm, toast }, { SHOW, preview, same }, { createTile }, { block, designPart, discard, info, line, origin, slot, withPreview }, push, { timesList }] = await Promise.all(["ui", "metrics", "tiles", "parts", "push", "times"].map((name) => import(`./${name}.js${V}`)));
 const { nameOf, notePreview, openGroup, recipientsEdit, repeatEdit, rulesEdit, textEdit, told, usersOf } = push;
 
 // onDone: das Fenster einer Pflanze darunter zeigt den Standard und muss ihn nachführen. Nur dann schliesst "Speichern": es führt dorthin zurück
@@ -91,6 +91,43 @@ export async function openHub(ctx, tab = "people", onDone = null) {
   const when = () => h("div", {}, timesList(ctx, choices, { house: () => ctx.data().house, store }), h("div", { class: "pb-gap" }),
     block(t("snooze"), t("snoozeText"), stepper(t, { label: t("snooze"), value: times.snooze, min: 1, max: 72, step: 6, unit: t("hoursUnit"), key: "snooze", onChange: (n) => { times.snooze = n; } })));
 
+  // Kartendesign: der Standard für alle Karten ohne eigenes. Farbe und Zusatzwerte gehören immer zur einzelnen Pflanze
+  const cards = () => {
+    const design = defaults.show;
+    const plants = () => ctx.data().plants;
+    const own = () => plants().filter((plant) => plant.options.own.show);
+    const tile = createTile(ctx, { preview: true });
+    const title = heading("show", t("block_show"), draw);
+    // Als Beispiel die Pflanze mit den meisten Werten: an ihr sieht man am meisten
+    const known = (plant) => Object.values(plant.readings).filter((r) => r.value !== null).length;
+    const paint = () => {
+      const [live] = [...plants()].sort((a, b) => known(b) - known(a));
+      tile.update(live ? { ...live, show: { ...design, ...live.options.show } } : preview(ctx, sample().plant, { house }));
+      title.update();
+    };
+    const rest = slot((redraw) => {
+      const list = own();
+      const names = list.map((plant) => plant.name).join(", ");
+      const all = button(t("followAll"), { iconName: "check", "data-key": "followall", onclick: async () => {
+        if (!await confirm(root, t, { title: t("followTitle"), text: t("followText", { names }), ok: t("followYes"), danger: false })) return;
+        const done = await ctx.busy(all, async () => {
+          // Zuerst den Standard speichern, falls er noch offen ist: sonst übernähmen die Karten den alten
+          const next = structuredClone(design);
+          if (!same(ctx.data().house.defaults.show, next)) await store((item) => Object.assign(item.defaults.show, structuredClone(next)));
+          await ctx.call("follow_design", { plant_ids: list.map((plant) => plant.id) });
+          await ctx.settled(() => !own().length);
+        });
+        if (!done) return;
+        toast(root, t("followed"));
+        redraw();
+      } });
+      return h("div", { class: "pb-blockcard" }, h("div", { class: "pb-bh" }, h("h3", {}, t("ownDesigns"))), h("p", { class: "pb-sub pb-lead" }, list.length ? t("ownDesignsText", { count: list.length, all: plants().length, names }) : t("ownDesignsNone")),
+        list.length > 0 && h("div", { class: "pb-actions" }, all));
+    });
+    paint();
+    return withPreview(t("cardPreview"), [h("p", { class: "pb-sub pb-lead" }, t("cardsText")), rest, h("div", { class: "pb-gap" }), h("div", { class: "pb-blockcard" }, title.el, designPart(ctx, null, design, paint))], tile.el);
+  };
+
   // Wie es um die Übersetzungen steht, sagt der Server: er kennt den gespeicherten Stand
   const progress = () => slot((redraw) => {
     const care = ctx.data().care;
@@ -116,7 +153,7 @@ export async function openHub(ctx, tab = "people", onDone = null) {
     ];
   });
 
-  const panes = { people, basis, times: when, general: common };
+  const panes = { people, basis, times: when, cards, general: common };
   let now = tab;
   const draw = () => { pane.replaceChildren(panes[now]()); dialog.content.scrollTop = 0; };
   const second = h("div");
@@ -139,7 +176,7 @@ export async function openHub(ctx, tab = "people", onDone = null) {
     refreshCare();
   }) });
   const dialog = openDialog(root, t, {
-    title: t("hub"), body: pane, bar: h("div", {}, h("div", { class: "pb-tabs" }, tabs([["people", "group", "hubPeople"], ["basis", "bell", "hubBasis"], ["times", "clock", "hubTimes"], ["general", "cog", "hubGeneral"]].map(([id, iconName, label]) => ({ id, iconName, label: t(label) })), tab, show)), second),
+    title: t("hub"), body: pane, bar: h("div", {}, h("div", { class: "pb-tabs" }, tabs([["people", "group", "hubPeople"], ["basis", "bell", "hubBasis"], ["times", "clock", "hubTimes"], ["cards", "palette", "hubCards"], ["general", "cog", "hubGeneral"]].map(([id, iconName, label]) => ({ id, iconName, label: t(label) })), tab, show)), second),
     footer: [button(t("close"), { iconName: "close", "data-key": "close", onclick: () => dialog.ask() }), save], canClose: async () => same(house, before) || discard(ctx), onClose: () => { stop(); onDone?.(); },
   });
   const stop = ctx.onData(() => now === "general" && refreshCare());

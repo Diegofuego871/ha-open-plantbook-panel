@@ -16,11 +16,8 @@ export const METRICS = {
 export const NAMES = Object.keys(METRICS);
 export const TASKS = { water: ["can", "#2563eb", 7], feed: ["feed", "#a16207", 30], repot: ["pot", "#b45309", 730], cut: ["cut", "#7c3aed", 180], own: ["check", "#0f766e", 14] };
 
-// Neue Pflanze: Anzeige ab Werk, gleich wie SHOW in settings.py (Test)
-export const SHOW = {
-  layout: "full", image: true, latin: true, units: true, bars: 2, ring: "moisture", order: [...NAMES, "watered", "due"], hide: ["soil_temperature", "co2"],
-  battery: "low", water: "due", extra: [], color: "#3f8f4f",
-};
+// Was an der Karte immer zur einzelnen Pflanze gehört, gleich wie SHOW in settings.py (Test). Alles andere ist Kartendesign mit Standard
+export const SHOW = { extra: [], color: "#3f8f4f" };
 export const COLORS = ["#3f8f4f", "#0d9488", "#2563eb", "#9333ea", "#db2777", "#d97706", "#64748b"];
 export const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 // Object.is für verschachtelte Werte: Reihenfolge der Schlüssel zählt nicht
@@ -144,7 +141,7 @@ export function preview(ctx, draft, { live = null, area = null, house } = {}) {
     return { ...task, last, next, due: ctx.until(next) <= 0 };
   }).sort((a, b) => a.next.localeCompare(b.next));
   return {
-    id: live?.id, name: draft.name || ctx.t("newPlant"), area_id: area, area: hass.areas?.[area]?.name || null, species: draft.species, picture: draft.picture, show: draft.show, readings, battery,
+    id: live?.id, name: draft.name || ctx.t("newPlant"), area_id: area, area: hass.areas?.[area]?.name || null, species: draft.species, picture: draft.picture, show: { ...(draft.own.show || house.defaults.show), ...draft.show }, readings, battery,
     weak: battery.some((b) => b.value !== null && b.value < rules.battery.below), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks,
     dry: live?.dry || null, watered: live?.watered || null, fertilized: live?.fertilized || null,
   };

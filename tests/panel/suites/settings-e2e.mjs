@@ -17,9 +17,15 @@ for (const mobile of devices) {
   const start = async (name) => { await frame.locator(".pb-tile", { hasText: name }).locator('[data-key="settings"]').click(); await dialog.locator(".pb-idcard").waitFor(); };
   const fits = async (what) => { check(`${what}: nichts ragt hinaus`, !(await overflow(frame)), await overflow(frame)); check(`${what}: gross genug`, !(await tooSmall(frame)), await tooSmall(frame)); };
 
+  await page.evaluate(() => { delete window.__server.plants[window.ID.monstera].own.show; window.__server.publish(); });
   await start("Monstera");
   const preview = dialog.locator(".pb-tile");
   await fits("Anzeige");
+  // Die Karte folgt dem Standard, bis man sie anpasst
+  const design = dialog.locator('[data-block="show"]');
+  check("Kartendesign: Standard in Worten", /Standard/.test(await design.textContent()) && /Ausführlich · Grosser Wert: Bodenfeuchte/.test(await design.textContent()) && (await design.getByRole("switch").count()) === 0);
+  await design.locator('[data-key="block:show"]').click();
+  await fits("Eigenes Kartendesign");
   await dialog.getByRole("radio", { name: "Kompakt" }).click();
   check("Vorschau folgt sofort", (await preview.getAttribute("class")).includes("pb-compact"));
   await dialog.getByRole("radio", { name: "Ausführlich" }).click();
@@ -39,8 +45,8 @@ for (const mobile of devices) {
   await dialog.locator('[data-key="area"]').selectOption("kueche");
   await page.screenshot({ path: `${outDir}settings-${mobile ? "mobile" : "desktop"}.png` });
   let sent = await save();
-  check("Gespeichert: Anzeige", sent.plant.show.hide.includes("humidity") && sent.plant.show.hide.includes("watered") && sent.plant.show.units === false && sent.plant.show.extra.join() === "binary_sensor.fenster");
-  check("Gespeichert: Reihenfolge", sent.plant.show.order.indexOf("illuminance") === 4, sent.plant.show.order.join());
+  check("Gespeichert: Anzeige", sent.plant.own.show.hide.includes("humidity") && sent.plant.own.show.hide.includes("watered") && sent.plant.own.show.units === false && sent.plant.show.extra.join() === "binary_sensor.fenster");
+  check("Gespeichert: Reihenfolge", sent.plant.own.show.order.indexOf("illuminance") === 4, sent.plant.own.show.order.join());
   check("Gespeichert: Name ohne Leerzeichen, Bereich, Ausgangsstand", sent.plant.name === "Monstera gross" && sent.area_id === "kueche" && sent.base.name === "Monstera <b>EG</b>" && !("area_id" in sent.plant));
 
   // Sensoren von verschiedenen Geräten, Akku frei wählbar, Grenzwerte getrennt darunter

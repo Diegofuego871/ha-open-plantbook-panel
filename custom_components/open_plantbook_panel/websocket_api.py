@@ -41,7 +41,7 @@ PUBLIC = ("reason", "reasons", "value", "limit", "metrics", "how", "from", "to",
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for command in (
-        ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_save_areas, ws_done, ws_find_waterings, ws_add_waterings, ws_undo, ws_save_house, ws_save_group, ws_delete_group,
+        ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_save_areas, ws_done, ws_find_waterings, ws_add_waterings, ws_undo, ws_save_house, ws_follow_design, ws_save_group, ws_delete_group,
         ws_preview, ws_test_plant, ws_test_target, ws_book_search, ws_book_species, ws_translate,
     ):
         websocket_api.async_register_command(hass, command)
@@ -271,6 +271,15 @@ def ws_undo(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
 async def ws_save_house(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
     if (manager := _manager(hass, connection, msg)) is not None:
         await _change(connection, msg, lambda: manager.settings.async_save_house(msg["house"], msg.get("base")))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/follow_design", vol.Required("plant_ids"): vol.All([str], vol.Length(min=1), vol.Unique())})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_follow_design(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """Den Standard auf diese Karten anwenden: ihr eigenes Design fällt weg."""
+    if (manager := _manager(hass, connection, msg)) is not None:
+        await _change(connection, msg, lambda: manager.settings.async_follow_design(msg["plant_ids"]))
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/save_group", vol.Required("group"): GROUP, vol.Optional("base"): GROUP})

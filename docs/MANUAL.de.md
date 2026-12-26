@@ -55,6 +55,18 @@ Für jede Pflanze einstellbar, mit Vorschau: ausführlich oder kompakt, Bild, la
 
 **Kompakt** zeigt für den grossen Wert einen Balken mit beiden Grenzen und den Abstand in Worten, zum Beispiel "noch 8 % · Giessen in etwa 3 Tagen". Im letzten Zehntel des guten Bereichs wird er gelb, darunter orange.
 
+### Standard für alle Karten
+
+![Standard für das Kartendesign mit Vorschau](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/cards-de.jpg)
+
+Das Zahnrad oben im Panel, Reiter "Karten", legt das Design für alle Karten fest. Jede Karte folgt ihm oder hat ein eigenes:
+
+- **Folgt dem Standard:** Eine Änderung gilt, sobald du speicherst. Neue Pflanzen folgen immer.
+- **Eigenes Design:** In den Einstellungen der Pflanze unter "Anzeige" mit "Anpassen". "Auf Standard" verwirft es.
+- **"Standard auf alle anwenden":** verwirft jedes eigene Design auf einmal, nach einer Rückfrage.
+
+Farbe und Zusatzwerte gehören immer zur einzelnen Pflanze. Karten im Dashboard mit eigener Anzeige bleiben, wie sie sind.
+
 ## Reihenfolge
 
 Der Knopf mit den Pfeilen oben im Panel schaltet das Ordnen ein. Am Griff verschiebst du Pflanzen innerhalb ihres Bereichs und ganze Bereiche, mit dem Finger, der Maus oder den Pfeiltasten. Die Bereiche von Home Assistant bleiben, wie sie sind.
@@ -118,7 +130,7 @@ Jeder neue Messwert ändert die Zahl sofort, gelernt wird jede Stunde. Schlägt 
 
 ## Mitteilungen
 
-Das Zahnrad oben im Panel öffnet, was fürs ganze Haus gilt: Empfänger, Standard, Zeiten und Allgemein. "Standard" ist in "Empfänger", "Was", "Wiederholen" und "Text" aufgeteilt. Dort steht "Ab Werk" oder "Geändert", "Zurücksetzen" holt die Werte ab Werk zurück. "Speichern" lässt das Fenster offen.
+Das Zahnrad oben im Panel öffnet, was fürs ganze Haus gilt: Empfänger, Meldungen, Zeiten, Karten und Allgemein. "Meldungen" enthält die Standardwerte und ist in "Empfänger", "Was", "Wiederholen" und "Text" aufgeteilt. Dort steht "Ab Werk" oder "Geändert", "Zurücksetzen" holt die Werte ab Werk zurück. "Speichern" lässt das Fenster offen.
 
 Jede Pflanze übernimmt den Standard oder hat eigene Werte. Auch dort steht, was gilt; "Auf Standard" setzt zurück.
 
@@ -146,6 +158,10 @@ Unter "Mitteilungen" hat jede Pflanze einen Schalter je Messwert, dazu für schw
 ### Zeiten je Person
 
 Unter "Zeiten" stehen der Standard für alle und jede Person, der ein Telefon mit der Home Assistant App gehört. Antippen öffnet die Zeiten, "Speichern" gilt sofort und führt zurück zur Liste. "Wie Standard" verwirft die eigenen Zeiten.
+
+![Zeiten: Standard und Personen](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/times-de.jpg)
+
+Der Strahl ist der Tag von 0 bis 24 Uhr: Jede Glocke ist eine Meldung, dunkel mit Mond ist die Ruhezeit. Eine graue Glocke liegt in der Ruhezeit, ihre Meldung kommt erst danach. Personen ohne eigene Zeiten haben keinen Strahl, für sie gilt der oberste.
 
 - **Zu festen Zeiten:** ab Werk 09:00 und 18:00, bis zu zwölf Uhrzeiten. Kälte und Hitze warten auf Wunsch nicht darauf. Gesendet wird innert einer Minute.
 - **Sofort:** Jede Meldung kommt, sobald sie fällig ist.

@@ -51,12 +51,12 @@ Pflanze   id, Name, Bereich, Art (pid), Bild {Quelle, Adresse, Ausschnitt}
           sensors {Messwert: Entität}      je Messwert frei wählbar, auch aus verschiedenen Geräten
           battery [Entität]                mehrere möglich, der schwächste zählt
           limits {Messwert: min, max, Herkunft}
-          show {Darstellung, Reihenfolge, Ausgeblendetes, grosser Wert, Akku, Zusatzwerte, Knopf, Farbe}
-          own {recipients?, rules?, repeat?, text?}      nur was vom Standard abweicht
+          show {Zusatzwerte, Farbe}        immer je Pflanze
+          own {recipients?, rules?, repeat?, text?, show?}      nur was vom Standard abweicht
           tasks [{Art, alle N Tage, zuletzt}]
           watered, fertilized
 Gruppe    id, Name, Telefone
-Haus      Standardwerte (recipients, rules, repeat, text), Zeiten {Uhrzeiten, Ruhezeit, Sammelmeldung}, "Später erinnern"
+Haus      Standardwerte (recipients, rules, repeat, text, show), Zeiten {Uhrzeiten, Ruhezeit, Sammelmeldung}, "Später erinnern"
           people {Benutzer: eigene Zeiten}, general {übersetzen, welche KI, Sprache}
 Meldung   je Pflanze und Grund: Zustand, seit wann; gemeldet am und Anzahl je Empfänger. Dazu, was auf welchem Telefon steht
 ```
@@ -69,7 +69,9 @@ Meldung   je Pflanze und Grund: Zustand, seit wann; gemeldet am und Anzahl je Em
 
 ### Vererbung
 
-Standardwerte gelten für das Haus, eine Pflanze übersteuert blockweise: Empfänger, Erinnerung, Text. Beim Anpassen wird der Standard kopiert. Spätere Änderungen am Standard erreichen diese Pflanze dann nicht mehr. Regeln gelten feiner, je Messwert: Gespeichert wird nur, was abweicht, der Rest folgt weiter dem Standard (Entscheid des Nutzers "Schalter je Messwert"). Darum steht an jedem Block "Standard" oder "Eigene Werte", mit "Auf Standard" zum Zurücksetzen, und unter "Standard" steht, welche Pflanzen abweichen.
+Standardwerte gelten für das Haus, eine Pflanze übersteuert blockweise: Empfänger, Erinnerung, Text, Kartendesign. Beim Anpassen wird der Standard kopiert. Spätere Änderungen am Standard erreichen diese Pflanze dann nicht mehr. Regeln gelten feiner, je Messwert: Gespeichert wird nur, was abweicht, der Rest folgt weiter dem Standard (Entscheid des Nutzers "Schalter je Messwert"). Darum steht an jedem Block "Standard" oder "Eigene Werte", mit "Auf Standard" zum Zurücksetzen, und unter "Standard" steht, welche Pflanzen abweichen.
+
+**Kartendesign** (Wunsch des Nutzers): "Standard auf alle anwenden" verwirft das eigene Design aller Pflanzen. Farbe und Zusatzwerte sind ausgenommen, denn sie unterscheiden die Karten und nennen bestimmte Entitäten. Bis 0.2.1 hatte jede Pflanze ihre ganze Anzeige für sich: Beim ersten Start wird die häufigste zum Standard, Abweichungen bleiben als eigenes Design. Der Speicher trägt seither Fassung 2. Eine ältere Version verweigert ihn, statt Pflanzen mit unbekannten Angaben als beschädigt fallen zu lassen.
 
 Uhrzeiten, Ruhezeit und Sammelmeldung gelten je Person, nicht je Pflanze (Entscheid des Nutzers): Eine Sammelmeldung über Pflanzen mit verschiedenen Zeiten wäre nicht möglich. Wem ein Telefon gehört, sagt die App-Registrierung. Notify-Gruppen und Telefone ohne eindeutigen Benutzer folgen dem Standard. "Später erinnern" gilt weiter für alle.
 

@@ -92,7 +92,8 @@ SPECIES = vol.Schema(
         vol.Optional("care", default=dict): vol.All({vol.All(str, vol.Length(max=40)): TEXT}, vol.Length(max=20)),
     }
 )
-SHOW = vol.Schema(
+# Kartendesign: Standard fürs Haus, je Pflanze übersteuerbar
+DESIGN = vol.Schema(
     {
         vol.Optional("layout", default="full"): vol.In(("full", "compact")),
         vol.Optional("image", default=True): bool,
@@ -104,12 +105,17 @@ SHOW = vol.Schema(
         vol.Optional("hide", default=lambda: ["soil_temperature", "co2"]): vol.All([vol.In(ORDER)], vol.Unique()),
         vol.Optional("battery", default="low"): vol.In(("low", "always", "icon", "never")),
         vol.Optional("water", default="due"): vol.In(("due", "always", "never")),
+    }
+)
+# Gehört immer zur einzelnen Pflanze: die Farbe unterscheidet die Karten, Zusatzwerte sind bestimmte Entitäten
+SHOW = vol.Schema(
+    {
         vol.Optional("extra", default=list): vol.All([ENTITY], vol.Length(max=10), vol.Unique()),
         vol.Optional("color", default="#3f8f4f"): COLOR,
     }
 )
 
-# ----- Mitteilungen: diese vier Blöcke gelten für das Haus. Je Pflanze lassen sie sich ganz ersetzen, die Regeln einzeln je Messwert -----
+# ----- Diese Blöcke, vier davon zu den Mitteilungen, gelten für das Haus. Je Pflanze lassen sie sich ganz ersetzen, die Regeln einzeln je Messwert -----
 
 RECIPIENTS = vol.Schema({vol.Optional("list", default=list): vol.All([TARGET], vol.Length(max=30), vol.Unique())})
 
@@ -138,7 +144,7 @@ REPEAT = vol.Schema(
 )
 # Leerer Text heisst: der Satz, der zum Problem passt
 SAID = vol.Schema({vol.Optional("parts", default=list): CONTENT, vol.Optional("image", default=True): bool})
-BLOCKS = {"recipients": RECIPIENTS, "rules": RULES, "repeat": REPEAT, "text": SAID}
+BLOCKS = {"recipients": RECIPIENTS, "rules": RULES, "repeat": REPEAT, "text": SAID, "show": DESIGN}
 DEFAULTS = vol.Schema({vol.Optional(key, default=lambda schema=schema: schema({})): schema for key, schema in BLOCKS.items()})
 # Eigene Regeln nennen nur, was vom Standard abweicht: alles andere folgt ihm weiter
 OWN = vol.Schema({vol.Optional(key): vol.Schema({vol.Optional(name): rule for name, rule in RULE.items()}) if key == "rules" else schema for key, schema in BLOCKS.items()})
@@ -215,6 +221,42 @@ def complete(plant: dict[str, Any]) -> dict[str, Any]:
     return {**plant, "limits": {**plant["limits"], **missing}}
 
 
+def split_design(data: dict[str, Any]) -> dict[str, Any]:
+    """
+    Bis zur ersten Fassung des Speichers hatte jede Pflanze ihre ganze Anzeige für sich. Das häufigste Design wird zum Standard, die anderen bleiben
+    als eigenes: So sieht nach dem Update jede Karte aus wie vorher. Beschädigtes bleibt unverändert und fällt danach beim Prüfen weg.
+    """
+    whole, designs = vol.Schema({**DESIGN.schema, **SHOW.schema}), {}
+    plants = dict(data.get("plants") or {})
+    for key, plant in plants.items():
+        try:
+            show = whole(plant.get("show", {}))
+        except (vol.Invalid, AttributeError):
+            continue
+        designs[key] = {name: value for name, value in show.items() if name not in SHOW.schema}
+        plants[key] = {**plant, "show": {name: value for name, value in show.items() if name in SHOW.schema}}
+    house = data.get("house")
+    if not designs or not isinstance(house, dict | None):
+        return {**data, "plants": plants}
+    found = list(designs.values())
+    standard = max(found, key=found.count)
+    for key, design in designs.items():
+        if design != standard:
+            plants[key] = {**plants[key], "own": {**plants[key].get("own", {}), "show": design}}
+    house = house or {}
+    return {**data, "plants": plants, "house": {**house, "defaults": {**house.get("defaults", {}), "show": standard}}}
+
+
+class SettingsStore(Store[dict[str, Any]]):
+    """Fassung 2: Eine ältere Version der Integration verweigert sie, statt Pflanzen mit unbekannten Angaben als beschädigt fallen zu lassen."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        super().__init__(hass, 2, STORE_SETTINGS)
+
+    async def _async_migrate_func(self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]) -> dict[str, Any]:
+        return split_design(old_data)
+
+
 class Conflict(Exception):
     """Inzwischen anderswo geändert."""
 
@@ -225,7 +267,7 @@ class Unknown(Exception):
 
 class Settings:
     def __init__(self, hass: HomeAssistant) -> None:
-        self._store: Store[dict[str, Any]] = Store(hass, 1, STORE_SETTINGS)
+        self._store = SettingsStore(hass)
         self._lock = asyncio.Lock()
         # Kennung -> Pflanze, dazu "slug": der feste Teil der Entity-IDs
         self.plants: dict[str, dict[str, Any]] = {}
@@ -336,6 +378,15 @@ class Settings:
                 raise Conflict
             await self._save(house=house)
 
+    async def async_follow_design(self, keys: list[str]) -> None:
+        """Das eigene Kartendesign dieser Pflanzen verwerfen: sie folgen wieder dem Standard."""
+        async with self._lock:
+            if set(keys) - set(self.plants):
+                raise Unknown
+            plants = {key: {**plant, "own": {name: block for name, block in plant["own"].items() if name != "show"}} if key in keys else plant for key, plant in self.plants.items()}
+            if plants != self.plants:
+                await self._save(plants=plants)
+
     async def async_save_group(self, group: dict[str, Any], base: dict[str, Any] | None = None) -> None:
         async with self._lock:
             known = next((item for item in self.groups if item["id"] == group["id"]), None)
@@ -375,4 +426,4 @@ class Settings:
 
 
 async def async_remove(hass: HomeAssistant) -> None:
-    await Store(hass, 1, STORE_SETTINGS).async_remove()
+    await SettingsStore(hass).async_remove()

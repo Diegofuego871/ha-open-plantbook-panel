@@ -188,7 +188,7 @@ class Manager:
             "area": area.name if area else None,
             "species": {**{name: value for name, value in species.items() if name != "limits"}, **({"translated": translated} if translated else {})} if species else None,
             "picture": plant["picture"],
-            "show": plant["show"],
+            "show": {**self.settings.effective(plant, "show"), **plant["show"]},
             "readings": tracker.readings.get(key, {}),
             "battery": tracker.batteries.get(key, []),
             "weak": "battery" in state["conditions"],

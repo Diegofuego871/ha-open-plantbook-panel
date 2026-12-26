@@ -1,7 +1,7 @@
 // Fenster einer Pflanze mit ihren Einstellungen, und der geführte Ablauf für eine neue (Entscheid "Schritt für Schritt").
 const V = new URL(import.meta.url).search;
-const [{ h, button, iconButton, field, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, { openSpecies }, parts, { pushPart, recipientsBlock, repeatBlock, rulesBlock }] = await Promise.all(["ui", "metrics", "tiles", "species", "parts", "push"].map((name) => import(`./${name}.js${V}`)));
-const { areaSelect, discard, displayPart, input, limitsPart, openPicture, photoButton, sensorsPart, slot, tasksPart, withPreview } = parts;
+const [{ h, button, iconButton, field, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, { openSpecies }, parts, { designBlock, pushPart, recipientsBlock, repeatBlock, rulesBlock }] = await Promise.all(["ui", "metrics", "tiles", "species", "parts", "push"].map((name) => import(`./${name}.js${V}`)));
+const { areaSelect, discard, input, limitsPart, openPicture, ownPart, photoButton, sensorsPart, slot, tasksPart, withPreview } = parts;
 
 // Der Entwurf ohne das, was nicht zur Pflanze gehört
 const plantOf = ({ area_id, ...plant }) => ({ ...plant, name: plant.name.trim() });
@@ -33,11 +33,11 @@ export async function openSettings(ctx, id, tab = "look") {
   const view = () => preview(ctx, p, { live: live(), area: p.area_id, house: ctx.data().house });
   const paint = () => {
     const now = view();
-    tile.update(now, p.show);
+    tile.update(now);
     paintFace(ctx, dialog, now, [t("settings"), now.area].filter(Boolean).join(" · "));
   };
   const panes = {
-    look: () => withPreview(t("preview"), [identity(ctx, p, paint), displayPart(ctx, view(), p.show, paint)], tile.el),
+    look: () => withPreview(t("preview"), [identity(ctx, p, paint), h("div", { class: "pb-gap" }), designBlock(ctx, p, view, paint), ownPart(ctx, p.show, paint)], tile.el),
     sensors: () => sensorsPart(ctx, choices, p, { changed: paint }),
     push: () => {
       const { body, side } = pushPart(ctx, choices, p, () => ({ plant: draftOf(ctx, p), area_id: p.area_id, plant_id: id }), paint);
@@ -101,7 +101,7 @@ export async function openAdd(ctx) {
   const tile = createTile(ctx, { preview: true });
   const paint = () => {
     const now = preview(ctx, p, { area: p.area_id, house: ctx.data().house });
-    tile.update(now, p.show);
+    tile.update(now);
     paintFace(ctx, dialog, now, t("add"));
   };
   const suggest = () => {

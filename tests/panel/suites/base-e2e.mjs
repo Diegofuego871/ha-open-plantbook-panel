@@ -49,7 +49,7 @@ for (const mobile of devices) {
   check("Erkanntes Giessen: ohne Rückfrage", (await ask.count()) === 0);
 
   // Kompakte Kachel: wie weit noch bis zum Giessen
-  await page.evaluate(() => { window.__server.plants[window.ID.monstera].show.layout = "compact"; window.__server.publish(); });
+  await page.evaluate(() => { window.__server.plants[window.ID.monstera].own.show = { ...window.__server.house.defaults.show, layout: "compact" }; window.__server.publish(); });
   const far = async (value) => { await page.evaluate((v) => window.__server.set("sensor.topf_1_feuchte", v), value); return [(await monstera.locator(".pb-far").textContent()).replace(/\u00a0/g, " "), await monstera.locator(".pb-lead2").getAttribute("class")]; };
   const [dry, near, fine, wet] = [await far(14), await far(23), await far(28), await far(65)];
   check("Abstand in Worten", dry[0] === "6 % unter der Grenze" && near[0] === "noch 3 % · Giessen in etwa 1 Tag" && fine[0] === "noch 8 % · Giessen in etwa 3 Tagen" && wet[0] === "5 % über der Grenze", JSON.stringify([dry, near, fine, wet]));

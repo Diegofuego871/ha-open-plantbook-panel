@@ -6,7 +6,7 @@ import pytest
 import voluptuous as vol
 from homeassistant.core import HomeAssistant
 
-from custom_components.open_plantbook_panel.settings import GROUP, HOUSE, PLANT, Conflict, Settings, Unknown
+from custom_components.open_plantbook_panel.settings import DESIGN, GROUP, HOUSE, PLANT, Conflict, Settings, Unknown
 
 from .common import Garden
 
@@ -24,12 +24,14 @@ def test_invalid_input_is_refused(bad: dict) -> None:
 
 def test_defaults_are_never_shared() -> None:
     first, second = PLANT({"name": "a"}), PLANT({"name": "b"})
-    first["show"]["hide"].append("moisture")
+    first["show"]["extra"].append("light.x")
     first["picture"]["pos"][0] = 1
-    assert "moisture" not in second["show"]["hide"] and second["picture"]["pos"] == [50, 50] and second["picture"]["zoom"] == 1
+    assert second["show"]["extra"] == [] and second["picture"]["pos"] == [50, 50] and second["picture"]["zoom"] == 1
     one, two = HOUSE({}), HOUSE({})
     one["defaults"]["rules"]["moisture"]["low"] = False
     one["times"]["at"].append("12:00")
+    one["defaults"]["show"]["hide"].append("moisture")
+    assert "moisture" not in two["defaults"]["show"]["hide"]
     assert two["defaults"]["rules"]["moisture"]["low"] is True and len(HOUSE({})["times"]["at"]) == 2
 
 
@@ -72,3 +74,35 @@ async def test_one_damaged_entry_does_not_take_the_rest_along(hass: HomeAssistan
     await settings.async_load()
     assert list(settings.plants) == [good] and settings.slugs == {good: "monstera"} and settings.groups == []
     assert settings.house == HOUSE({})
+
+
+async def test_a_card_follows_the_standard_design_or_has_its_own(garden: Garden) -> None:
+    settings, manager = garden.manager.settings, garden.manager
+    follows = await garden.plant(show={"color": "#112233", "extra": ["light.lampe"]})
+    own = await garden.plant("Eigen", own={"show": {"layout": "compact", "units": False}, "repeat": {"on": False}})
+    await settings.async_save_house(HOUSE({"defaults": {"show": {"ring": "temperature", "bars": 1}}}), settings.house)
+    shown = manager.view(follows)["show"]
+    assert shown == {**DESIGN({"ring": "temperature", "bars": 1}), "color": "#112233", "extra": ["light.lampe"]}
+    assert manager.view(own)["show"]["ring"] == "moisture" and manager.view(own)["show"]["layout"] == "compact"
+
+    # Auf alle anwenden: nur das Design fällt weg, sonst nichts Eigenes
+    await settings.async_follow_design([follows, own])
+    assert manager.view(own)["show"]["ring"] == "temperature" and list(settings.plants[own]["own"]) == ["repeat"]
+    with pytest.raises(Unknown):
+        await settings.async_follow_design(["0" * 32])
+
+
+async def test_after_the_update_every_card_looks_as_before(hass: HomeAssistant, hass_storage) -> None:
+    keys = [letter * 32 for letter in "abcd"]
+    shows = [{"color": "#111111"}, {"layout": "compact", "color": "#222222"}, {"layout": "compact", "extra": ["light.lampe"]}, {"layout": "kaputt"}]
+    hass_storage["open_plantbook_panel.settings"] = {"version": 1, "data": {
+        "plants": {key: {"name": key[0], "show": show, "own": {"repeat": {"on": False}}} for key, show in zip(keys, shows, strict=True)}, "house": {"times": {"at": ["08:00"]}, "defaults": {"repeat": {"times": 5}}},
+    }}
+    settings = Settings(hass)
+    await settings.async_load()
+    assert list(settings.plants) == keys[:3], "Beschädigtes fällt weg wie bisher"
+    assert settings.house["defaults"]["show"] == DESIGN({"layout": "compact"}), "das häufigste"
+    assert settings.house["times"]["at"] == ["08:00"] and settings.house["defaults"]["repeat"]["times"] == 5
+    assert [settings.effective(plant, "show")["layout"] for plant in settings.plants.values()] == ["full", "compact", "compact"]
+    assert [sorted(plant["own"]) for plant in settings.plants.values()] == [["repeat", "show"], ["repeat"], ["repeat"]]
+    assert settings.plants[keys[0]]["show"] == {"color": "#111111", "extra": []} and settings.plants[keys[2]]["show"]["extra"] == ["light.lampe"]

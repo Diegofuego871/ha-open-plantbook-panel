@@ -31,21 +31,23 @@ const NOTIFY = [
 ];
 
 const DEF = { moisture: [20, 60], conductivity: [350, 2000], soil_temperature: [12, 30], temperature: [15, 30], humidity: [40, 80], illuminance: [1000, 30000], co2: [400, 1500] };
+const DESIGN = { layout: "full", image: true, latin: true, units: true, bars: 2, ring: "moisture", order: [...Object.keys(DEF), "watered", "due"], hide: ["soil_temperature", "co2"], battery: "low", water: "due" };
 const rule = (low, high, hours) => ({ low, high, hours });
 const HOUSE = {
   defaults: {
     recipients: { list: [] },
     rules: { moisture: rule(true, true, 2), conductivity: rule(true, false, 24), soil_temperature: rule(false, false, 6), temperature: rule(true, true, 1), humidity: rule(false, false, 24), illuminance: rule(false, false, 48), co2: rule(false, false, 6), battery: { on: true, below: 15 }, lost: { on: true, hours: 12 }, ...Object.fromEntries(["water", "feed", "repot", "cut", "own"].map((kind) => [`task_${kind}`, { on: true }])) },
-    repeat: { on: true, hours: 24, times: 3 }, text: { parts: [], image: true },
+    repeat: { on: true, hours: 24, times: 3 }, text: { parts: [], image: true }, show: DESIGN,
   },
   times: { at: ["09:00", "18:00"], urgent: true, quiet: true, quiet_from: "21:30", quiet_to: "07:30", bundle: true, snooze: 3 },
   people: {}, general: { translate: false, entity: "", lang: "de" },
 };
 const AI = [{ id: "ai_task.beispiel", name: "Beispiel <b>KI</b>" }];
-const SHOW = { layout: "full", image: true, latin: true, units: true, bars: 2, ring: "moisture", order: [...Object.keys(DEF), "watered", "due"], hide: ["soil_temperature", "co2"], battery: "low", water: "due", extra: [], color: "#3f8f4f" };
+// show: Farbe und Zusatzwerte; nennt es auch Kartendesign, hat die Pflanze ein eigenes
 const plant = (name, more = {}) => {
+  const { color = "#3f8f4f", extra = [], ...design } = more.show || {};
   const sensors = more.sensors || {};
-  return { name, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, battery: [], own: {}, tasks: [], detect: true, detect_points: 10, detect_confirm: 3, ...more, sensors, limits: { ...Object.fromEntries(Object.keys(sensors).map((k) => [k, [...DEF[k]]])), ...more.limits }, show: { ...structuredClone(SHOW), ...more.show } };
+  return { name, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, battery: [], own: {}, tasks: [], detect: true, detect_points: 10, detect_confirm: 3, ...more, sensors, limits: { ...Object.fromEntries(Object.keys(sensors).map((k) => [k, [...DEF[k]]])), ...more.limits }, show: { color, extra }, own: { ...more.own, ...(Object.keys(design).length && { show: { ...structuredClone(DESIGN), ...design } }) } };
 };
 const species = (latin, common) => ({ pid: "", latin, common, image: "", image_source: "", image_license: "", limits: {}, care: {} });
 const BOOK = Object.fromEntries([["monstera erfunden", "Monstera erfunden", "Fensterblatt", [15, 55]], ["monstera klein", "Monstera klein", "", [25, 65]], ["pilea erfunden", "Pilea <b>erfunden</b>", "Ufopflanze", [18, 50]]].map(([pid, latin, common, moisture]) => [pid, {
@@ -152,7 +154,7 @@ export class House {
     const done = this.done[id] || {};
     const tasks = p.tasks.map((x) => { const last = done.tasks?.[x.id] || ago(0); const next = new Date(Date.parse(last) + x.every * DAY).toISOString(); return { ...x, last, next, due: Date.parse(next) <= Date.now() }; }).sort((a, b) => a.next.localeCompare(b.next));
     return structuredClone({
-      id, name: p.name, area_id: this.seats[id], area: AREAS[this.seats[id]]?.name || null, species: p.species && { ...Object.fromEntries(Object.entries(p.species).filter(([k]) => k !== "limits")), ...(this.translated(p.species) && { translated: this.translated(p.species) }) }, picture: p.picture, show: p.show, readings, battery,
+      id, name: p.name, area_id: this.seats[id], area: AREAS[this.seats[id]]?.name || null, species: p.species && { ...Object.fromEntries(Object.entries(p.species).filter(([k]) => k !== "limits")), ...(this.translated(p.species) && { translated: this.translated(p.species) }) }, picture: p.picture, show: { ...(p.own.show || this.house.defaults.show), ...p.show }, readings, battery,
       weak: battery.some((b) => b.value !== null && b.value < 15), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks, watered: done.watered || null, fertilized: done.fertilized || null, soaked: this.soaked?.[id] || null, dry: this.dryOf(id, readings.moisture),
     });
   }
@@ -213,6 +215,7 @@ export class House {
     const own = {
       choices: () => ({ sensors: SENSORS, notify: params.get("phones") === "0" ? [] : NOTIFY, ai: params.get("ai") === "0" ? [] : AI, factory: structuredClone(HOUSE) }),
       save_house: () => { if (this.foreign) { this.foreign = false; throw { code: "conflict" }; } this.house = structuredClone(msg.house); if (this.house.general.translate) setTimeout(() => this.translate(), 300); },
+      follow_design: () => { for (const id of msg.plant_ids) delete this.plants[id].own.show; },
       translate: () => { this.translate(); },
       save_group: () => { this.groups = [...this.groups.filter((g) => g.id !== msg.group.id), structuredClone(msg.group)]; return { id: msg.group.id }; },
       delete_group: () => {
@@ -276,7 +279,7 @@ export class House {
     const result = own[name]();
     // Bei Gruppen und Standardwerten kommt der neue Stand erst nach der Antwort, wie es in Home Assistant vorkommt
     if (/_(house|group)$/.test(name)) setTimeout(() => this.publish(), 150);
-    else if (/^(add|save|remove|done|undo)/.test(name)) this.publish();
+    else if (/^(add|save|remove|done|undo|follow)/.test(name)) this.publish();
     return result;
   }
 

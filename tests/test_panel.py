@@ -113,7 +113,7 @@ def _node(code: str) -> object:
 
 
 def test_panel_and_server_share_the_same_facts() -> None:
-    """Messwerte, Grenzwerte ab Werk, Anzeige ab Werk und Aufgaben stehen im Panel und im Server: sie dürfen nicht auseinanderlaufen."""
+    """Messwerte, Grenzwerte ab Werk, Anzeige einer neuen Pflanze und Aufgaben stehen im Panel und im Server: sie dürfen nicht auseinanderlaufen."""
     url = (PANEL / "metrics.js").as_uri()
     found = _node(f'const m = await import("{url}"); console.log(JSON.stringify([m.METRICS, m.SHOW, Object.keys(m.TASKS)]))')
     metrics, show, tasks = found
