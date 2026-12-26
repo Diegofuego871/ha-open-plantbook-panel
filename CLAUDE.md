@@ -39,7 +39,7 @@ Verbindliche Vorlage für Aussehen, Bedienung, Aufbau, Tests und CI: [ha-vzug-pa
 - Nach "main" darf ohne Rückfrage gepusht werden (Entscheid des Nutzers, 2026-12-26), aber nur mit bestandenen Prüfungen und nie mit Force.
 - Kein Pull Request, kein Tag und kein Release ohne ausdrücklichen Auftrag.
 - Fertige Arbeit immer nach "main" pushen. Gibt es für die Version im Manifest schon einen Tag, vorher die Version um 1 erhöhen (neue Funktionen: mittlere Stelle, nur Korrekturen: letzte Stelle), auch in beiden CHANGELOG. Tag und Release legt der Nutzer danach selbst an, immer als normales Release, nie als Vorabversion, ausser er sagt es anders (Entscheid des Nutzers, 2026-12-26).
-- Nach jedem Push nach "main" unaufgefordert die Release Notes seit dem letzten Tag geben (Entscheid des Nutzers, 2026-12-26).
+- Nach jedem Push nach "main" unaufgefordert die Release Notes seit dem letzten Tag geben, immer auf Englisch (Entscheid des Nutzers, 2026-12-26).
 
 ## Prüfen
 
