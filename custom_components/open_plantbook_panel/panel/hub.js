@@ -173,7 +173,8 @@ export async function openHub(ctx, tab = "people", onDone = null) {
       throw err;
     }
     toast(root, t("saved"));
-    if (onDone) return void dialog.close();
+    // Was inzwischen geändert wurde, fehlt noch auf dem Server: dann offen bleiben
+    if (onDone && same(house, before)) return void dialog.close();
     // Offen bleiben: wer hier speichert, ist oft noch nicht fertig (Rückmeldung des Nutzers)
     refreshCare();
   }) });

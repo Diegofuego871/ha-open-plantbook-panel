@@ -165,6 +165,25 @@ for (const mobile of devices) {
   check("Konflikt: Fenster bleibt offen", await dialog.isVisible());
   check("Zweites Speichern gilt", (await save()).plant.name === "Feige");
 
+  // Während des Speicherns weiter geändert: Das Fenster bleibt offen, und das nächste Speichern sendet den Rest
+  await start("Feige");
+  const area = dialog.locator('[data-key="area"]');
+  const home = await area.inputValue();
+  const known = (await calls(page, "save_plant")).length;
+  await page.evaluate(() => { window.__server.slow = 400; });
+  await dialog.locator('[data-key="name"]').fill("Feige eins");
+  await area.selectOption(home === "kueche" ? "" : "kueche");
+  await dialog.locator('[data-key="save"]').click();
+  await dialog.locator('[data-key="name"]').fill("Feige zwei");
+  await area.selectOption(home);
+  await page.waitForFunction(() => !document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel").shadowRoot.querySelector('[data-key="save"]:disabled'));
+  const stays = await dialog.isVisible();
+  if (stays) await save();
+  await page.evaluate(() => { window.__server.slow = 0; });
+  const [one, two] = (await calls(page, "save_plant")).slice(known);
+  // Der Server vergleicht den Ausgangsstand: Er muss genau das zuvor Gesendete sein, sonst meldet er einen Konflikt
+  check("Änderung während des Speicherns bleibt und wird danach gesendet", stays && one.plant.name === "Feige eins" && two.plant.name === "Feige zwei" && two.area_id === (home || null) && JSON.stringify(two.base) === JSON.stringify(one.plant), JSON.stringify([stays, two]));
+
   // Schliessen mit Änderungen fragt nach
   await start("Feige");
   await dialog.locator('[data-key="name"]').fill("");

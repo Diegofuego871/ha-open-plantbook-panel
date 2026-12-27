@@ -264,9 +264,9 @@ for (const mobile of devices) {
   const quick = await open(browser, { mobile });
   await quick.page.evaluate(() => { window.__server.slow = 600; });
   await quick.frame.locator('[data-key="hub"]').click();
-  const hub = quick.frame.getByRole("dialog");
-  await hub.getByRole("tab", { name: "Meldungen" }).click();
-  await hub.getByRole("tab", { name: "Wiederholen", exact: true }).last().click();
+  const hub = quick.frame.getByRole("dialog").last();
+  const repeats = async () => { await hub.getByRole("tab", { name: "Meldungen" }).click(); await hub.getByRole("tab", { name: "Wiederholen", exact: true }).last().click(); };
+  await repeats();
   const times = hub.locator('[data-key="repeat:times"]');
   const change = async (value) => { await times.fill(value); await times.blur(); };
   const saved = (value) => quick.page.waitForFunction((n) => window.__server.house.defaults.repeat.times === n, value, { timeout: 5000 }).then(() => true, () => false);
@@ -277,6 +277,22 @@ for (const mobile of devices) {
   await quick.frame.locator(".pb-toast", { hasText: "Gespeichert" }).waitFor();
   await hub.locator('[data-key="save"]').click();
   check("Änderung während des Speicherns geht nicht verloren", await saved(7), await times.inputValue());
+  // Aus dem Fenster einer Pflanze geöffnet führt "Speichern" dorthin zurück, aber erst, wenn alles gespeichert ist
+  const idle = () => quick.page.waitForFunction(() => !document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel").shadowRoot.querySelector('[data-key="save"]:disabled'));
+  const windows = () => quick.frame.getByRole("dialog").count();
+  await idle();
+  await hub.locator('[data-key="close"]').click();
+  await quick.frame.locator('.pb-tile [data-key="settings"]').first().click();
+  await hub.locator('[data-tab="push"]').click();
+  await hub.locator('[data-key="times"]').click();
+  await repeats();
+  await change("4");
+  await hub.locator('[data-key="save"]').click();
+  await change("6");
+  await idle();
+  const stays = await windows();
+  if (stays === 2) await hub.locator('[data-key="save"]').click();
+  check("Aus dem Fenster einer Pflanze: offen bis alles gespeichert ist, dann zurück", stays === 2 && await saved(6) && (await idle(), await windows()) === 1, String(stays));
   await quick.ctx.close();
 
   // Ohne Telefon: erklärt, was fehlt. Andere Benutzer sehen nichts davon

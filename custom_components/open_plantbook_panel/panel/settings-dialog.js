@@ -25,9 +25,8 @@ export async function openSettings(ctx, id, tab = "look") {
   if (!live()) return null;
   const choices = await ctx.call("choices");
   let base = structuredClone(live().options);
-  const area = live().area_id;
-  const p = { ...structuredClone(base), area_id: area };
-  const before = structuredClone(p);
+  const p = { ...structuredClone(base), area_id: live().area_id };
+  let before = structuredClone(p);
   const pane = h("div", { class: "pb-pane" });
   const tile = createTile(ctx, { preview: true });
   const view = () => preview(ctx, p, { live: live(), area: p.area_id, house: ctx.data().house });
@@ -57,14 +56,21 @@ export async function openSettings(ctx, id, tab = "look") {
   const save = button(t("save"), { iconName: "check", primary: true, "data-key": "save", onclick: () => {
     if (!p.name.trim()) return void toast(root, t("needName"), true);
     return ctx.busy(save, async () => {
+      const sent = structuredClone(p);
       try {
-        await ctx.call("save_plant", { plant_id: id, plant: plantOf(p), base, ...(p.area_id !== area && { area_id: p.area_id }) });
+        await ctx.call("save_plant", { plant_id: id, plant: plantOf(sent), base, ...(sent.area_id !== before.area_id && { area_id: sent.area_id }) });
       } catch (err) {
         // Der Hinweis sagt es: nochmals speichern überschreibt
         if (err?.code === "conflict") base = structuredClone(live().options);
         throw err;
       }
-      dialog.close();
+      if (same(p, sent)) {
+        dialog.close();
+      } else {
+        // Was inzwischen geändert wurde, fehlt noch auf dem Server: offen bleiben und vom Gesendeten ausgehen
+        base = plantOf(sent);
+        before = sent;
+      }
       toast(root, t("saved"));
     });
   } });
