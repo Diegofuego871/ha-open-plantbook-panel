@@ -28,6 +28,8 @@ def _stamp(value: Any) -> str:
         raise vol.Invalid("invalid time")
     return value
 
+# Diese Einträge hat ein Mensch gemacht oder bestätigt. Was der Sensor erkannte, beweist nicht, dass er recht hatte; über "entity" giesst oft eine Automation
+HUMAN = ("panel", "message", "todo", "history")
 
 ENTRY = vol.Schema(
     {

@@ -19,6 +19,7 @@ from .notifier import Notifier
 from .pictures import async_tidy
 from .settings import Settings
 from .state import States
+from .threshold import Thresholds
 from .tracker import Tracker
 from .translate import Translator
 
@@ -34,6 +35,8 @@ class Manager:
         self.notifier = Notifier(hass, self.settings, self.states, self.tracker, self.log, lambda key: area.name if (area := self.area(key)) else None)
         self.translator = Translator(hass, self.settings, self.async_changed)
         self.forecast = Forecast(hass, self.settings, self.log, self.async_changed)
+        self.thresholds = Thresholds(hass, self.settings, self.log)
+        self.tracker.threshold = self.thresholds.of
         self._panels: set[Callable[[dict[str, Any]], None]] = hass.data.setdefault(DATA_PANELS, set())
         self._unsubs: list[CALLBACK_TYPE] = []
         self._scheduled = False
@@ -49,6 +52,7 @@ class Manager:
         self.notifier.async_start()
         self.tracker.async_start()
         self.forecast.async_start()
+        self.thresholds.async_start()
         # Vorher sind die KI-Aufgaben noch nicht geladen
         self._unsubs.append(async_at_started(self.hass, self._on_started))
         await self.async_tidy_pictures()
@@ -63,6 +67,7 @@ class Manager:
         self._unsubs = []
         await self.translator.async_stop()
         self.forecast.async_stop()
+        self.thresholds.async_stop()
         self.tracker.async_stop()
         await self.notifier.async_stop()
         if loaded:
@@ -167,6 +172,7 @@ class Manager:
         async_dispatcher_send(self.hass, SIGNAL_SYNC)
         self.translator.async_wake()
         self.forecast.async_wake()
+        self.thresholds.async_wake()
         self.async_changed()
 
     @callback

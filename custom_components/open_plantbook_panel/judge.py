@@ -77,11 +77,11 @@ class Soak:
         self.data.update(samples=[], rise=None)
 
     def feed(
-        self, now: datetime, value: float, limits: list[float], points: float, last_watered: datetime | None, reported: datetime, confirm: int, *, sudden: bool = True
+        self, now: datetime, value: float, limits: list[float], points: float, last_watered: datetime | None, reported: datetime, confirm: int, *, sudden: bool = True, small: float = SOAK_SMALL
     ) -> dict[str, float] | None:
         """
         Neuer Wert oder Takt. `reported`: wann der Sensor zuletzt gemeldet hat, auch mit demselben Wert; `confirm`: so viele Meldungen braucht es.
-        `sudden`: auch kurze Sprünge zählen, das geht nur mit einzelnen Werten. Liefert {"from", "to", "count"}, sobald ein Anstieg sicher ist.
+        `small`: so viel genügt, wenn der Wert dabei aus "zu trocken" herauskommt. `sudden`: auch kurze Sprünge zählen, das geht nur mit einzelnen Werten. Liefert {"from", "to", "count"}, sobald ein Anstieg sicher ist.
         """
         samples: list[list[Any]] = self.data["samples"]
         if samples and value <= SOAK_AIR and samples[-1][1] - value >= SOAK_SMALL:
@@ -96,8 +96,8 @@ class Soak:
             self.data.update(samples=samples[-1:], rise=None)
             return None
         hold = SOAK_HOLD
-        if (low := self._risen_from([item[1] for item in samples], limits, points)) is None and sudden:
-            low, hold = self._jumped_from(samples, now, points), SOAK_STAY
+        if (low := self._risen_from([item[1] for item in samples], limits, points, small)) is None and sudden:
+            low, hold = self._jumped_from(samples, now, points, small), SOAK_STAY
         if low is None:
             self.data["rise"] = None
             return None
@@ -125,10 +125,10 @@ class Soak:
             samples.pop(0)
 
     @staticmethod
-    def _risen_from(values: list[float], limits: list[float], points: float) -> float | None:
+    def _risen_from(values: list[float], limits: list[float], points: float, small: float) -> float | None:
         """Der tiefste Wert, wenn der letzte deutlich darüber liegt."""
         value, low = values[-1], min(values)
-        if not (value - low >= points or (value - low >= SOAK_SMALL and low < limits[0] and value >= limits[0] + slack("moisture", limits))):
+        if not (value - low >= points or (value - low >= small and low < limits[0] and value >= limits[0] + slack("moisture", limits))):
             return None
         return low if Soak._higher(values[: values.index(low) + 1], low, value, points) else None
 
@@ -142,10 +142,10 @@ class Soak:
         return before - low < SOAK_SMALL or value - before >= points
 
     @staticmethod
-    def _jumped_from(samples: list[list[Any]], now: datetime, points: float) -> float | None:
+    def _jumped_from(samples: list[list[Any]], now: datetime, points: float, small: float) -> float | None:
         """Der Stand vor einem plötzlichen Sprung, wenn seither jeder Wert darüber blieb."""
         at, values = [datetime.fromisoformat(item[0]) for item in samples], [item[1] for item in samples]
-        jump, keep = max(SOAK_SMALL, SOAK_JUMP * points), max(SOAK_KEEP_MIN, SOAK_KEEP * points)
+        jump, keep = max(small, SOAK_JUMP * points), max(SOAK_KEEP_MIN, SOAK_KEEP * points)
         for i in range(len(samples) - 1, 0, -1):
             if now - at[i] > SOAK_SILENT + SOAK_STAY:
                 break

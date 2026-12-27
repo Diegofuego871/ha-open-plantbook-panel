@@ -2,6 +2,18 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.8.0] - 2026-12-27
+
+### Added
+
+- Each plant learns from its history which rise counts as watering. "Automatic" is the default, and "Sensors" shows what was learned. You can still set your own value. On four real pots the detection now finds 61 instead of 54 waterings.
+- The round icon of a message is now the picture of the plant, for your own photos the part you chose. Without a picture it is a seedling on the colour of the plant. Combined messages and the test of a phone show the first picture there is.
+
+### Notes
+
+- Plants with the previous threshold of 10 points become automatic. Other values stay as you set them.
+- Going back to an older version needs a backup: it cannot read the settings of this version.
+
 ## [0.7.3] - 2026-12-27
 
 ### Changed

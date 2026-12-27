@@ -12,7 +12,7 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.util import dt as dt_util
 
 from .const import BRIDGE, METRICS, SIDES, TICK
-from .judge import Soak, judge, soil_is_wet
+from .judge import SOAK_SMALL, Soak, judge, soil_is_wet
 from .log import Log
 from .readings import device_reported, is_stale, number
 from .settings import Settings
@@ -41,6 +41,8 @@ class Tracker:
         self.batteries: dict[str, list[dict[str, Any]]] = {}
         # Nach jeder Beurteilung und jeder Erledigung; die Mitteilungen hören hier zu
         self.on_judged: Callable[[str, datetime], None] = lambda key, now: None
+        # Ab wie vielen Punkten Anstieg es Giessen ist; der Verwalter setzt hier das Gelernte ein (threshold.py)
+        self.threshold: Callable[[dict[str, Any]], tuple[int, int]] = lambda plant: (plant["detect_points"], SOAK_SMALL)
         self._unsubs: list[CALLBACK_TYPE] = []
         self._unsub_states: CALLBACK_TYPE | None = None
         self._started = dt_util.utcnow()
@@ -170,7 +172,8 @@ class Tracker:
         if idle:
             return
         if reading["value"] is not None and "moisture" not in state["gone"] and (source := self.hass.states.get(reading["entity"])):
-            found = soak.feed(now, reading["value"], plant["limits"]["moisture"], plant["detect_points"], parse(state["watered"]), source.last_reported, plant["detect_confirm"])
+            points, small = self.threshold(plant)
+            found = soak.feed(now, reading["value"], plant["limits"]["moisture"], points, parse(state["watered"]), source.last_reported, plant["detect_confirm"], small=small)
             if found:
                 self.async_done(key, "water", how="sensor", **found)
 

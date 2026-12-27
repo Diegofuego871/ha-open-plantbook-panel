@@ -47,7 +47,7 @@
 ## Ehrliche Grenzen
 
 - Geprüft in einem echten Home Assistant mit nachgestellten Sensoren und einem nachgestellten Telefon. Wie sich Bilder und Knöpfe auf einem echten iPhone oder Android-Telefon verhalten, ist noch nicht geprüft.
-- Die Schwellen, ab denen Giessen erkannt wird, sind begründete Annahmen. Sie lassen sich je Pflanze ändern.
+- Ab wann ein Anstieg als Giessen zählt, lernt jede Pflanze aus ihrem Verlauf. Mit wenig Verlauf ist es ein allgemeiner Wert, und er lässt sich je Pflanze ändern.
 - In Notify-Gruppen gibt es keine Knöpfe: Home Assistant verrät nicht, wer dazugehört. Nimm dafür eine eigene Gruppe.
 - Noch nicht dabei: Import aus dem Plant Monitor, Lichtsumme (DLI), Upload von Messwerten zu OpenPlantbook.
 

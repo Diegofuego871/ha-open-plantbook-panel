@@ -433,6 +433,8 @@ div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-
 .pb-summary p + p { margin-top: 4px; }
 .pb-note { border: 1px solid var(--pb-line); background: var(--pb-card); box-shadow: 0 6px 24px rgba(0, 0, 0, .1); max-width: 460px !important; }
 .pb-note .pb-shot { flex: none; width: 58px; height: 58px; border-radius: 12px; overflow: hidden; }
+.pb-note .pb-face { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; color: #fff; }
+.pb-note .pb-face img { width: 100%; height: 100%; object-fit: cover; }
 .pb-note .pb-shot[hidden], .pb-note .pb-sub[hidden] { display: none; }
 .pb-note .pb-shot img { width: 100%; height: 100%; object-fit: cover; }
 .pb-note .pb-app { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; color: var(--pb-muted); font-size: 12.5px; }

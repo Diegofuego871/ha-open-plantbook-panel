@@ -106,3 +106,13 @@ async def test_after_the_update_every_card_looks_as_before(hass: HomeAssistant, 
     assert [settings.effective(plant, "show")["layout"] for plant in settings.plants.values()] == ["full", "compact", "compact"]
     assert [sorted(plant["own"]) for plant in settings.plants.values()] == [["repeat", "show"], ["repeat"], ["repeat"]]
     assert settings.plants[keys[0]]["show"] == {"color": "#111111", "extra": []} and settings.plants[keys[2]]["show"]["extra"] == ["light.lampe"]
+
+
+async def test_only_the_original_threshold_becomes_automatic(hass: HomeAssistant, hass_storage) -> None:
+    """Bis Fassung 2 gab es nur einen festen Wert. Wer ihn verstellt hat, behält ihn."""
+    keys = [letter * 32 for letter in "abc"]
+    plants = [{"name": "Neu"}, {"name": "Ab Werk", "detect_points": 10}, {"name": "Eigen", "detect_points": 7}]
+    hass_storage["open_plantbook_panel.settings"] = {"version": 2, "data": {"plants": dict(zip(keys, plants, strict=True))}}
+    settings = Settings(hass)
+    await settings.async_load()
+    assert [(plant["detect_auto"], plant["detect_points"]) for plant in settings.plants.values()] == [(True, 10), (True, 10), (False, 7)]

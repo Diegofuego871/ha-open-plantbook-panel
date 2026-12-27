@@ -42,6 +42,8 @@ BUNDLE_TAG, TEST_TAG = f"{DOMAIN}_bundle", f"{DOMAIN}_test"
 URGENT = tuple(f"{metric}_{side}" for metric in ("temperature", "soil_temperature") for side in SIDES)
 # So lange darf ein Telefon das Bild abholen, etwa weil es gerade ohne Netz war
 PICTURE_VALID = timedelta(hours=24)
+# Solange es noch keine Pflanze gibt
+COLOR = "#3f8f4f"
 # Telefon sicher nicht erreicht (Dienst fehlt, App nicht verbunden): so oft und in diesem Abstand nochmals, je Mitteilung
 RETRIES = (timedelta(minutes=5), timedelta(minutes=15), timedelta(hours=1))
 LINES = 10
@@ -458,24 +460,39 @@ class Notifier:
         kinds = {reason.task["kind"] if reason.task else {"moisture_low": "water", "conductivity_low": "feed"}.get(reason.id) for reason in reasons}
         return text(self.hass, f"done_{next(iter(kinds))}" if kinds in ({"water"}, {"feed"}) else "done_all")
 
-    def picture(self, plant: dict[str, Any]) -> str | None:
-        """Das Telefon lädt das Bild selbst: eigene und Bilder der Mediathek mit einer signierten, kurz gültigen Adresse."""
+    def picture(self, plant: dict[str, Any], *, icon: bool = False) -> str | None:
+        """
+        Das Telefon lädt das Bild selbst: eigene und Bilder der Mediathek mit einer signierten, kurz gültigen Adresse. `icon`: vom eigenen Bild
+        nur der gewählte Ausschnitt.
+        """
         picture = plant["picture"]
         path = {
             "own": f"{PICTURE_URL}/{picture['file']}" if picture["file"] else "", "url": picture["url"],
             "opb": picture["url"] or (plant["species"] or {}).get("image", ""),
         }.get(picture["from"], "")
+        if icon and path and picture["from"] == "own":
+            path += "?icon=" + ",".join(f"{part:g}" for part in (*picture["pos"], picture["zoom"]))
         if path.startswith(("/api/", "/media/")):
             return async_sign_path(self.hass, path, PICTURE_VALID, use_content_user=True)
         return path or None
 
-    def _data(self, name: str, color: str, symbol: str) -> dict[str, Any]:
+    def _data(self, name: str, plants: list[dict[str, Any]], *, large: bool = False) -> dict[str, Any]:
+        """
+        Absender ist das Bild der ersten Pflanze, die eines hat (Entscheid des Nutzers), sonst ein Symbol in der Farbe der ersten Pflanze. `large`:
+        das ganze Bild kommt zusätzlich als Anhang mit.
+        """
         url = f"/{PANEL_URL_PATH}"
-        return {
+        shown = next((plant for plant in plants if self.settings.effective(plant, "text")["image"] and self.picture(plant)), None)
+        found = {
             "tag": name, "group": DOMAIN, "url": url, "clickAction": url, "channel": text(self.hass, "channel"),
-            # iOS: weisses Symbol auf einem Kreis in `color`. Android färbt mit `color` das kleine Symbol
-            "notification_icon": symbol, "notification_icon_color": "#ffffff", "color": color,
+            # iOS: weisses Symbol auf einem Kreis in `color`, ausser es gibt `icon_url`. Android färbt mit `color` das kleine Symbol
+            "notification_icon": "mdi:sprout", "notification_icon_color": "#ffffff", "color": (shown or plants[0])["show"]["color"] if plants else COLOR,
         }
+        if shown:
+            found["icon_url"] = self.picture(shown, icon=True)
+            if large:
+                found["image"] = self.picture(shown)
+        return found
 
     def _actions(self, item: str, which: str, label: str) -> dict[str, Any]:
         """Nur an Telefone: wer in einer Notify-Gruppe steckt, ist nicht auslesbar, der Absender eines Knopfs wäre nicht prüfbar."""
@@ -486,9 +503,7 @@ class Notifier:
     def payload(self, key: str, reasons: list[Reason], item: str) -> dict[str, Any]:
         plant = self.settings.plants[key]
         title, message = self.say(key, plant, reasons, self._area(key))
-        data = {**self._data(tag(key), plant["show"]["color"], "mdi:sprout"), **self._actions(item, key, self.done_label(reasons))}
-        if self.settings.effective(plant, "text")["image"] and (picture := self.picture(plant)):
-            data["image"] = picture
+        data = {**self._data(tag(key), [plant], large=True), **self._actions(item, key, self.done_label(reasons))}
         return {"title": title, "message": message, "data": data}
 
     def bundle_payload(self, item: str, keys: list[str], *, silent: bool = False) -> dict[str, Any]:
@@ -499,7 +514,7 @@ class Notifier:
             lines.append(text(self.hass, "title", plant=self.settings.plants[key]["name"], reason=title))
         if len(keys) > LINES:
             lines.append(text(self.hass, "bundle_more", count=len(keys) - LINES))
-        data = {**self._data(BUNDLE_TAG, "#3f8f4f", "mdi:sprout"), **self._actions(item, ALL, text(self.hass, "all_done"))}
+        data = {**self._data(BUNDLE_TAG, [self.settings.plants[key] for key in keys]), **self._actions(item, ALL, text(self.hass, "all_done"))}
         if silent:
             # Android und iOS: ersetzt die Meldung, ohne nochmals zu läuten
             data |= {"alert_once": True, "push": {"sound": "none", "interruption-level": "passive"}}
@@ -536,13 +551,12 @@ class Notifier:
         return [{"name": phones.name_of(self.hass, message.target), "result": result} for message, result in results]
 
     async def async_test_plant(self, key: str | None, plant: dict[str, Any], area: str | None) -> list[dict[str, str]]:
-        found, data = self.preview(key, plant, area), self._data(TEST_TAG, plant["show"]["color"], "mdi:sprout")
-        if self.settings.effective(plant, "text")["image"] and (picture := self.picture(plant)):
-            data["image"] = picture
+        found, data = self.preview(key, plant, area), self._data(TEST_TAG, [plant], large=True)
         return await self.async_test(self.recipients(plant), {"title": found["title"], "message": found["message"], "data": data})
 
     async def async_test_target(self, item: str) -> list[dict[str, str]]:
-        return await self.async_test([item], {"title": "Open Plantbook Panel", "message": text(self.hass, "test"), "data": self._data(TEST_TAG, "#3f8f4f", "mdi:sprout")})
+        """Mit dem Bild einer Pflanze: so zeigt der Test auch, ob das Telefon Bilder laden kann."""
+        return await self.async_test([item], {"title": "Open Plantbook Panel", "message": text(self.hass, "test"), "data": self._data(TEST_TAG, list(self.settings.plants.values()))})
 
     # ----- Knöpfe -----
 

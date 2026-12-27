@@ -833,6 +833,45 @@ async def test_private_pictures_get_a_signed_address(garden: Garden, picture: di
     assert garden.manager.notifier.picture(garden.manager.settings.plants[key]).startswith(image)
 
 
+async def test_the_sender_is_the_picture_of_the_plant(garden: Garden, post: Post) -> None:
+    await house(garden)
+    key = await dry(garden, picture={"from": "own", "file": "a" * 32, "pos": [30, 70], "zoom": 2}, show={"color": "#aa3311"})
+    await until(garden, "18:00")
+    ((_, data),) = post.take()
+    assert data["data"]["icon_url"].startswith(f"/api/open_plantbook_panel/picture/{'a' * 32}?icon=30,70,2&authSig=")
+    assert data["data"]["image"].startswith(f"/api/open_plantbook_panel/picture/{'a' * 32}?authSig=")
+    # Lädt das Telefon das Bild nicht, bleibt das Symbol in der Farbe der Pflanze
+    assert data["data"]["notification_icon"] == "mdi:sprout" and data["data"]["color"] == "#aa3311"
+    # Abgeschaltet gilt für beide Bilder
+    await garden.change(key, own={"text": {"parts": [], "image": False}})
+    assert not {"icon_url", "image"} & set(garden.manager.notifier.payload(key, garden.manager.notifier.reasons(key), ANNA)["data"])
+
+
+async def test_without_a_picture_the_symbol_has_the_color_of_the_plant(garden: Garden, post: Post) -> None:
+    await house(garden)
+    await dry(garden, show={"color": "#aa3311"})
+    await until(garden, "18:00")
+    ((_, data),) = post.take()
+    assert data["data"]["color"] == "#aa3311" and not {"icon_url", "image"} & set(data["data"])
+
+
+async def test_a_bundle_and_a_test_show_the_first_picture(garden: Garden, post: Post) -> None:
+    async def tested() -> dict[str, Any]:
+        await garden.manager.notifier.async_test_target(ANNA)
+        ((_, data),) = post.take()
+        return data["data"]
+
+    await house(garden)
+    assert (await tested())["color"] == "#3f8f4f"
+    keys = [await garden.plant("Aloe", show={"color": "#aa3311"}), await garden.plant("Efeu", show={"color": "#2255cc"})]
+    bundle = garden.manager.notifier.bundle_payload(ANNA, keys)["data"]
+    assert bundle["color"] == (await tested())["color"] == "#aa3311" and "icon_url" not in bundle
+    await garden.change(keys[1], picture={"from": "url", "url": "/local/efeu.jpg"})
+    bundle = garden.manager.notifier.bundle_payload(ANNA, keys)["data"]
+    # Das grosse Bild einer Pflanze stünde über der Liste aller: nur der Absender
+    assert bundle["icon_url"] == (await tested())["icon_url"] == "/local/efeu.jpg" and "image" not in bundle
+
+
 async def test_german_and_fahrenheit(hass: HomeAssistant, garden: Garden, post: Post) -> None:
     await hass.config.async_update(language="de", unit_system="us_customary")
     await house(garden, at=[])

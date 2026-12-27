@@ -98,7 +98,7 @@ export async function openAdd(ctx) {
   const p = {
     name: "", area_id: null, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, sensors: {}, battery: [], limits: {},
     // Jede neue Pflanze bekommt die nächste Farbe: so unterscheiden sich die Kacheln ohne Zutun
-    show: { ...structuredClone(SHOW), color: COLORS[count % COLORS.length] }, own: {}, tasks: [], detect: true, detect_points: 10, detect_confirm: 3,
+    show: { ...structuredClone(SHOW), color: COLORS[count % COLORS.length] }, own: {}, tasks: [], detect: true, detect_auto: true, detect_points: 10, detect_confirm: 3,
   };
   const before = structuredClone(p);
   let at = 0;

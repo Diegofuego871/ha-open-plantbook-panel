@@ -287,6 +287,8 @@ for (const mobile of devices) {
   await page.keyboard.type("hat ");
   await block("text").locator('[data-add="value"]').click();
   await dialog.locator(".pb-note", { hasText: "Durst: Monstera <b>EG</b> hat 14 %" }).waitFor();
+  const face = dialog.locator(".pb-note .pb-face");
+  check("Vorschau ohne Bild: Symbol auf der Farbe der Pflanze", await face.evaluate((el) => !!el.querySelector("svg") && !el.querySelector("img") && el.style.background !== ""));
   await text.locator(".pb-tok").first().click();
   check("Antippen zeigt den Wert", (await block("text").locator(".pb-opt").textContent()).includes("Zum Beispiel: Monstera <b>EG</b>"));
   // Baustein ziehen: der Messwert vor den Namen

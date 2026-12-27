@@ -43,7 +43,7 @@ export async function openHub(ctx, tab = "people", onDone = null) {
   // Beispiel für Text und Vorschau: die erste Pflanze mit dem Standard, sonst eine erfundene
   const sample = () => {
     const first = ctx.data().plants[0];
-    const plant = first ? structuredClone(first.options) : { name: t("newPlant"), species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, sensors: {}, battery: [], limits: {}, show: SHOW, own: {}, tasks: [], detect: true, detect_points: 10, detect_confirm: 3 };
+    const plant = first ? structuredClone(first.options) : { name: t("newPlant"), species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, sensors: {}, battery: [], limits: {}, show: SHOW, own: {}, tasks: [], detect: true, detect_auto: true, detect_points: 10, detect_confirm: 3 };
     return { plant: { ...plant, own: { ...plant.own, text: defaults.text, recipients: defaults.recipients } }, area_id: first?.area_id || null, ...(first && { plant_id: first.id }) };
   };
   // Woher ein Wert kommt und der Weg zurück. Ohne Empfänger ab Werk gibt es nichts zurückzusetzen

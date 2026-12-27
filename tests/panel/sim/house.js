@@ -47,7 +47,7 @@ const AI = [{ id: "ai_task.beispiel", name: "Beispiel <b>KI</b>" }];
 const plant = (name, more = {}) => {
   const { color = "#3f8f4f", extra = [], ...design } = more.show || {};
   const sensors = more.sensors || {};
-  return { name, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, battery: [], tasks: [], detect: true, detect_points: 10, detect_confirm: 3, ...more, sensors, limits: { ...Object.fromEntries(Object.keys(sensors).map((k) => [k, [...DEF[k]]])), ...more.limits }, show: { color, extra }, own: { ...more.own, ...(Object.keys(design).length && { show: { ...structuredClone(DESIGN), ...design } }) } };
+  return { name, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, battery: [], tasks: [], detect: true, detect_auto: true, detect_points: 10, detect_confirm: 3, ...more, sensors, limits: { ...Object.fromEntries(Object.keys(sensors).map((k) => [k, [...DEF[k]]])), ...more.limits }, show: { color, extra }, own: { ...more.own, ...(Object.keys(design).length && { show: { ...structuredClone(DESIGN), ...design } }) } };
 };
 const species = (latin, common) => ({ pid: "", latin, common, image: "", image_source: "", image_license: "", limits: {}, care: {} });
 const BOOK = Object.fromEntries([["monstera erfunden", "Monstera erfunden", "Fensterblatt", [15, 55]], ["monstera klein", "Monstera klein", "", [25, 65]], ["pilea erfunden", "Pilea <b>erfunden</b>", "Ufopflanze", [18, 50]]].map(([pid, latin, common, moisture]) => [pid, {
@@ -256,12 +256,13 @@ export class House {
         for (const x of this.plants[msg.plant_id].tasks) if (x.id === msg.task_id || (!msg.task_id && x.kind === msg.kind)) (now.tasks ||= {})[x.id] = at;
         (this.logs[msg.plant_id] ||= []).push({ id: `n${this.calls.length}`, at: ago(0), kind: { water: "watered", feed: "fertilized" }[msg.kind] || "done", data: { how: "panel", ...(msg.at && { earlier: msg.at }) }, who: "Kim" });
       },
+      learn_threshold: () => (this.unknown ? { points: null, count: 0, from: null, to: null, wobble: null, usual: 10 } : { points: 13, count: 9, from: 26, to: 34, wobble: null, usual: 10 }),
       find_waterings: () => ({ since: ago(60), found: this.unknown ? [] : [[14, 22, 51], [20.4, 18, 47], [29, 21, 38]].filter(([d]) => !(this.logs[msg.plant_id] || []).some((e) => e.kind === "watered" && Math.abs(Date.parse(e.data.earlier || e.at) - Date.parse(ago(d))) < DAY / 2)).map(([d, from, to]) => ({ at: ago(d), from, to })) }),
       export: () => {
         const at = (days) => Math.round(Date.parse(ago(days)) / 1000);
         const known = (this.logs[msg.plant_id] || []).filter((e) => e.kind === "watered");
         return {
-          species: "Ficus lyrata", limits: { moisture: [20, 60] }, detect: { on: true, points: 10, confirm: 3 }, moisture: this.unknown ? [] : [[at(60), 24], [at(1), 40]], single_from: at(30), climate: {},
+          species: "Ficus lyrata", limits: { moisture: [20, 60] }, detect: { on: true, auto: true, points: 10, confirm: 3 }, moisture: this.unknown ? [] : [[at(60), 24], [at(1), 40]], single_from: at(30), climate: {},
           events: known.map((e) => ({ at: Math.round(Date.parse(e.data.earlier || e.at) / 1000), kind: "watered", how: e.data.how })),
           rises: this.unknown ? [] : [[3, 22, 51, true, "yes"], [14, 34, 41, false, null], [29, 21, 38, true, null]].map(([d, from, to, sure, mark]) => ({ at: at(d), from, to, sure, mark })),
         };

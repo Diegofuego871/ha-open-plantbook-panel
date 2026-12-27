@@ -22,7 +22,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.storage import Store
 from homeassistant.util import slugify
 
-from .const import METRICS, STORE_SETTINGS, TASK_KINDS
+from .const import DETECT_CONFIRM, DETECT_POINTS, METRICS, STORE_SETTINGS, TASK_KINDS
 from .content import CONTENT
 
 _LOGGER = logging.getLogger(__name__)
@@ -207,11 +207,12 @@ PLANT = vol.Schema(
         vol.Optional("show", default=lambda: SHOW({})): SHOW,
         vol.Optional("own", default=dict): OWN,
         vol.Optional("tasks", default=list): vol.All([TASK], vol.Length(max=20), _unique_ids),
-        # Giessen am Anstieg der Bodenfeuchte erkennen, ab so vielen Prozentpunkten
+        # Giessen am Anstieg der Bodenfeuchte erkennen, ab so vielen Prozentpunkten. `detect_auto`: die Schwelle kommt aus dem Verlauf (threshold.py)
         vol.Optional("detect", default=True): bool,
-        vol.Optional("detect_points", default=10): vol.All(int, vol.Range(5, 50)),
+        vol.Optional("detect_auto", default=True): bool,
+        vol.Optional("detect_points", default=DETECT_POINTS): vol.All(int, vol.Range(5, 50)),
         # So viele Meldungen hintereinander müssen den Anstieg bestätigen
-        vol.Optional("detect_confirm", default=3): vol.All(int, vol.Range(2, 10)),
+        vol.Optional("detect_confirm", default=DETECT_CONFIRM): vol.All(int, vol.Range(2, 10)),
     }
 )
 
@@ -249,14 +250,23 @@ def split_design(data: dict[str, Any]) -> dict[str, Any]:
     return {**data, "plants": plants, "house": {**house, "defaults": {**house.get("defaults", {}), "show": standard}}}
 
 
+def learn_unless_changed(data: dict[str, Any]) -> dict[str, Any]:
+    """Bis Fassung 2 gab es nur eine feste Schwelle für das Giessen. Wer sie selbst eingestellt hat, behält sie; der Wert ab Werk wird gelernt."""
+    plants = {
+        key: {**plant, "detect_auto": plant.get("detect_points", DETECT_POINTS) == DETECT_POINTS} if isinstance(plant, dict) else plant
+        for key, plant in (data.get("plants") or {}).items()
+    }
+    return {**data, "plants": plants}
+
+
 class SettingsStore(Store[dict[str, Any]]):
-    """Fassung 2: Eine ältere Version der Integration verweigert sie, statt Pflanzen mit unbekannten Angaben als beschädigt fallen zu lassen."""
+    """Fassung 3: Eine ältere Version der Integration verweigert sie, statt Pflanzen mit unbekannten Angaben als beschädigt fallen zu lassen."""
 
     def __init__(self, hass: HomeAssistant) -> None:
-        super().__init__(hass, 2, STORE_SETTINGS)
+        super().__init__(hass, 3, STORE_SETTINGS)
 
     async def _async_migrate_func(self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]) -> dict[str, Any]:
-        return split_design(old_data)
+        return learn_unless_changed(split_design(old_data) if old_major_version < 2 else old_data)
 
 
 class Conflict(Exception):

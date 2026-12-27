@@ -47,7 +47,7 @@
 ## Honest limits
 
 - Tested in a real Home Assistant with simulated sensors and a simulated phone. How pictures and buttons behave on a real iPhone or Android phone has not been checked yet.
-- The thresholds for detecting watering are reasoned assumptions. You can change them per plant.
+- Each plant learns from its history which rise counts as watering. With little history it is a general value, and you can change it per plant.
 - Buttons do not work in notify groups: Home Assistant does not reveal their members. Use a group of your own instead.
 - Not included yet: import from Plant Monitor, daily light integral, upload of readings to OpenPlantbook.
 

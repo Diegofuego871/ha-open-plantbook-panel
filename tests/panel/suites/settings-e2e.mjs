@@ -73,12 +73,21 @@ for (const mobile of devices) {
   await dialog.locator('[data-key="limit:temperature:0"]').blur();
   check("Unten bleibt unter oben", Number(await dialog.locator('[data-key="limit:temperature:0"]').inputValue()) < 30);
   await dialog.locator('[data-key="reset:temperature"]').click();
+  const learned = dialog.locator('[data-key="learned"]');
+  await learned.getByText("Gelernt: 13 Punkte.").waitFor();
+  check("Giessen: automatisch ab Werk, mit dem Gelernten aus dem Verlauf", await dialog.getByRole("radio", { name: "Automatisch" }).getAttribute("aria-checked") === "true" && await dialog.locator('[data-key="detect_points"]').isHidden() && (await learned.textContent()).includes("9-mal gegossen, jeweils um 26 bis 34 Punkte") && (await calls(page, "learn_threshold")).at(-1).entity_id === "sensor.topf_4_feuchte");
+  await learned.scrollIntoViewIfNeeded();
+  await fits("Giessen erkennen, automatisch");
+  await page.screenshot({ path: `${outDir}detect-${mobile ? "mobile" : "desktop"}.png` });
+  await dialog.getByRole("radio", { name: "Eigener Wert" }).click();
+  await dialog.locator('[data-key="detect_points"]').fill("8");
+  await dialog.locator('[data-key="detect_points"]').blur();
   await dialog.locator('[data-key="detect_confirm"]').fill("4");
   await dialog.locator('[data-key="detect_confirm"]').blur();
   await dialog.locator('[data-key="detect"]').click();
   check("Ohne Erkennung verschwinden ihre Einstellungen", await dialog.locator('[data-key="detect_confirm"]').isHidden());
   sent = await save();
-  check("Gespeichert: Sensor, Akkus, Grenzwerte, Erkennung", sent.plant.sensors.moisture === "sensor.topf_4_feuchte" && sent.plant.sensors.temperature === "sensor.klima_temperatur" && sent.plant.battery.join() === "sensor.topf_1_akku,sensor.topf_4_akku" && sent.plant.limits.moisture[0] === 35 && sent.plant.limits.temperature.join() === "15,30" && sent.plant.detect === false && sent.plant.detect_confirm === 4);
+  check("Gespeichert: Sensor, Akkus, Grenzwerte, Erkennung", sent.plant.sensors.moisture === "sensor.topf_4_feuchte" && sent.plant.sensors.temperature === "sensor.klima_temperatur" && sent.plant.battery.join() === "sensor.topf_1_akku,sensor.topf_4_akku" && sent.plant.limits.moisture[0] === 35 && sent.plant.limits.temperature.join() === "15,30" && sent.plant.detect === false && sent.plant.detect_confirm === 4 && sent.plant.detect_auto === false && sent.plant.detect_points === 8);
 
   // Alles eines Geräts auf einmal
   await start("Efeutute");

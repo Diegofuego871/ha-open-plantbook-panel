@@ -111,7 +111,9 @@ If the card is missing after an update, reload the page; in the app reset the fr
 
 ## Detecting watering
 
-A plant counts as watered when the soil moisture rises by at least 10 percentage points within four hours, or by at least 5 when the soil was too dry before and is back in the good range afterwards. A sudden jump counts as well: when watering, the value often shoots up, falls back within minutes and stays only a few points higher. For this it must rise by at least 7 points at once and stay at least 3 points higher for half an hour. These values apply to the default threshold and grow with it.
+A plant counts as watered when the soil moisture rises clearly within four hours, or by at least 5 percentage points when the soil was too dry before and is back in the good range afterwards. A sudden jump counts as well: when watering, the value often shoots up, falls back within minutes and stays only a few points higher. For this it must rise by about 70 % of the threshold at once and stay at least 3 points higher for half an hour.
+
+**Each plant learns what "clearly" means.** Watering lifts the value by 8 points in one pot and by 50 in the next. That is why "Sensors" > "Detect watering" is set to "Automatic": once a day the integration looks through the history of the last 180 days and puts the threshold between the usual watering and the swings without water, such as sun on the sensor. Below it you see what was learned and from what. As long as the history holds fewer than two waterings, 10 points apply. With "Own value" you set the threshold yourself.
 
 So that a single wrong value does not count:
 
@@ -121,7 +123,7 @@ So that a single wrong value does not count:
 - If the sensor stops reporting after the rise, the value counts only after two hours.
 - When you choose another sensor, the comparison starts anew.
 
-Then the reminder ends, the message disappears from the phones, the schedule starts anew, and the log shows it as detected with the values before and after. If it was wrong, undo it in the log. Threshold and number of readings are set per plant under "Sensors"; the detection can also be switched off.
+Then the reminder ends, the message disappears from the phones, the schedule starts anew, and the log shows it as detected with the values before and after. If it was wrong, undo it in the log. The number of readings is set per plant under "Sensors"; the detection can also be switched off.
 
 ### Search past watering
 
@@ -211,6 +213,8 @@ Notify groups and phones without a clear user follow the default.
 Without your own text you get the sentence that fits the problem. Otherwise write and insert pieces: plant, area, reading, target, last watering. "Send test" sends the current draft at once, without buttons.
 
 For the picture the phone needs an address of Home Assistant that is reachable from outside. It loads OpenPlantbook pictures directly from there.
+
+The round icon of the sender is the picture of the plant as well, for your own photos the part you chose. Without a picture it is a seedling on the colour of the plant. A combined message shows the first picture there is. "Send the picture of the plant" switches both pictures off.
 
 ## Reminders
 

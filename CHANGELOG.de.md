@@ -2,6 +2,18 @@
 
 [English](CHANGELOG.md)
 
+## [0.8.0] - 2026-12-27
+
+### Neu
+
+- Jede Pflanze lernt aus ihrem Verlauf, ab welchem Anstieg es Giessen ist. "Automatisch" ist der Standard, unter "Sensoren" steht, was gelernt wurde. Ein eigener Wert geht weiterhin. An vier echten Töpfen findet die Erkennung damit 61 statt 54 Wassergaben.
+- Das runde Symbol einer Mitteilung ist jetzt das Bild der Pflanze, bei eigenen Fotos der gewählte Ausschnitt. Ohne Bild ist es ein Pflänzchen auf der Farbe der Pflanze. Sammelmeldungen und der Test eines Telefons zeigen das erste vorhandene Bild.
+
+### Hinweise
+
+- Pflanzen mit der bisherigen Schwelle von 10 Punkten werden automatisch. Andere Werte bleiben, wie du sie eingestellt hast.
+- Zurück auf eine ältere Version geht nur mit einer Sicherung: Sie kann die Einstellungen dieser Version nicht lesen.
+
 ## [0.7.3] - 2026-12-27
 
 ### Geändert

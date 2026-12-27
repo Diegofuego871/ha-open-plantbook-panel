@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import BRIDGE
-from .judge import SOAK_HOLD, SOAK_SILENT, SOAK_STAY, Soak
+from .judge import SOAK_HOLD, SOAK_SILENT, SOAK_SMALL, SOAK_STAY, Soak
 from .log import Log
 from .readings import number
 from .state import parse
@@ -29,7 +29,7 @@ SAME = timedelta(hours=12)
 type Point = tuple[datetime, float | None]
 
 
-def replay(points: list[Point], limits: list[float], step: float, confirm: int, now: datetime, single: datetime | None = None) -> list[dict[str, Any]]:
+def replay(points: list[Point], limits: list[float], step: float, confirm: int, now: datetime, single: datetime | None = None, small: float = SOAK_SMALL) -> list[dict[str, Any]]:
     """
     `points`: Zeit und Wert, ältester zuerst; None heisst, der Sensor fiel aus. Jeder Wert gilt bis zum nächsten. `single`: ab hier einzelne Werte.
     Vorher sind es Stundenmittel: darin ist ein kurzer Sprung nicht von einer Stunde Sonne zu unterscheiden.
@@ -39,7 +39,7 @@ def replay(points: list[Point], limits: list[float], step: float, confirm: int, 
     def feed(at: datetime, value: float, reported: datetime) -> None:
         nonlocal last
         rise = soak.data["rise"]
-        if hit := soak.feed(at, value, limits, step, last, reported, confirm, sudden=single is None or reported >= single):
+        if hit := soak.feed(at, value, limits, step, last, reported, confirm, sudden=single is None or reported >= single, small=small):
             last = at
             # Gegossen wurde, als der Wert zu steigen begann, nicht erst, als es sicher war
             found.append({"at": rise["at"] if rise else at.isoformat(), "from": hit["from"], "to": hit["to"]})
@@ -110,7 +110,7 @@ def known(log: Log, key: str, at: datetime) -> bool:
     return any(abs(parse(item["data"].get("earlier") or item["at"]) - at) < SAME for item in log.entries(key) if item["kind"] == "watered")
 
 
-async def async_find(hass: HomeAssistant, plant: dict[str, Any], log: Log, key: str) -> dict[str, Any]:
+async def async_find(hass: HomeAssistant, plant: dict[str, Any], log: Log, key: str, threshold: tuple[int, int]) -> dict[str, Any]:
     """Was wie Giessen aussieht und noch nicht im Protokoll steht, das Neuste zuerst. `since`: so weit reichen die Messwerte zurück, None ohne Werte."""
     if (entity_id := plant["sensors"].get("moisture")) is None or "recorder" not in hass.config.components:
         return {"found": [], "since": None}
@@ -119,5 +119,5 @@ async def async_find(hass: HomeAssistant, plant: dict[str, Any], log: Log, key: 
     points = older + single
     values = [at for at, value in points if value is not None]
     # Die Rechnung braucht die Datenbank nicht und soll deren Thread nicht aufhalten
-    found = await hass.async_add_executor_job(replay, points, plant["limits"]["moisture"], plant["detect_points"], plant["detect_confirm"], now, single[0][0] if single else now)
+    found = await hass.async_add_executor_job(replay, points, plant["limits"]["moisture"], threshold[0], plant["detect_confirm"], now, single[0][0] if single else now, threshold[1])
     return {"found": [item for item in reversed(found) if not known(log, key, parse(item["at"]))], "since": values[0].isoformat() if values else None}

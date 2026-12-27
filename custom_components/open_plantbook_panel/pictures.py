@@ -18,6 +18,7 @@ from uuid import uuid4
 
 from aiohttp import web
 from PIL import Image, ImageOps
+import voluptuous as vol
 
 from homeassistant.components.http import KEY_HASS, KEY_HASS_USER, HomeAssistantView
 from homeassistant.core import HomeAssistant
@@ -31,7 +32,11 @@ FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
 MAX_PIXELS = 60_000_000
 # So lange darf ein hochgeladenes Bild auf das Speichern der Pflanze warten
 GRACE = 3600
+# Der Absender einer Mitteilung ist auch auf scharfen Telefonen kleiner
+ICON_EDGE = 256
 NAME = re.compile(r"[0-9a-f]{32}")
+
+CROP = vol.Schema(vol.ExactSequence([vol.Range(0, 100), vol.Range(0, 100), vol.Range(1, 5)]))
 
 
 class NotAPicture(Exception):
@@ -63,6 +68,17 @@ def convert(data: bytes) -> bytes:
     # Pillow meldet beschädigte Dateien mit vielen verschiedenen Ausnahmen
     except Exception as err:
         raise NotAPicture from err
+
+
+def cut(path: Path, x: float, y: float, zoom: float) -> bytes:
+    """Der gewählte Ausschnitt als kleines Quadrat. Der Absender einer Mitteilung ist ein Kreis, darin wäre vom ganzen Foto oft nur die Wand zu sehen."""
+    with Image.open(path, formats=("JPEG",)) as source:
+        # Wie place() in panel/pictures.js: x und y in Prozent sagen, welcher Teil des Überstands links und oben wegfällt
+        side = min(source.size) / zoom
+        left, top = (source.width - side) * x / 100, (source.height - side) * y / 100
+        out = io.BytesIO()
+        source.resize((ICON_EDGE, ICON_EDGE), box=(left, top, left + side, top + side), reducing_gap=2).save(out, "JPEG", quality=86)
+        return out.getvalue()
 
 
 def _store(path: Path, data: bytes) -> str:
@@ -125,7 +141,7 @@ class UploadView(HomeAssistantView):
 
 
 class PictureView(HomeAssistantView):
-    """Ausliefern, mit Anmeldung oder signierter Adresse."""
+    """Ausliefern, mit Anmeldung oder signierter Adresse. Mit `icon=x,y,zoom` nur der Ausschnitt, klein."""
 
     url = PICTURE_URL + "/{name}"
     name = f"api:{DOMAIN}:picture"
@@ -139,4 +155,11 @@ class PictureView(HomeAssistantView):
         if not await hass.async_add_executor_job(path.is_file):
             raise web.HTTPNotFound
         # Eine Kennung bekommt nie ein anderes Bild
-        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Type": "image/jpeg"})
+        headers = {"Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Type": "image/jpeg"}
+        if (wanted := request.query.get("icon")) is None:
+            return web.FileResponse(path, headers=headers)
+        try:
+            x, y, zoom = CROP([float(part) for part in wanted.split(",")])
+        except (ValueError, vol.Invalid):
+            raise web.HTTPBadRequest from None
+        return web.Response(body=await hass.async_add_executor_job(cut, path, x, y, zoom), headers=headers)

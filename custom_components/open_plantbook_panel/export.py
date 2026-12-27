@@ -16,14 +16,12 @@ from homeassistant.util import dt as dt_util
 
 from .const import METRICS
 from .judge import SOAK_SMALL
-from .log import Log
+from .log import HUMAN, Log
 from .past import SAME, SPAN, Point, load_parts, replay
 from .state import parse
 
 # Was das Trocknen beeinflusst oder über Wasser etwas verrät
 CLIMATE = ("soil_temperature", "temperature", "humidity", "illuminance", "conductivity")
-# Diese Einträge hat ein Mensch gemacht oder bestätigt. Was der Sensor erkannte, beweist nicht, dass er recht hatte; über "entity" giesst oft eine Automation
-HUMAN = ("panel", "message", "todo", "history")
 
 
 def _seconds(at: datetime) -> int:
@@ -57,20 +55,20 @@ def _events(log: Log, key: str) -> list[dict[str, Any]]:
     return sorted(found, key=lambda event: event["at"])
 
 
-def rises(older: list[Point], single: list[Point], plant: dict[str, Any], now: datetime) -> list[dict[str, Any]]:
+def rises(older: list[Point], single: list[Point], plant: dict[str, Any], now: datetime, threshold: tuple[int, int]) -> list[dict[str, Any]]:
     """
     Jeder Anstieg, der nach Giessen aussieht, das Neuste zuerst. `sure`: die Erkennung hätte ihn gezählt. Die übrigen sind knapp darunter:
     gerade an ihnen zeigt sich, ob die Schwelle stimmt. Gesucht werden sie nur in einzelnen Messwerten, Stundenmittel schwanken mit der Sonne.
     """
     limits = plant["limits"]["moisture"]
-    sure = replay([*older, *single], limits, plant["detect_points"], plant["detect_confirm"], now, single[0][0] if single else now)
+    sure = replay([*older, *single], limits, threshold[0], plant["detect_confirm"], now, single[0][0] if single else now, threshold[1])
     close = replay(single, limits, SOAK_SMALL, 2, now)
     known = [parse(item["at"]) for item in sure]
     found = [{**item, "sure": True} for item in sure] + [{**item, "sure": False} for item in close if not any(abs(parse(item["at"]) - at) < SAME for at in known)]
     return sorted(({**item, "at": _seconds(parse(item["at"]))} for item in found), key=lambda item: item["at"], reverse=True)
 
 
-async def async_export(hass: HomeAssistant, plant: dict[str, Any], log: Log, key: str) -> dict[str, Any]:
+async def async_export(hass: HomeAssistant, plant: dict[str, Any], log: Log, key: str, threshold: tuple[int, int]) -> dict[str, Any]:
     """Zeiten sind Sekunden seit 1970. `single_from`: ab hier einzelne Messwerte, davor Mittel je Stunde. `mark`: ein Mensch hat das Giessen eingetragen."""
     now, events = dt_util.utcnow(), _events(log, key)
     older: list[Point] = []
@@ -83,12 +81,12 @@ async def async_export(hass: HomeAssistant, plant: dict[str, Any], log: Log, key
             older, single = await load_parts(hass, entity_id, now)
         climate = await get_instance(hass).async_add_executor_job(_climate, hass, {metric: plant["sensors"][metric] for metric in CLIMATE if metric in plant["sensors"]}, now)
     # Die Rechnung braucht die Datenbank nicht und soll deren Thread nicht aufhalten
-    found = await hass.async_add_executor_job(rises, older, single, plant, now) if older or single else []
+    found = await hass.async_add_executor_job(rises, older, single, plant, now, threshold) if older or single else []
     by_hand = [event["at"] for event in events if event["kind"] == "watered" and event.get("how") in HUMAN]
     return {
         "species": plant["species"]["latin"] if plant["species"] else None,
         "limits": plant["limits"],
-        "detect": {"on": plant["detect"], "points": plant["detect_points"], "confirm": plant["detect_confirm"]},
+        "detect": {"on": plant["detect"], "auto": plant["detect_auto"], "points": threshold[0], "confirm": plant["detect_confirm"]},
         "moisture": _series([*older, *single]),
         "single_from": _seconds(single[0][0]) if single else None,
         "climate": climate,

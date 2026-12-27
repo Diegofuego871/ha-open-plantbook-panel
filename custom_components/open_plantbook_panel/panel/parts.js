@@ -385,7 +385,19 @@ export function limitsPart(ctx, p, changed) {
 function detectPart(ctx, p, find) {
   const { t } = ctx;
   const count = (key, title, min, max, unit) => h("div", { class: "pb-line pb-wrap" }, h("div", { class: "pb-tx" }, title), stepper(t, { label: title, value: p[key], min, max, unit, key, onChange: (v) => { p[key] = v; } }));
-  const more = h("div", { hidden: !p.detect }, count("detect_points", t("detectPoints"), 5, 50, t("points")), count("detect_confirm", t("detectConfirm"), 2, 10, t("detectReports")), h("p", { class: "pb-sub pb-lead" }, t("detectCheck")));
+  // Wie viel Giessen bei diesem Topf ausmacht, sagt sein Verlauf. Der eigene Wert bleibt daneben stehen, mit dem gelernten zum Vergleich
+  const [fixed, learned] = [h("div", {}, count("detect_points", t("detectPoints"), 5, 50, t("points"))), h("p", { class: "pb-sub pb-lead", "data-key": "learned", role: "status" }, t("learning"))];
+  let little = false; // noch nichts gelernt: neben einem eigenen Wert sagt das nichts
+  const show = () => { fixed.hidden = p.detect_auto; learned.hidden = little && !p.detect_auto; };
+  const threshold = [h("div", { class: "pb-line pb-wrap" }, h("div", { class: "pb-tx" }, t("detectRise")), chips({ label: t("detectRise"), value: p.detect_auto ? "auto" : "own", items: [{ id: "auto", label: t("detectAuto") }, { id: "own", label: t("detectOwn") }], onChange: (v) => { p.detect_auto = v === "auto"; show(); } })), fixed, learned];
+  show();
+  ctx.call("learn_threshold", { entity_id: p.sensors.moisture }).then((found) => {
+    little = !found.points;
+    show();
+    learned.replaceChildren(h("b", {}, t(found.points ? "learned" : "learnedNot", { points: found.points || found.usual })), " ",
+      found.points && found.count ? t(found.count === 1 ? "learnedOne" : "learnedFrom", found) : t("learnedLittle"), found.wobble ? ` ${t("learnedWobble", found)}` : "");
+  }, (err) => { learned.textContent = ctx.errorText(err); });
+  const more = h("div", { hidden: !p.detect }, threshold, count("detect_confirm", t("detectConfirm"), 2, 10, t("detectReports")), h("p", { class: "pb-sub pb-lead" }, t("detectCheck")));
   return h("div", { class: "pb-sens" }, line(badge("can", "#2563eb"), t("detectTitle"), t("detectText"), toggle(t("detectTitle"), p.detect, (v) => { p.detect = v; more.hidden = !v; }, { "data-key": "detect" })), more, find && h("div", { class: "pb-actions" }, button(t("find"), { iconName: "search", "data-key": "find", onclick: find })));
 }
 

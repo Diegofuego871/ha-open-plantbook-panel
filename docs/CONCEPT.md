@@ -33,6 +33,7 @@ Verworfen: ein Eintrag oder Untereintrag je Pflanze. Beides führt Einstellungen
 | `past.py` | Früheres Giessen in den gespeicherten Messwerten suchen, mit derselben Prüfung wie `judge.py` |
 | `export.py` | Messwerte und Giessen ohne Namen für eine Datei zum Weitergeben |
 | `forecast.py` | Tage bis zum Giessen schätzen |
+| `threshold.py` | Schwelle für das Giessen je Sensor aus dem Verlauf lernen |
 | `state.py` | Laufzeitstand: Probleme, Erledigungen, Ausfälle. Getrennt von den Einstellungen |
 | `tracker.py` | Verfolgt jede Pflanze: Probleme mit Beginn, Ausfall, Giessen, Aufgaben |
 | `manager.py` | Verbindet alles, führt Geräte nach, Stand für offene Panels |
@@ -115,9 +116,9 @@ gut ──Grenze verletzt──> wartet ──Dauer um──> gemeldet ──wie
 
 Als gegossen gilt ein Anstieg der Bodenfeuchte von
 
-- mindestens **10 Prozentpunkten innert 4 Stunden**, oder
+- mindestens der **Schwelle innert 4 Stunden** (je Pflanze gelernt, ohne Verlauf 10 Prozentpunkte), oder
 - mindestens **5 Prozentpunkten**, wenn die Erde vorher zu trocken war und nachher über Minimum plus Hysterese liegt, oder
-- ein **plötzlicher Sprung, der wenig höher endet:** innert 10 Minuten um 70 % der Schwelle (ab Werk 7 Punkte), danach 30 Minuten lang nie weniger als 30 % der Schwelle, mindestens aber 3 Punkte über dem Stand von vorher. Nur in einzelnen Messwerten: Im Stundenmittel sieht eine Stunde Sonne gleich aus.
+- ein **plötzlicher Sprung, der wenig höher endet:** innert 10 Minuten um 70 % der Schwelle (mindestens 5 Punkte), danach 30 Minuten lang nie weniger als 30 % der Schwelle, mindestens aber 3 Punkte über dem Stand von vorher. Nur in einzelnen Messwerten: Im Stundenmittel sieht eine Stunde Sonne gleich aus.
 
 **Prüfung gegen Fehldeutungen:** Ein höherer Wert allein genügt nie.
 
@@ -132,6 +133,17 @@ Die Prüfung überlebt einen Neustart. Im Protokoll steht: von, auf, und durch w
 **Begründung:** Übliche Topfsensoren melden ganze Prozente und schwanken um 1 bis 3 Punkte. 10 Punkte liegen klar darüber, Giessen hebt den Wert meist um 15 und mehr. 4 Stunden, weil Wasser im Topf langsam zum Sensor sickert und manche Sensoren selten melden. Die zweite Regel fängt vorsichtiges Giessen auf. Schwelle und Anzahl Meldungen sind je Pflanze einstellbar, die Erkennung abschaltbar.
 
 **Geprüft an vier Töpfen des Nutzers** (Export vom 2026-12-27, 30 Tage einzelne Werte): Fünfmal sprang der Wert um 7 bis 25 Punkte, blieb aber nur 3 bis 9 höher und zählte bisher nicht. Jedes Mal wurde in derselben Minute bei einem anderen Topf ein klares Giessen gemessen oder ein ebensolcher Sprung. Umgekehrt zählte ein herausgezogener Fühler (49, 0, 46 %) vier Stunden später als Giessen, weil nur noch die Null im Fenster lag. Beides ist behoben, und zwei Ausreisser um 7 und 8 Punkte zählen weiterhin nicht. Bestätigt hat der Nutzer die fünf Sprünge nicht einzeln.
+
+**Schwelle aus dem Verlauf** (Wunsch des Nutzers, 2026-12-27): Bei einem Topf hebt Giessen den Wert um 8 Punkte, beim nächsten um 50. `threshold.py` lernt darum je Bodensensor, einmal am Tag und sofort bei einem neuen:
+
+1. Dieselbe Prüfung läuft mit der tiefsten Schwelle (5) über die letzten 180 Tage.
+2. Zwischen 10 und 26 Stunden nach jedem Anstieg zeigt sich, was es war. Bleibt mindestens ein Viertel, war es Wasser. Was ein Mensch eingetragen hat, gilt immer als Wasser. Geht der Wert ganz zurück, war es eine Schwankung, etwa Sonne auf dem Sensor. Sie zählt erst ab drei Malen: Einzelne Fälle waren an den echten Töpfen Aussetzer oder Wasser, das gleich ablief.
+3. Ziel ist die Hälfte eines eher kleinen Giessens (unteres Viertel), höchstens 15 Punkte, denn auch ein Topf mit grossen Sprüngen bekommt einmal nur einen Schluck. Gibt es Schwankungen, liegt die Schwelle 20 % darüber, bis höchstens 30, sofern das nicht mehr echtes Giessen kostet als es Fehlalarme spart. Ein falsches Giessen wiegt doppelt: Es beendet eine Erinnerung, obwohl die Erde trocken ist. Auch die 5 Punkte der zweiten Regel steigen dann über die Schwankung.
+4. Unter zwei Wassergaben und ohne Schwankungen gelten weiter 10 Punkte.
+
+Das Gelernte steht nicht im Speicher, nach einem Neustart wird neu gelernt. "Automatisch" ist der Standard, ein eigener Wert geht vor. Beim Update wird automatisch, wer noch den Wert ab Werk hatte (Speicher Fassung 3); wer 10 bewusst gewählt hat, lässt sich davon nicht unterscheiden.
+
+Gemessen an acht echten Töpfen: Die Schwellen liegen zwischen 5 und 15. An den vier Töpfen des Nutzers findet die Erkennung damit 61 statt 54 Wassergaben, an vier fremden 35 statt 34, ohne neuen Fehlalarm, soweit der Verlauf danach das zeigt. In der ersten Hälfte gelernt, geht in der zweiten keine verloren. An nachgestellten Töpfen mit einem Tagesgang von 14 Punkten sinken die Fehlalarme in 60 Tagen von bis zu 29 auf 0. Grenze: Ist die Schwankung so gross wie das Giessen selbst, lässt sich beides nicht trennen, dann wird Giessen übersehen.
 
 **Fehlerfälle:** Sensor umgesteckt oder Batterie gewechselt sieht aus wie Giessen. Nach einer Lücke beginnt der Vergleich darum neu, ebenso wenn ein anderer Sensor gewählt wird (eine blosse Umbenennung zählt nicht), und das Ereignis lässt sich im Protokoll rückgängig machen. Regen auf dem Balkon zählt absichtlich als Giessen.
 
@@ -225,7 +237,11 @@ Doppelt gewählte Telefone bekommen eine Mitteilung. Ist ein Telefon einzeln und
 
 ### Bild in der Mitteilung
 
-Das Telefon lädt das Bild selbst. Es braucht dafür eine von aussen erreichbare Adresse von Home Assistant, erlaubt sind JPEG, PNG und GIF bis 10 MB (Companion-Doku). Sie trägt eine signierte Adresse, die 24 Stunden gilt. Ob beide Apps das zuverlässig laden, ist erst am echten Telefon prüfbar.
+Das Telefon lädt das Bild selbst. Es braucht dafür eine von aussen erreichbare Adresse von Home Assistant, erlaubt sind JPEG, PNG und GIF bis 10 MB (Companion-Doku). Eigene Bilder und solche der Mediathek tragen eine signierte Adresse, die 24 Stunden gilt.
+
+**Absender** (Wunsch des Nutzers): Das runde Symbol links ist das Bild der Pflanze (`icon_url`), bei eigenen Fotos nur der gewählte Ausschnitt, als Quadrat von 256 Punkten aus `PictureView` (`?icon=x,y,zoom`). Ohne Bild steht dort ein Pflänzchen auf der Farbe der Pflanze. Eine Sammelmeldung und der Test eines Telefons nehmen das erste vorhandene Bild, sonst die Farbe der ersten Pflanze. Das grosse Bild kommt nur bei einer einzelnen Pflanze mit: Über der Liste aller stünde sonst eine davon. Der Schalter "Bild der Pflanze mitschicken" gilt für beide. Auf Android ersetzt das grosse Bild das Symbol (Companion-Doku).
+
+ Ob beide Apps das zuverlässig laden, ist erst am echten Telefon prüfbar.
 
 ## OpenPlantbook
 

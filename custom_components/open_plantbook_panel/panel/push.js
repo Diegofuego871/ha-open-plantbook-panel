@@ -31,9 +31,10 @@ export function told(ctx, results) {
 export function notePreview(ctx, draft, onValues = () => {}) {
   const { t } = ctx;
   const [title, text, acts, plain] = [h("b"), h("span"), h("div", { class: "pb-acts2" }), h("span", { class: "pb-sub" }, t("noteNoButtons"))];
-  const shot = h("span", { class: "pb-shot" });
-  const el = h("div", { class: "pb-note", role: "status", "aria-label": t("notePreview") }, h("div", { class: "pb-tx" }, h("span", { class: "pb-app" }, icon("leaf", 14), h("span", {}, "Home Assistant")), title, text, acts, plain), shot);
-  let [timer, asked, image] = [0, 0, null];
+  // Wie auf dem Telefon: links der Absender, das Bild oder ein Symbol in der Farbe der Pflanze, rechts der Anhang
+  const [face, shot] = [h("span", { class: "pb-face" }), h("span", { class: "pb-shot" })];
+  const el = h("div", { class: "pb-note", role: "status", "aria-label": t("notePreview") }, face, h("div", { class: "pb-tx" }, h("span", { class: "pb-app" }, icon("leaf", 14), h("span", {}, "Home Assistant")), title, text, acts, plain), shot);
+  let [timer, asked, image, small] = [0, 0, null, null];
   const api = {
     el, values: null,
     update: () => {
@@ -43,6 +44,10 @@ export function notePreview(ctx, draft, onValues = () => {}) {
       shot.hidden = !blockOf(ctx, plant, "text").image || plant.picture.from === "none";
       image = picture(ctx, plant, image);
       if (image.parentNode !== shot) shot.replaceChildren(image);
+      face.style.background = shot.hidden ? plant.show.color : "";
+      small = picture(ctx, plant, small);
+      const inside = shot.hidden ? icon("sprout", 22) : small;
+      if (shot.hidden || inside.parentNode !== face) face.replaceChildren(inside);
       clearTimeout(timer);
       timer = setTimeout(async () => {
         const turn = asked += 1;

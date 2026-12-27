@@ -111,7 +111,9 @@ Fehlt die Karte nach einem Update, die Seite neu laden, in der App unter "Compan
 
 ## Giessen automatisch erkennen
 
-Als gegossen gilt eine Pflanze, wenn die Bodenfeuchte innert vier Stunden um mindestens 10 Prozentpunkte steigt, oder um mindestens 5, wenn die Erde vorher zu trocken war und danach wieder im guten Bereich liegt. Auch ein plötzlicher Sprung zählt: Beim Giessen schnellt der Wert oft hoch, fällt innert Minuten zurück und bleibt nur wenige Punkte höher. Dafür muss er auf einmal um mindestens 7 Punkte steigen und eine halbe Stunde lang mindestens 3 Punkte höher bleiben. Diese Werte gelten für die Schwelle ab Werk und wachsen mit ihr.
+Als gegossen gilt eine Pflanze, wenn die Bodenfeuchte innert vier Stunden deutlich steigt, oder um mindestens 5 Prozentpunkte, wenn die Erde vorher zu trocken war und danach wieder im guten Bereich liegt. Auch ein plötzlicher Sprung zählt: Beim Giessen schnellt der Wert oft hoch, fällt innert Minuten zurück und bleibt nur wenige Punkte höher. Dafür muss er auf einmal um etwa 70 % der Schwelle steigen und eine halbe Stunde lang mindestens 3 Punkte höher bleiben.
+
+**Was "deutlich" heisst, lernt jede Pflanze selbst.** Bei der einen hebt Giessen den Wert um 8 Punkte, bei der nächsten um 50. Unter "Sensoren" > "Giessen erkennen" steht darum "Automatisch": Einmal am Tag durchsucht die Integration den Verlauf der letzten 180 Tage und legt die Schwelle zwischen das übliche Giessen und die Schwankungen ohne Wasser, etwa durch Sonne auf dem Sensor. Darunter steht, was sie gelernt hat und woraus. Solange weniger als zwei Wassergaben im Verlauf sind, gelten 10 Punkte. Mit "Eigener Wert" legst du die Schwelle selbst fest.
 
 Damit ein einzelner falscher Wert nicht zählt:
 
@@ -121,7 +123,7 @@ Damit ein einzelner falscher Wert nicht zählt:
 - Meldet der Sensor nach dem Anstieg nichts mehr, gilt der Wert erst nach zwei Stunden.
 - Wählst du einen anderen Sensor, beginnt der Vergleich neu.
 
-Danach endet die Erinnerung, die Meldung verschwindet von den Telefonen, der Zeitplan beginnt neu, und im Protokoll steht "erkannt" mit den Werten vorher und nachher. War es falsch, nimmst du es im Protokoll zurück. Schwelle und Anzahl Messwerte stellst du je Pflanze unter "Sensoren" ein, die Erkennung lässt sich auch ausschalten.
+Danach endet die Erinnerung, die Meldung verschwindet von den Telefonen, der Zeitplan beginnt neu, und im Protokoll steht "erkannt" mit den Werten vorher und nachher. War es falsch, nimmst du es im Protokoll zurück. Die Anzahl Messwerte stellst du je Pflanze unter "Sensoren" ein, die Erkennung lässt sich auch ausschalten.
 
 ### Früheres Giessen suchen
 
@@ -211,6 +213,8 @@ Notify-Gruppen und Telefone ohne eindeutigen Benutzer folgen dem Standard.
 Ohne eigenen Text steht der Satz da, der zum Problem passt. Sonst schreibst du selbst und fügst Bausteine ein: Pflanze, Bereich, Messwert, Sollwert, letzte Bewässerung. "Test senden" schickt den jetzigen Entwurf sofort, ohne Knöpfe.
 
 Für das Bild braucht das Telefon eine von aussen erreichbare Adresse von Home Assistant. Bilder von OpenPlantbook lädt es direkt dort.
+
+Das runde Symbol des Absenders ist ebenfalls das Bild der Pflanze, bei eigenen Fotos der gewählte Ausschnitt. Ohne Bild steht dort ein Pflänzchen auf der Farbe der Pflanze. Eine Sammelmeldung zeigt das erste vorhandene Bild. "Bild der Pflanze mitschicken" schaltet beide Bilder aus.
 
 ## Erinnerungen
 
