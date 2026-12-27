@@ -10,9 +10,11 @@
 
 ## Installation
 
-1. In HACS add `https://github.com/Diegofuego871/ha-open-plantbook-panel` as a custom repository of type "Integration".
-2. Download "Open Plantbook Panel" and restart Home Assistant.
+1. Open Settings > Marketplace, tap "Add from link" and enter `https://github.com/Diegofuego871/ha-open-plantbook-panel`.
+2. On the page of "Open Plantbook Panel" tap "Install", then restart Home Assistant.
 3. Add "Open Plantbook Panel" under Settings > Devices & services. The wizard guides you through the rest.
+
+Only administrators can install. The Marketplace also needs a connected GitHub account to add from a link; if the connection is missing, it offers "Connect GitHub".
 
 ## Connect to OpenPlantbook
 
