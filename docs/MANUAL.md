@@ -83,7 +83,7 @@ The button with the arrows at the top of the panel starts arranging. Use the han
 
 Tapping a plant opens its statistics, for every user. Choose the reading or "Watering" at the top and the period below. The charts build up anew with every choice:
 
-- **History** with the good range. For soil moisture a drop shows when the plant was watered.
+- **History** with the good range. For soil moisture a drop shows when the plant was watered. It sits at the peak of the rise, even if "Watered" was pressed hours later; the log keeps the time of the entry.
 - **In the good range:** share of time, measured by the current limits. It is left out for brightness, because nights are always dark.
 - **Lowest and highest value** per hour, day or month.
 - **Watering:** how many days lay in between, from the log.

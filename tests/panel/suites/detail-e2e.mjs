@@ -235,6 +235,48 @@ for (const mobile of devices) {
   check("Ohne Rechte: kein ändernder Befehl", (await reader.page.evaluate(() => window.__server.calls.map((c) => c.type).filter((x) => x.startsWith("open_plantbook_panel/") && !x.endsWith("/log")))).join() === "open_plantbook_panel/done");
   await reader.ctx.close();
 
+  // "Gegossen" drückt man oft Stunden später: der Tropfen gehört trotzdem an die Spitze des Anstiegs (Rückmeldung des Nutzers)
+  const pour = await open(browser, { mobile });
+  const pours = async (log) => pour.page.evaluate(async ([plant, entries]) => {
+    const [HOUR, server] = [3600000, window.__server];
+    const now = Date.now();
+    // Trocknet langsam, springt vor 26 Stunden und fällt wieder. Vor 60 Stunden ein kurzes Zittern um 2 %
+    const value = (h) => (h > 26 ? 28 - (168 - h) / 24 + (h === 60 ? 2 : 0) : h === 26 ? 48 : 34 - (26 - h) / 12);
+    server.history = (entity) => ({ [entity]: Array.from({ length: 336 }, (_, i) => ({ s: String(Math.round(value(168 - i / 2))), lu: (now - (168 - i / 2) * HOUR) / 1000 })) });
+    server.logs[plant] = entries.map((hours, i) => ({ id: `s${i}`, at: new Date(now - hours * HOUR).toISOString(), kind: "watered", data: { how: "panel" }, who: "Kim" }));
+    server.publish();
+  }, [id, log]);
+  const where = async () => {
+    const window7 = pour.frame.getByRole("dialog");
+    await pour.frame.getByRole("button", { name: /Monstera.*öffnen/ }).click();
+    await window7.locator(".pb-pour.pb-in").last().waitFor({ state: "attached" });
+    await pour.page.waitForTimeout(1500);
+    const found = await window7.locator(".pb-chartbox").first().evaluate((el) => {
+      const points = el.querySelector(".pb-curve").getAttribute("d").split(/[ML]/).filter(Boolean).map((x) => x.split(" ").map(Number));
+      const [left, right] = [points[0][0], points.at(-1)[0]];
+      const hours = (x) => Math.round((1 - (x - left) / (right - left)) * 168);
+      return [hours(points.reduce((a, b) => (b[1] < a[1] ? b : a))[0]), [...el.querySelectorAll(".pb-pour line")].map((line) => hours(Number(line.getAttribute("x1"))))];
+    });
+    await pour.page.screenshot({ path: `${outDir}stats-pour-${mobile ? "mobile" : "desktop"}.png` });
+    await window7.getByRole("button", { name: "Schliessen" }).first().click();
+    await window7.waitFor({ state: "detached" });
+    return JSON.stringify(found);
+  };
+  await pours([21]);
+  const after = await where();
+  check("Später eingetragen: der Tropfen steht an der Spitze", after === "[26,[26]]", after);
+  await pours([27]);
+  const ahead = await where();
+  check("Vorher eingetragen: ebenso", ahead === "[26,[26]]", ahead);
+  await pours([24, 20]);
+  const both = await where();
+  check("Zwei Einträge zum selben Anstieg: ein Tropfen", both === "[26,[26]]", both);
+  await pours([100, 58, 10]);
+  const alone = await where();
+  check("Ohne Anstieg in der Nähe bleibt der Tropfen, wo er eingetragen ist", alone === "[26,[100,58,10]]", alone);
+  check("Keine Fehler bei den Tropfen", !pour.errors.length, pour.errors.join("; "));
+  await pour.ctx.close();
+
   // Die Grafiken zeichnen sich auch, wenn das Gerät Bewegung reduziert (Entscheid des Nutzers)
   const calm = await open(browser, { mobile, calm: true });
   await calm.frame.getByRole("button", { name: /Monstera.*öffnen/ }).click();

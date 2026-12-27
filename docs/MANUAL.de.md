@@ -83,7 +83,7 @@ Der Knopf mit den Pfeilen oben im Panel schaltet das Ordnen ein. Am Griff versch
 
 Antippen einer Pflanze öffnet ihre Statistik, für alle Benutzer. Oben wählst du den Messwert oder "Giessen", darunter den Zeitraum. Die Grafiken bauen sich bei jeder Auswahl neu auf:
 
-- **Verlauf** mit dem guten Bereich. Bei der Bodenfeuchte zeigt ein Tropfen, wann gegossen wurde.
+- **Verlauf** mit dem guten Bereich. Bei der Bodenfeuchte zeigt ein Tropfen, wann gegossen wurde. Er steht an der Spitze des Anstiegs, auch wenn "Gegossen" erst Stunden später gedrückt wurde; im Protokoll bleibt die Zeit des Eintrags.
 - **Im guten Bereich:** Anteil der Zeit, gemessen an den heutigen Grenzwerten. Bei der Helligkeit fehlt er, weil es nachts immer dunkel ist.
 - **Tiefster und höchster Wert** je Stunde, Tag oder Monat.
 - **Giessen:** wie viele Tage dazwischen lagen, aus dem Protokoll.

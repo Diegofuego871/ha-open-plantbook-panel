@@ -270,7 +270,7 @@ Hochladen, am Telefon aufnehmen oder Adresse angeben. Das Gerät verkleinert das
 | Text mit Bausteinen, Vorschau, Test | angepasst: Pflanze, Bereich, Messwert, Sollwert, letzte Bewässerung, Bild |
 | Erinnerung | angepasst: Zustand über Tage statt Zeitpunkt, Höchstzahl, Zeitplan, Sammelmeldung, Uhrzeiten |
 | Vorschau unter "Anzeige" | angepasst: am Desktop daneben, weil die Liste der Optionen länger ist (Variante B zeigt sie wie bisher unten) |
-| Protokoll | angepasst: Ereignisse statt Läufe, dazu eine Statistik (`stats.js`): Verlauf, Anteil im guten Bereich, Spannen, Tage zwischen dem Giessen. Sie öffnet sich beim Antippen der Pflanze (Entscheid 2026-12-26) |
+| Protokoll | angepasst: Ereignisse statt Läufe, dazu eine Statistik (`stats.js`): Verlauf, Anteil im guten Bereich, Spannen, Tage zwischen dem Giessen. Der Tropfen "Gegossen" steht im Verlauf an der Spitze des nächsten Anstiegs (12 Stunden davor bis 2 danach), nicht bei der Zeit des Eintrags. Sie öffnet sich beim Antippen der Pflanze (Entscheid 2026-12-26) |
 | Kapitel der Einstellungen | jedes mit eigenem Symbol und fester Farbe, alle in `SIGNS` in `panel/parts.js`: dasselbe Thema sieht im Haus und bei der Pflanze gleich aus. Neue Kapitel nur über `block`, `chapter`, `grouphead` oder `section`; `settings-e2e.mjs` prüft es |
 | Easter Egg | neu gezeichnet (`egg.js`): dreimal auf das Symbol oben links, eine Giesskanne füllt den Bildschirm zur Hälfte, darin Name und Version. Läuft auch bei "Bewegung reduzieren" ganz, bei jedem Benutzer, berührt keine Daten und endet nach 10 Sekunden (Entscheid des Nutzers, 2026-12-27, Mockup "easteregg-v1", Variante A) |
 | Geräteverbindung, Suche im Netz, Trommel, Programmlauf, Live-Aktivität, Routinen, Töne | weggelassen |

@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md)
 
+## [0.7.2] - 2026-12-27
+
+### Behoben
+
+- Im Verlauf der Bodenfeuchte steht der Tropfen für "Gegossen" jetzt an der Spitze des Anstiegs. Bisher stand er dort, wo der Knopf gedrückt oder das Giessen bestätigt wurde, oft Stunden später. Ohne deutlichen Anstieg in der Nähe bleibt er bei der Zeit des Eintrags.
+
 ## [0.7.1] - 2026-12-27
 
 ### Geändert

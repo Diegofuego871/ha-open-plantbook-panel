@@ -2,6 +2,12 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.7.2] - 2026-12-27
+
+### Fixed
+
+- In the chart of the soil moisture, the drop for "Watered" now sits at the peak of the rise. Until now it sat where the button was pressed or the watering was confirmed, often hours later. Without a clear rise nearby it stays at the time of the entry.
+
 ## [0.7.1] - 2026-12-27
 
 ### Changed

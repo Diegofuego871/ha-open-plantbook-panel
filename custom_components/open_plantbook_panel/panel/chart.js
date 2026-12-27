@@ -128,10 +128,36 @@ export function scaleOf(ctx, k, values, [min, max]) {
 export const gridOf = (rows, y, L, right) => `<g class="pb-lines">${rows.map((v) => `<line x1="${L}" x2="${right}" y1="${y(v)}" y2="${y(v)}"/>`).join("")}</g>${rows.map((v) => `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end"></text>`).join("")}`;
 export const words = (svg, texts) => texts.forEach((text, i) => { svg.querySelectorAll("text")[i].textContent = text; });
 
+// Spitzen plötzlicher Anstiege: mindestens 5 % innert einer Stunde. Ein Fühler in der Luft (bis 3 %) ist kein Vergleich: das Einstecken ist kein Giessen
+const [JUMP, AIR, BEFORE, AFTER] = [5, 3, 12 * HOUR, 2 * HOUR];
+function peaks(points) {
+  const found = [];
+  let recent = []; // was in der letzten Stunde galt, samt dem Wert, der davor stand
+  let top = null;
+  for (const p of points) {
+    if (p.y === null) { recent = []; top = null; continue; }
+    while (recent.length > 1 && recent[1].at <= p.at - HOUR) recent.shift();
+    if (recent.some((q) => q.y > AIR && p.y - q.y >= JUMP)) {
+      // Was zusammenhängt, ist ein Anstieg: es zählt sein höchster Wert
+      if (!top) found.push(top = { ...p }); else if (p.y > top.y) Object.assign(top, p);
+    } else top = null;
+    recent.push(p);
+  }
+  return found.map((p) => p.at);
+}
+// "Gegossen" wird oft erst Stunden später gedrückt, und auch erkannt ist es erst, wenn der Anstieg bestätigt ist. Der Tropfen gehört an den Anstieg
+// selbst, wenn einer in der Nähe liegt. Zwei Einträge zum selben Anstieg sind ein Giessen. Das Protokoll behält die Zeit des Eintrags
+function atPeaks(drops, points) {
+  const tops = peaks(points);
+  return [...new Set(drops.map((at) => tops.filter((top) => top >= at - BEFORE && top <= at + AFTER).sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0] ?? at))].sort((a, b) => a - b);
+}
+
 // Der Verlauf zeichnet sich von links nach rechts, der Endpunkt fährt mit. drops: Zeitpunkte, zu denen gegossen wurde
 export function chart(ctx, k, points, limits, days, drops = []) {
   const { t } = ctx;
   const known = points.filter((p) => p.y !== null);
+  // Ein Jahr zeigt Tagesmittel: darin ist kein Anstieg innert Stunden zu sehen
+  const poured = days > 60 ? drops : atPeaks(drops, points);
   const { y0, y1, zone, step, rows } = scaleOf(ctx, k, known.map((p) => ctx.shown(k, p.y)), limits);
   const [start, end] = [Date.now() - days * DAY, Date.now()];
   const label = (at) => ctx.date(at, days > 60 ? { month: "short" } : days > 1 ? { day: "numeric", month: "short" } : { hour: "2-digit", minute: "2-digit" });
@@ -146,7 +172,7 @@ export function chart(ctx, k, points, limits, days, drops = []) {
     let pen = "M";
     for (const p of shown) { if (p.y === null) { pen = "M"; continue; } path += `${pen}${x(p.at).toFixed(1)} ${y(ctx.shown(k, p.y)).toFixed(1)}`; pen = "L"; }
     const times = ticks(start, end, days, W < 480 ? 4 : 8).filter((at) => x(at) > L + 20 && x(at) < W - 34); // am Rand fehlt der Beschriftung der Platz
-    const inside = drops.filter((at) => at >= start && at <= end);
+    const inside = poured.filter((at) => at >= start && at <= end);
     box.innerHTML = `<svg height="${H}" role="img">${gridOf(rows, y, L, W - R)}<rect class="pb-goodzone" x="${L}" y="${y(zone[1])}" width="${W - L - R}" height="${Math.max(0, y(zone[0]) - y(zone[1]))}"/>${
       times.map((at) => `<text x="${x(at)}" y="${H - 4}" text-anchor="middle"></text>`).join("")}${inside.map((at) => `<g class="pb-pour"><line x1="${x(at)}" x2="${x(at)}" y1="10" y2="${H - B}"/><path transform="translate(${x(at) - 9} ${H - B - 20}) scale(.75)" d="${ICONS.water}"/></g>`).join("")
     }<svg class="pb-reveal" height="${H}"><path class="pb-curve" d="${path}"/></svg><circle class="pb-end2" r="5"/><g></g></svg>`; // nur eigene Zahlen
@@ -191,7 +217,7 @@ export function chart(ctx, k, points, limits, days, drops = []) {
   };
   const more = h("div");
   const toggle = button(t("chartTable"), { iconName: "list", "aria-expanded": "false", onclick: () => { const on = toggle.getAttribute("aria-expanded") !== "true"; toggle.setAttribute("aria-expanded", String(on)); more.replaceChildren(on ? table() : ""); } });
-  return h("div", {}, wrap, h("p", { class: "pb-sub pb-keys" }, h("span", {}, h("i", { class: "pb-goodmark" }), t("chartText")), drops.some((at) => at >= start) && h("span", {}, icon("water", 16), t("chartDrops"))), facts, h("div", { class: "pb-actions" }, toggle), more);
+  return h("div", {}, wrap, h("p", { class: "pb-sub pb-keys" }, h("span", {}, h("i", { class: "pb-goodmark" }), t("chartText")), poured.some((at) => at >= start) && h("span", {}, icon("water", 16), t("chartDrops"))), facts, h("div", { class: "pb-actions" }, toggle), more);
 }
 
 // Kennzahlen, die beim Aufbau hochzählen: [Anteil => Text, Beschriftung]
