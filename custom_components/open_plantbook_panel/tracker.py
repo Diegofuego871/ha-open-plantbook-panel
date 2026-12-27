@@ -279,6 +279,16 @@ class Tracker:
 
     # ----- Erledigen -----
 
+    def _last_done(self, key: str, task_id: str, last: datetime) -> datetime | None:
+        """
+        Die letzte wirkliche Erledigung einer Aufgabe. None: noch nie, `last` ist dann nur der Tag des Anlegens. Im Stand sieht beides gleich aus, den
+        Unterschied kennt das Protokoll: Es nennt jede Aufgabe, die ein Eintrag weitergestellt hat. Reicht es nicht mehr so weit zurück, gilt sie als erledigt.
+        """
+        entries = [entry for entry in self.log.entries(key) if task_id in ((entry["data"].get("before") or {}).get("tasks") or {})]
+        if not entries and last >= self.log.since(key):
+            return None
+        return max([last, *(at for entry in entries if (at := parse(entry["data"].get("earlier") or entry["at"])))])
+
     @callback
     def async_done(self, key: str, kind: str, *, task_id: str | None = None, how: str = "panel", user: str | None = None, at: datetime | None = None, **data: Any) -> None:
         """Gegossen, gedüngt oder eine andere Aufgabe erledigt. `at`: schon früher, ohne laufende Probleme zu berühren."""
@@ -291,6 +301,9 @@ class Tracker:
         for task in plant["tasks"] if newest else ():
             if task["id"] == task_id or (task_id is None and task["kind"] == kind):
                 if old := state["tasks"].get(task["id"]):
+                    # Giessen und Düngen gelten für die ganze Pflanze, alles andere hat nur seinen eigenen Stand
+                    if at and not field and (done := self._last_done(key, task["id"], parse(old["last"]))) and at < done:
+                        continue
                     before["tasks"][task["id"]] = old["last"]
                 state["tasks"] = {**state["tasks"], task["id"]: TASK({"last": stamp})}
         if field and newest:

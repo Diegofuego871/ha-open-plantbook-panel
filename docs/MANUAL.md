@@ -115,7 +115,7 @@ Then the reminder ends, the message disappears from the phones, the schedule sta
 
 ### Search past watering
 
-In the statistics of a plant under "Watering", the button "Search past watering" applies the same check to the stored readings, up to one year back. You see every find with its time and values, switch off what is wrong and add the rest. Next to it you can add a single watering by hand. Both are for administrators only.
+In the statistics of a plant under "Watering", the button "Search past watering" applies the same check to the stored readings, up to one year back. You see every find with its time and values, switch off what is wrong and add the rest. Next to it you can add a single watering by hand. Both are for administrators only. A date before the last time only appears in the log and changes neither "last" nor the schedule; the same goes for repotting, pruning and your own tasks.
 
 - Home Assistant keeps single readings for ten days by default, before that only an hourly mean. Older watering is therefore detected less reliably.
 - If the sensor was in another pot before, those finds do not belong to this plant.

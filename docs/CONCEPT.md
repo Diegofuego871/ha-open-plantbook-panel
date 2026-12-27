@@ -130,7 +130,7 @@ Die Prüfung überlebt einen Neustart. Im Protokoll steht: von, auf, und durch w
 
 **Danach:** Erinnerung beendet, Mitteilung auf den Telefonen entfernt, Frist im Zeitplan beginnt neu, Eintrag im Protokoll. Meldet jemand "Gegossen" und der Sensor bleibt 12 Stunden zu trocken, beginnt das Problem von vorn.
 
-**Nachträglich:** `past.py` spielt die gespeicherten Messwerte durch dieselbe Prüfung, 30 Tage einzeln, davor bis ein Jahr als Stundenmittel. Eingetragen wird erst nach Bestätigung, mit dem Beginn des Anstiegs als Zeitpunkt. Was im Protokoll innert 12 Stunden schon steht, kommt nicht nochmals. Ein älterer Eintrag ändert "Zuletzt" und Zeitplan nicht.
+**Nachträglich:** `past.py` spielt die gespeicherten Messwerte durch dieselbe Prüfung, 30 Tage einzeln, davor bis ein Jahr als Stundenmittel. Eingetragen wird erst nach Bestätigung, mit dem Beginn des Anstiegs als Zeitpunkt. Was im Protokoll innert 12 Stunden schon steht, kommt nicht nochmals. Ein älterer Eintrag ändert "Zuletzt" und Zeitplan nicht. Das gilt für jede Aufgabe: Eine noch nie erledigte beginnt mit dem Tag des Anlegens und lässt sich davor nachtragen. Ob sie schon erledigt wurde, sagt das Protokoll; reicht es nicht mehr so weit zurück, gilt sie als erledigt.
 
 ### Tage bis zum Giessen
 

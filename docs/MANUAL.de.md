@@ -115,7 +115,7 @@ Danach endet die Erinnerung, die Meldung verschwindet von den Telefonen, der Zei
 
 ### Früheres Giessen suchen
 
-In der Statistik einer Pflanze unter "Giessen" sucht der Knopf "Früheres Giessen suchen" mit derselben Prüfung in den gespeicherten Messwerten, höchstens ein Jahr zurück. Du siehst jeden Fund mit Zeitpunkt und Werten, schaltest Falsches aus und trägst den Rest ein. Daneben trägst du mit "Nachtragen" ein einzelnes Giessen von Hand ein. Beides können nur Administratoren.
+In der Statistik einer Pflanze unter "Giessen" sucht der Knopf "Früheres Giessen suchen" mit derselben Prüfung in den gespeicherten Messwerten, höchstens ein Jahr zurück. Du siehst jeden Fund mit Zeitpunkt und Werten, schaltest Falsches aus und trägst den Rest ein. Daneben trägst du mit "Nachtragen" ein einzelnes Giessen von Hand ein. Beides können nur Administratoren. Ein Datum vor der letzten Erledigung steht nur im Protokoll und ändert weder "Zuletzt" noch den Zeitplan, auch bei Umtopfen, Zurückschneiden und eigenen Aufgaben.
 
 - Einzelne Messwerte bewahrt Home Assistant ab Werk zehn Tage auf, davor nur ein Mittel je Stunde. Älteres Giessen wird darum weniger sicher erkannt.
 - Steckte der Sensor früher in einem anderen Topf, gehören diese Funde nicht zu dieser Pflanze.

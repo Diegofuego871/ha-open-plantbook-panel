@@ -61,6 +61,11 @@ class Log:
         """Ältester zuerst."""
         return self._entries.get(key, [])
 
+    def since(self, key: str) -> datetime:
+        """Ab wann das Protokoll vollständig ist. Davor kann etwas geschehen sein, das inzwischen herausgefallen ist."""
+        found, oldest = self.entries(key), dt_util.utcnow() - timedelta(days=LOG_DAYS)
+        return max(oldest, parse(found[0]["at"])) if len(found) >= LOG_MAX else oldest
+
     @callback
     def _save(self) -> None:
         self._store.async_delay_save(lambda: self._entries, 5)

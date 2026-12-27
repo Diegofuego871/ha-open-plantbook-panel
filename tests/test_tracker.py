@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.open_plantbook_panel import log
 from custom_components.open_plantbook_panel.const import STORE_STATE
-from custom_components.open_plantbook_panel.state import STATE, parse
+from custom_components.open_plantbook_panel.state import STATE, TASK, parse
 
 from .common import Garden
 
@@ -299,6 +300,97 @@ async def test_an_older_date_does_not_replace_a_newer_one(garden: Garden) -> Non
     assert garden.manager.states.of(key)["conditions"]["moisture_low"]["acked"]
     assert garden.manager.tracker.async_undo(key, garden.manager.log.entries(key)[-1]["id"])
     assert parse(garden.manager.states.of(key)["watered"]) == now and garden.manager.states.of(key)["conditions"]["moisture_low"]["acked"]
+
+
+OTHER = [{"id": "c" * 32, "kind": kind, "every": 30, "name": name} for kind, name in (("own", "Drehen"), ("repot", ""), ("cut", ""))]
+
+
+def ago(**span: float) -> datetime:
+    return dt_util.utcnow() - timedelta(**span)
+
+
+@pytest.mark.parametrize("task", OTHER, ids=lambda task: task["kind"])
+async def test_an_older_date_never_moves_a_task_back(garden: Garden, task: dict) -> None:
+    """Umtopfen, Schneiden und eigene Aufgaben wie Giessen: Älteres als die letzte Erledigung steht nur im Protokoll."""
+    key = await garden.plant("Efeu", tasks=[task])
+    tracker, begin = garden.manager.tracker, dt_util.utcnow()
+
+    def last() -> datetime:
+        return parse(tracker.tasks(key)[0]["last"])
+
+    def done(at: datetime | None = None) -> None:
+        tracker.async_done(key, task["kind"], task_id=task["id"], at=at)
+
+    def undo() -> None:
+        assert tracker.async_undo(key, garden.manager.log.entries(key)[-1]["id"])
+
+    # Noch nie erledigt: der Startpunkt ist nur der Tag des Anlegens, davor darf etwas nachgetragen werden
+    await garden.wait(hours=1)
+    done(old := ago(days=20))
+    assert last() == old
+    done(ago(days=40))
+    assert last() == old and len(garden.log(key)) == 2
+    done(newer := ago(days=10))
+    assert last() == newer
+    done()
+    now = dt_util.utcnow()
+    done(ago(days=5))
+    assert last() == now
+    await garden.restart()
+    tracker = garden.manager.tracker
+    done(ago(days=4))
+    assert last() == now and len(garden.log(key)) == 6
+    # Zurücknehmen, das Letzte zuerst: Was nur im Protokoll stand, ändert auch dabei nichts
+    for expected in (now, now, newer, old, old, begin):
+        undo()
+        assert last() == expected
+    # Alles zurückgenommen: wieder ein blosser Startpunkt
+    done(old)
+    assert last() == old
+
+
+async def test_two_own_tasks_do_not_mix(garden: Garden) -> None:
+    first, second = [{"id": letter * 32, "kind": "own", "every": 30, "name": "Drehen"} for letter in "cd"]
+    key = await garden.plant("Efeu", tasks=[first, second])
+    garden.manager.tracker.async_done(key, "own", task_id=first["id"])
+    garden.manager.tracker.async_done(key, "own", task_id=second["id"], at=ago(days=9))
+    assert {task["id"]: parse(task["last"]) for task in garden.manager.tracker.tasks(key)} == {first["id"]: dt_util.utcnow(), second["id"]: ago(days=9)}
+
+
+@pytest.mark.parametrize("why", ["age", "size"])
+async def test_a_date_counts_as_done_once_the_log_has_forgotten(garden: Garden, monkeypatch: pytest.MonkeyPatch, why: str) -> None:
+    """Das Protokoll reicht nicht unbegrenzt zurück, Umtopfen liegt oft Jahre auseinander: im Zweifel bleibt der Zeitplan."""
+    key = await garden.plant("Efeu", tasks=[OTHER[1]])
+    garden.manager.tracker.async_done(key, "repot", task_id=OTHER[1]["id"])
+    done = dt_util.utcnow()
+    if why == "age":
+        garden.freezer.tick(timedelta(days=370))
+        garden.manager.log.async_prune()
+    else:
+        garden.freezer.tick(timedelta(days=1))
+        monkeypatch.setattr(log, "LOG_MAX", 3)
+        for _ in range(3):
+            garden.manager.tracker.async_done(key, "feed")
+    assert not [entry for entry in garden.manager.log.entries(key) if entry["kind"] == "done"]
+    garden.manager.tracker.async_done(key, "repot", task_id=OTHER[1]["id"], at=done - timedelta(days=30))
+    assert parse(garden.manager.tracker.tasks(key)[0]["last"]) == done
+    garden.manager.tracker.async_done(key, "repot", task_id=OTHER[1]["id"], at=done + timedelta(hours=5))
+    assert parse(garden.manager.tracker.tasks(key)[0]["last"]) == done + timedelta(hours=5)
+
+
+async def test_a_log_from_before_is_understood(garden: Garden) -> None:
+    """Bis 0.3.0 schob jedes Nachtragen "Zuletzt" zurück. Dieser Stand bleibt gültig, und Zurücknehmen stellt weiterhin her, was vorher galt."""
+    key = await garden.plant("Efeu", tasks=[OTHER[1]])
+    task, state, tracker = OTHER[1]["id"], garden.manager.states.of(key), garden.manager.tracker
+    begin, now, old = state["tasks"][task]["last"], dt_util.utcnow(), ago(days=20)
+    garden.manager.log.async_add(key, "done", how="panel", before={"tasks": {task: begin}}, task="repot", name="")
+    garden.manager.log.async_add(key, "done", how="panel", before={"tasks": {task: now.isoformat()}}, task="repot", name="", earlier=old.isoformat())
+    state["tasks"] = {task: TASK({"last": old.isoformat()})}
+    tracker.async_done(key, "repot", task_id=task, at=ago(days=10))
+    assert parse(tracker.tasks(key)[0]["last"]) == old
+    for expected in (old, now):
+        assert tracker.async_undo(key, garden.manager.log.entries(key)[-1]["id"])
+        assert parse(tracker.tasks(key)[0]["last"]) == expected
 
 
 async def test_everything_survives_a_restart(garden: Garden) -> None:
