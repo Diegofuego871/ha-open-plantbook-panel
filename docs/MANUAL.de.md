@@ -41,7 +41,7 @@ Im Panel "Pflanzen" auf "+" tippen. Nur der Name ist Pflicht.
 
 ![Sensoren einer Pflanze, Erde und Raumklima getrennt](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/sensors-de.jpg)
 
-**Akku:** Mehrere Sensoren sind möglich, der schwächste zählt. Ob er immer, nur wenn schwach oder nie auf der Karte steht, wählst du unter "Anzeige".
+**Akku:** Mehrere Sensoren sind möglich, der schwächste zählt. Unter "Anzeige" wählst du, wie er auf der Karte steht: "Nur wenn schwach", "Symbol und Prozent", "Nur Symbol" oder "Nie". Ist er schwach, steht die Zahl auch bei "Nur Symbol".
 
 ## Bilder
 

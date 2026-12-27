@@ -41,7 +41,7 @@ Tap "+" in the "Plants" panel. Only the name is required.
 
 ![Sensors of a plant, soil and room climate separated](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/sensors-en.jpg)
 
-**Battery:** several sensors are possible, the weakest counts. Under "Display" you choose whether it is shown always, only when weak or never.
+**Battery:** several sensors are possible, the weakest counts. Under "Display" you choose how the card shows it: "Only when weak", "Symbol and percent", "Symbol only" or "Never". When it is weak, "Symbol only" shows the number too.
 
 ## Pictures
 
