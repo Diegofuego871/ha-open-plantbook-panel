@@ -132,9 +132,7 @@ for (const mobile of devices) {
   check("Ohne Statistik aus den Einzelwerten", true);
   // Ein Wert alle paar Sekunden: So viele nimmt der Browser nicht als Argumente einer Funktion an
   await page.evaluate(() => {
-    const { history } = window.__server;
     window.__server.history = (entity, start) => {
-      window.__server.history = history;
       const [from, count] = [Date.parse(start) / 1000, 130000];
       const step = (Date.now() / 1000 - from) / count;
       return { [entity]: Array.from({ length: count }, (_, i) => ({ s: String(20 + (i % 40)), lu: from + i * step })) };
@@ -144,7 +142,7 @@ for (const mobile of devices) {
   const many = await dialog.locator(".pb-curve").waitFor({ timeout: 15000 }).then(() => true, () => false);
   if (many) await dialog.getByRole("button", { name: "Als Tabelle zeigen" }).click();
   check("Sehr viele Einzelwerte: Verlauf und Tabelle", many && (await dialog.locator(".pb-table tbody tr").count()) === 8 && /^20\s%.*59\s%$/.test((await dialog.locator(".pb-table tbody tr").nth(3).locator("td").allTextContents()).slice(1).join(" ")), errors.join("; "));
-  await page.evaluate(() => { window.__server.fail["history/history_during_period"] = "unauthorized"; });
+  await page.evaluate(() => { delete window.__server.history; window.__server.fail["history/history_during_period"] = "unauthorized"; });
   await tab("24 Std.").click();
   await dialog.locator(".pb-info2").waitFor();
   check("Ohne Berechtigung ein Satz statt eines Fehlers", !(await dialog.textContent()).includes("Interner Text"));
