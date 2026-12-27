@@ -7,6 +7,7 @@ Zusatzdaten bleiben draussen. Ausgeliefert wird nur mit Anmeldung oder mit einer
 
 from __future__ import annotations
 
+import asyncio
 import io
 import logging
 from pathlib import Path
@@ -97,6 +98,9 @@ class UploadView(HomeAssistantView):
     url = PICTURE_URL
     name = f"api:{DOMAIN}:upload"
 
+    def __init__(self) -> None:
+        self._one = asyncio.Lock()
+
     async def post(self, request: web.Request) -> web.Response:
         hass = request.app[KEY_HASS]
         if not request[KEY_HASS_USER].is_admin:
@@ -110,7 +114,9 @@ class UploadView(HomeAssistantView):
             if len(data) > PICTURE_MAX:
                 return self.json({"error": "too_large"}, 413)
         try:
-            return self.json({"file": await hass.async_add_executor_job(_store, folder(hass), bytes(data))})
+            # Eines nach dem anderen: beim Auspacken braucht ein grosses Bild viel Speicher
+            async with self._one:
+                return self.json({"file": await hass.async_add_executor_job(_store, folder(hass), bytes(data))})
         except NotAPicture:
             return self.json({"error": "not_a_picture"}, 400)
         except OSError as err:

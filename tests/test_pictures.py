@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import os
 from pathlib import Path
@@ -95,6 +96,25 @@ async def test_upload_errors(hass: HomeAssistant, garden: Garden, hass_client, m
     assert await error(jpeg()) == (500, "not_saved")
     assert await hass.config_entries.async_unload(garden.entry.entry_id)
     assert await error(jpeg()) == (503, "not_loaded")
+
+
+async def test_pictures_are_converted_one_after_the_other(hass: HomeAssistant, garden: Garden, hass_client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ein grosses Bild braucht beim Umwandeln viel Speicher, mehrere zugleich brächten einen kleinen Rechner in Not."""
+    client, real = await hass_client(), pictures.convert
+    running, most = 0, 0
+
+    def slow(data: bytes) -> bytes:
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        time.sleep(0.05)
+        running -= 1
+        return real(data)
+
+    monkeypatch.setattr(pictures, "convert", slow)
+    # Auch ein Bild, das scheitert, gibt den Weg wieder frei
+    answers = await asyncio.gather(*(client.post(URL, data=data) for data in (jpeg(), b"kein Bild", jpeg(), jpeg())))
+    assert [answer.status for answer in answers] == [200, 400, 200, 200] and most == 1
 
 
 async def test_a_removed_plant_takes_its_picture_along(hass: HomeAssistant, garden: Garden, hass_client) -> None:
