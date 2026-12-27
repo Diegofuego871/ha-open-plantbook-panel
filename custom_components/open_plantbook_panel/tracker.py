@@ -44,6 +44,8 @@ class Tracker:
         self._started = dt_util.utcnow()
         # Entitäten, die schon vor dem Neustart ausgefallen waren: erste Meldung danach
         self._first: dict[str, datetime] = {}
+        # Entitäten, die gerade umbenannt werden: alter Name -> neuer
+        self._renamed: dict[str, str] = {}
 
     # ----- Beginn und Ende -----
 
@@ -90,7 +92,15 @@ class Tracker:
     @callback
     def _on_registry(self, event: Event) -> None:
         if event.data["action"] == "update" and (old := event.data.get("old_entity_id")):
-            self.hass.async_create_task(self.settings.async_renamed(old, event.data["entity_id"]))
+            self.hass.async_create_task(self._rename(old, event.data["entity_id"]))
+
+    async def _rename(self, old: str, new: str) -> None:
+        # Beurteilt wird noch innerhalb des Speicherns. Nur so lange gilt der neue Name als derselbe Sensor
+        self._renamed[old] = new
+        try:
+            await self.settings.async_renamed(old, new)
+        finally:
+            self._renamed.pop(old, None)
 
     @callback
     def _tick(self, now: datetime) -> None:
@@ -104,8 +114,9 @@ class Tracker:
     def async_evaluate(self, key: str) -> None:
         plant, state, now = self.settings.plants[key], self.states.of(key), dt_util.utcnow()
         before = (dict(state["conditions"]), dict(state["last"]), dict(state["gone"]), dict(state["tasks"]))
+        source = self.readings.get(key, {}).get("moisture", {}).get("entity")
         self.readings[key] = {metric: self._read(plant, state, metric, entity_id, now) for metric, entity_id in plant["sensors"].items()}
-        self._soak(key, plant, state, now)
+        self._soak(key, plant, state, now, source)
         self._judge(key, plant, state, now)
         self._battery(key, plant, state, now)
         self._tasks(plant, state, now)
@@ -145,11 +156,18 @@ class Tracker:
             return False
         return reported - self._first.setdefault(entity_id, reported) < timedelta(minutes=2)
 
-    def _soak(self, key: str, plant: dict[str, Any], state: dict[str, Any], now: datetime) -> None:
+    def _soak(self, key: str, plant: dict[str, Any], state: dict[str, Any], now: datetime, before: str | None) -> None:
+        """`before`: der Sensor der letzten Beurteilung; None nach einem Start."""
         reading, soak = self.readings[key].get("moisture"), Soak(state["soak"])
-        if reading is None or not plant["detect"] or reading["is"] == "lost":
+        # Zwei Sensoren zeigen in derselben Erde Verschiedenes: der Unterschied ist kein Giessen. Umbenannt bleibt es derselbe
+        other = reading is not None and before not in (None, reading["entity"]) and self._renamed.get(before) != reading["entity"]
+        if ((idle := reading is None or not plant["detect"] or reading["is"] == "lost") or other) and soak.data["samples"]:
             soak.forget()
-        elif reading["value"] is not None and "moisture" not in state["gone"] and (source := self.hass.states.get(reading["entity"])):
+            # Der Verlauf weiss nicht, von welchem Sensor er stammt: nach einem Absturz gälte sonst wieder der alte
+            self.states.async_save()
+        if idle:
+            return
+        if reading["value"] is not None and "moisture" not in state["gone"] and (source := self.hass.states.get(reading["entity"])):
             found = soak.feed(now, reading["value"], plant["limits"]["moisture"], plant["detect_points"], parse(state["watered"]), source.last_reported, plant["detect_confirm"])
             if found:
                 self.async_done(key, "water", how="sensor", **found)

@@ -109,6 +109,7 @@ So that a single wrong value does not count:
 - If one falls back, the check starts again.
 - Pulling the sensor out and putting it back does not count: the moisture had been that high shortly before.
 - If the sensor stops reporting after the rise, the value counts only after two hours.
+- When you choose another sensor, the comparison starts anew.
 
 Then the reminder ends, the message disappears from the phones, the schedule starts anew, and the log shows it as detected with the values before and after. If it was wrong, undo it in the log. Threshold and number of readings are set per plant under "Sensors"; the detection can also be switched off.
 

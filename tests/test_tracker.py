@@ -186,6 +186,44 @@ async def test_the_check_survives_a_restart(garden: Garden) -> None:
     assert garden.log(key) == ["watered:sensor"]
 
 
+@pytest.mark.parametrize("reload", [False, True])
+async def test_another_soil_sensor_is_no_watering(garden: Garden, hass_storage, reload: bool) -> None:
+    """Der neue Sensor zeigt mehr als der alte: Der Unterschied zwischen zweien ist kein Giessen, auch nicht über einen Neustart hinweg."""
+    key, _ = await monstera(garden, 14)
+    await garden.wait(minutes=5)
+    other = await garden.sense("moisture", 45, "neu")
+    await garden.change(key, sensors={"moisture": other})
+    # Auch nach einem Absturz gilt der alte Verlauf nicht mehr: er ist gleich auf der Platte ersetzt
+    await garden.wait(seconds=2)
+    assert [value for _, value in hass_storage[STORE_STATE]["data"]["plants"][key]["soak"]["samples"]] == [45]
+    if reload:
+        await garden.restart()
+    await garden.wait(minutes=30, step=timedelta(minutes=5), alive=(other,))
+    assert garden.manager.states.of(key)["watered"] is None and garden.log(key) == ["start:moisture_low", "end:moisture_low"]
+    # Giessen danach zählt wieder
+    await garden.sense("moisture", 58, "neu")
+    await garden.wait(minutes=12, step=timedelta(minutes=6), alive=(other,))
+    assert garden.log(key)[-1] == "watered:sensor"
+
+
+async def test_the_check_goes_on_when_the_sensor_is_renamed(garden: Garden) -> None:
+    registry = er.async_get(garden.hass)
+    registry.async_get_or_create("sensor", "test", "m", suggested_object_id="topf_moisture")
+    key, _ = await monstera(garden, 25)
+    await garden.wait(hours=1)
+    await garden.sense("moisture", 45)
+    registry.async_update_entity("sensor.topf_moisture", new_entity_id="sensor.neu_moisture")
+    await garden.sense("moisture", 45, "neu")
+    assert garden.manager.settings.plants[key]["sensors"] == {"moisture": "sensor.neu_moisture"}
+    await garden.wait(minutes=12, step=timedelta(minutes=6), alive=("sensor.neu_moisture",))
+    assert garden.log(key) == ["watered:sensor"]
+    # Danach wieder ein anderer Sensor unter dem alten Namen: das ist keine Umbenennung mehr
+    await garden.wait(hours=7, step=timedelta(minutes=30), alive=("sensor.neu_moisture",))
+    await garden.change(key, sensors={"moisture": await garden.sense("moisture", 59)})
+    await garden.wait(minutes=30, step=timedelta(minutes=5), alive=("sensor.topf_moisture",))
+    assert garden.log(key) == ["watered:sensor"]
+
+
 async def test_a_wrong_detection_can_be_undone(garden: Garden) -> None:
     key, _ = await monstera(garden, 30, tasks=[{"id": "a" * 32, "kind": "water", "every": 7}])
     garden.manager.tracker.async_done(key, "water")

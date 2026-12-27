@@ -109,6 +109,7 @@ Damit ein einzelner falscher Wert nicht zählt:
 - Fällt einer zurück, beginnt die Prüfung von vorn.
 - Wird der Sensor nur herausgezogen und wieder eingesteckt, zählt das nicht: Die Feuchte war kurz vorher schon so hoch.
 - Meldet der Sensor nach dem Anstieg nichts mehr, gilt der Wert erst nach zwei Stunden.
+- Wählst du einen anderen Sensor, beginnt der Vergleich neu.
 
 Danach endet die Erinnerung, die Meldung verschwindet von den Telefonen, der Zeitplan beginnt neu, und im Protokoll steht "erkannt" mit den Werten vorher und nachher. War es falsch, nimmst du es im Protokoll zurück. Schwelle und Anzahl Messwerte stellst du je Pflanze unter "Sensoren" ein, die Erkennung lässt sich auch ausschalten.
 
