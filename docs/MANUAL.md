@@ -55,6 +55,12 @@ The browser loads OpenPlantbook pictures directly from there. Source and licence
 
 For each plant, with preview: full or compact, picture, Latin name, units, big value, bars, which readings in which order, battery, extra values from any entity, when the "Watered" button appears, and the colour.
 
+**The ring around the picture** shows the big value, in the same colour as the bar:
+
+- **Level:** full at the maximum, empty at the minimum. An empty ring with a watering can means: water now. Without a sensor it runs empty until the next scheduled watering.
+- **Days:** each dash is one day until watering, at most 14. Without an estimate and for other readings the level is shown.
+- **Arc:** like the bar, too low on the left, good at the top, too high on the right. The dot is the reading. Without a sensor the level is shown.
+
 **Compact** shows a bar with both limits for the large value and the distance in words, for example "8 % left · water in about 3 days". In the last tenth of the good range it turns yellow, below it orange.
 
 ### Default for all cards

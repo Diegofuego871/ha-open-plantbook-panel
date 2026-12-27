@@ -80,10 +80,10 @@ async def test_a_card_follows_the_standard_design_or_has_its_own(garden: Garden)
     settings, manager = garden.manager.settings, garden.manager
     follows = await garden.plant(show={"color": "#112233", "extra": ["light.lampe"]})
     own = await garden.plant("Eigen", own={"show": {"layout": "compact", "units": False}, "repeat": {"on": False}})
-    await settings.async_save_house(HOUSE({"defaults": {"show": {"ring": "temperature", "bars": 1}}}), settings.house)
+    await settings.async_save_house(HOUSE({"defaults": {"show": {"ring": "temperature", "ring_style": "arc", "bars": 1}}}), settings.house)
     shown = manager.view(follows)["show"]
-    assert shown == {**DESIGN({"ring": "temperature", "bars": 1}), "color": "#112233", "extra": ["light.lampe"]}
-    assert manager.view(own)["show"]["ring"] == "moisture" and manager.view(own)["show"]["layout"] == "compact"
+    assert shown == {**DESIGN({"ring": "temperature", "ring_style": "arc", "bars": 1}), "color": "#112233", "extra": ["light.lampe"]}
+    assert manager.view(own)["show"]["ring"] == "moisture" and manager.view(own)["show"]["ring_style"] == "level" and manager.view(own)["show"]["layout"] == "compact"
 
     # Auf alle anwenden: nur das Design fällt weg, sonst nichts Eigenes
     await settings.async_follow_design([follows, own])

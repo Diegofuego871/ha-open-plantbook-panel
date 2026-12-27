@@ -2,11 +2,20 @@
 
 [Deutsch](CHANGELOG.de.md)
 
-## [0.4.1] - 2026-12-27
+## [0.5.0] - 2026-12-27
+
+### Added
+
+- The ring around the picture has three styles: "Level", "Days" and "Arc". Set it for all cards under "Cards" or per plant under "Display".
 
 ### Changed
 
+- The ring now uses the same scale and colour as the bar: full at the maximum, empty at the minimum. Until now it showed the moisture from 0 to 100 %.
 - When a window stays open after saving, the "Save" button turns green and says "Saved".
+
+### Fixed
+
+- Short names no longer break in the middle of a word on narrow compact cards.
 
 ## [0.4.0] - 2026-12-27
 

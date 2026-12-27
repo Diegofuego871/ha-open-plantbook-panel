@@ -245,7 +245,7 @@ Hochladen, am Telefon aufnehmen oder Adresse angeben. Das Gerät verkleinert das
 | Auslieferung des Panels, Module mit `?v=`, Speicher ohne Neuladen, Konflikt beim Speichern | übernommen |
 | Rechte, Sicherheitstests, CI (HACS, hassfest, pytest, Playwright) | übernommen |
 | Empfänger, Ruhezeit, Zuordnung Telefon zu Benutzer, Knöpfe, Aufrufe mit Zeitlimit | übernommen, erweitert um eigene Gruppen |
-| Kachel | angepasst: Ring zeigt Bodenfeuchte mit gutem Bereich um das Bild der Pflanze, Balken für die übrigen Werte |
+| Kachel | angepasst: Ring um das Bild der Pflanze, Balken für die übrigen Werte. Der Ring folgt derselben Skala wie der Balken (Minimum bis Maximum) und hat drei Stile: Füllstand, Tage, Bogen (Entscheid des Nutzers, 2026-12-27, Mockup "ring-v1") |
 | Details der Meldung ordnen | angepasst: wird zu "Werte und Reihenfolge" auf der Karte |
 | Text mit Bausteinen, Vorschau, Test | angepasst: Pflanze, Bereich, Messwert, Sollwert, letzte Bewässerung, Bild |
 | Erinnerung | angepasst: Zustand über Tage statt Zeitpunkt, Höchstzahl, Zeitplan, Sammelmeldung, Uhrzeiten |

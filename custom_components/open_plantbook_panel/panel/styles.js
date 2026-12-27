@@ -67,7 +67,6 @@ b { font-weight: 600; }
 .pb-ringrow { display: flex; align-items: center; gap: 16px; }
 .pb-ring { position: relative; flex: none; width: 136px; height: 136px; }
 .pb-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.pb-ring > svg circle { fill: none; stroke-width: 8; }
 .pb-track { stroke: color-mix(in srgb, var(--c) 20%, transparent); }
 .pb-arc { stroke: var(--c); stroke-linecap: round; transition: stroke-dasharray .8s ease, opacity .3s; }
 .pb-info { flex: 1; min-width: 0; display: grid; gap: 5px; }
@@ -275,10 +274,22 @@ section + .pb-frame { margin-top: 18px; }
 .pb-tile h3 { line-height: 1.25; }
 .pb-tl .pb-ib:not(.pb-move) { background: none; margin: -4px -8px -4px 0; }
 .pb-ring { width: 128px; height: 128px; }
-.pb-ring path, .pb-ring circle { fill: none; stroke-width: 8; }
-.pb-ring .pb-track { stroke: color-mix(in srgb, var(--pb-text) 10%, transparent); }
-.pb-ring .pb-zone { stroke: color-mix(in srgb, var(--state) 32%, var(--pb-card)); }
-.pb-ring .pb-arc { stroke: var(--state); stroke-linecap: round; }
+.pb-ring > svg { overflow: visible; }
+.pb-ring > svg :is(path, circle) { fill: none; stroke-width: 8; }
+.pb-ring.pb-fine { --mood: var(--pb-good); }
+.pb-ring.pb-near { --mood: light-dark(#ca8a04, #fbbf24); }
+.pb-ring.pb-dry { --mood: var(--pb-dry); }
+.pb-s-wet .pb-ring.pb-dry { --mood: var(--state); }
+.pb-ring :is(.pb-track, .pb-day) { stroke: color-mix(in srgb, var(--pb-text) 15%, transparent); }
+.pb-ring.pb-dry .pb-track { stroke: color-mix(in srgb, var(--mood) 26%, transparent); }
+.pb-ring .pb-arc { stroke: var(--mood); stroke-linecap: round; }
+.pb-ring .pb-day.pb-on { stroke: var(--mood); }
+.pb-ring :is(.pb-low, .pb-fine, .pb-high) { stroke-linecap: round; }
+.pb-ring .pb-low { stroke: color-mix(in srgb, var(--pb-dry) 70%, var(--pb-card)); }
+.pb-ring .pb-fine { stroke: color-mix(in srgb, var(--pb-good) 65%, var(--pb-card)); }
+.pb-ring .pb-high { stroke: color-mix(in srgb, var(--pb-wet) 70%, var(--pb-card)); }
+.pb-ring > svg .pb-dot { fill: var(--pb-text); stroke: var(--pb-card); stroke-width: 4; }
+.pb-ring .pb-sign { position: absolute; right: 0; bottom: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--mood); color: light-dark(#fff, #1c1005); box-shadow: 0 0 0 3px var(--pb-card); }
 .pb-ring .pb-pic { position: absolute; inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px); border-radius: 50%; }
 .pb-ringrow { pointer-events: none; }
 .pb-big { font-size: 34px; font-variant-numeric: tabular-nums; }
@@ -390,8 +401,6 @@ section + .pb-frame { margin-top: 18px; }
 div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-blockcard { margin-top: 12px; }
 .pb-dlg { overflow: clip; }
 .pb-backbtn { margin-right: auto; }
-.pb-ring.pb-out .pb-arc { stroke: var(--pb-dry); }
-.pb-s-wet .pb-ring.pb-out .pb-arc { stroke: var(--state); }
 .pb-bh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; }
 .pb-bh h3 { font-size: 16px; font-weight: 600; }
 .pb-bh .pb-btn { margin-left: auto; }
@@ -489,14 +498,16 @@ button.pb-read { cursor: pointer; }
 .pb-compact { gap: 8px; padding: 12px 14px; align-self: start; }
 .pb-compact .pb-ring { width: 60px; height: 60px; }
 .pb-compact .pb-ring .pb-pic { inset: 7px; width: 46px; height: 46px; }
-.pb-compact .pb-tl { gap: 12px; }
+.pb-compact .pb-ring > svg .pb-dot { r: 13px; }
+.pb-compact .pb-ring .pb-sign { right: -3px; bottom: -3px; width: 22px; height: 22px; box-shadow: 0 0 0 2px var(--pb-card); }
+.pb-compact .pb-sign svg { width: 14px; height: 14px; }
+.pb-compact .pb-tl { gap: 8px; }
 .pb-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .pb-view > .pb-log { border-top: 1px solid var(--pb-line); }
 .pb-title { margin: 0; }
 .pb-credit { margin: 8px 0 0; overflow-wrap: anywhere; }
 .pb-art > div > .pb-pic { width: 100%; height: auto; aspect-ratio: 1; border-radius: 22px; }
 a.pb-btn { color: var(--pb-text); }
-@media (max-width: 480px) { .pb-compact .pb-tl { gap: 8px; } }
 /* Bereiche verschieben: beim Ziehen bleibt von jedem nur der Name */
 .pb-areas { position: relative; }
 .pb-fh .pb-move { background: var(--pb-soft); margin-right: -4px; }

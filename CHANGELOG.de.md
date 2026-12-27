@@ -2,11 +2,20 @@
 
 [English](CHANGELOG.md)
 
-## [0.4.1] - 2026-12-27
+## [0.5.0] - 2026-12-27
+
+### Neu
+
+- Der Ring um das Bild hat drei Stile: "Füllstand", "Tage" und "Bogen". Einstellbar für alle Karten unter "Karten" oder je Pflanze unter "Anzeige".
 
 ### Geändert
 
+- Der Ring benutzt jetzt dieselbe Skala und Farbe wie der Balken: voll beim Maximum, leer beim Minimum. Bisher zeigte er die Feuchte von 0 bis 100 %.
 - Bleibt ein Fenster nach dem Speichern offen, wird der Knopf "Speichern" grün und zeigt "Gespeichert".
+
+### Behoben
+
+- Kurze Namen brechen auf schmalen kompakten Karten nicht mehr mitten im Wort um.
 
 ## [0.4.0] - 2026-12-27
 

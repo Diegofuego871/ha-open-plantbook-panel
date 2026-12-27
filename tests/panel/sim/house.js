@@ -31,7 +31,7 @@ const NOTIFY = [
 ];
 
 const DEF = { moisture: [20, 60], conductivity: [350, 2000], soil_temperature: [12, 30], temperature: [15, 30], humidity: [40, 80], illuminance: [1000, 30000], co2: [400, 1500] };
-const DESIGN = { layout: "full", image: true, latin: true, units: true, bars: 2, ring: "moisture", order: [...Object.keys(DEF), "watered", "due"], hide: ["soil_temperature", "co2"], battery: "low", water: "due" };
+const DESIGN = { layout: "full", image: true, latin: true, units: true, bars: 2, ring: "moisture", ring_style: "level", order: [...Object.keys(DEF), "watered", "due"], hide: ["soil_temperature", "co2"], battery: "low", water: "due" };
 const rule = (low, high, hours) => ({ low, high, hours });
 const HOUSE = {
   defaults: {

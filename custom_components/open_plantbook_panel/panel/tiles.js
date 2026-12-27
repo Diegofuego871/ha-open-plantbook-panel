@@ -7,12 +7,15 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 // Das Auge sieht Helligkeit in Verhältnissen: von 100 auf 1000 lx ist so weit wie von 1000 auf 10 000
 const curve = (k) => (k === "illuminance" ? (value) => Math.log10(Math.max(1, value)) : (value) => value);
 
-// Der gute Bereich liegt in der Mitte, der Punkt ist der Messwert
-export function bar(k, r) {
+// Der gute Bereich liegt in der Mitte, der Punkt ist der Messwert. In Prozent der ganzen Länge
+const place = (k, r) => {
   const f = curve(k);
   const [a, b] = [f(r.min), f(r.max)];
   const pad = (b - a) * 0.45 || 1;
-  const pos = (value) => clamp(((f(value) - (a - pad)) / (b - a + 2 * pad)) * 100, 2, 98);
+  return (value) => clamp(((f(value) - (a - pad)) / (b - a + 2 * pad)) * 100, 2, 98);
+};
+export function bar(k, r) {
+  const pos = place(k, r);
   return h("span", { class: `pb-bar pb-${r.is}` }, h("i", { style: `left:${pos(r.min)}%;width:${pos(r.max) - pos(r.min)}%` }), r.value !== null && h("b", { style: `left:${pos(r.value)}%` }));
 }
 
@@ -32,17 +35,19 @@ export function dryRange(ctx, { low, high }) {
   if (to === null) return t("dryFrom", { from });
   return from < 1 ? (to > 1 ? t("dryWithin", { to }) : "") : t("dryBetween", { from, to });
 }
+// Balken und Ring sind immer gleich eingefärbt. dry heisst ausserhalb, auch darüber. Erst etwas über der Grenze gilt das Problem als vorbei
+const lower = (k, r) => k === "moisture" || r.value - r.min <= r.max - r.value;
+const moodOf = (k, r) => (r.value < r.min || r.value > r.max || ["low", "high"].includes(r.is) ? "dry" : Math.abs(r.value - (lower(k, r) ? r.min : r.max)) <= (r.max - r.min) / 10 ? "near" : "fine");
 function distance(ctx, k, r, dry) {
   const { t } = ctx;
+  const mood = moodOf(k, r);
   const gap = (a, b) => `${ctx.number(Math.abs(ctx.shown(k, a) - ctx.shown(k, b)), METRICS[k].digits)}\u00a0${ctx.unit(k)}`;
-  if (r.value < r.min) return { mood: "dry", text: t("farUnder", { value: gap(r.value, r.min) }) };
-  if (r.value > r.max) return { mood: "dry", text: t("farOver", { value: gap(r.value, r.max) }) };
-  // Erst etwas über der Grenze gilt das Problem als vorbei
-  if (["low", "high"].includes(r.is)) return { mood: "dry", text: t("farEdge") };
-  const low = k === "moisture" || r.value - r.min <= r.max - r.value;
-  const near = Math.abs(r.value - (low ? r.min : r.max)) <= (r.max - r.min) / 10;
+  if (r.value < r.min) return { mood, text: t("farUnder", { value: gap(r.value, r.min) }) };
+  if (r.value > r.max) return { mood, text: t("farOver", { value: gap(r.value, r.max) }) };
+  if (mood === "dry") return { mood, text: t("farEdge") };
+  const low = lower(k, r);
   const value = gap(r.value, low ? r.min : r.max);
-  return { mood: near ? "near" : "fine", text: k === "moisture" && dry ? t("farWaterDays", { value, days: dryTime(ctx, dry) }) : t(k === "moisture" ? "farWater" : low ? "farLow" : "farHigh", { value }) };
+  return { mood, text: k === "moisture" && dry ? t("farWaterDays", { value, days: dryTime(ctx, dry) }) : t(k === "moisture" ? "farWater" : low ? "farLow" : "farHigh", { value }) };
 }
 export function lead(ctx, k, r, dry) {
   const { mood, text } = distance(ctx, k, r, dry);
@@ -59,22 +64,42 @@ export async function reallyWatered(ctx, root, plant) {
   return confirm(root, t, { title: t("reallyTitle"), text, ok: t("reallyYes"), danger: false });
 }
 
-const arc = (from, to, cls) => {
-  const point = (part) => { const a = part * 2 * Math.PI - Math.PI / 2; return `${68 + 62 * Math.cos(a)} ${68 + 62 * Math.sin(a)}`; };
-  return to - from < 0.002 ? "" : `<path class="${cls}" d="M${point(from)}A62 62 0 ${to - from > 0.5 ? 1 : 0} 1 ${point(Math.min(to, from + 0.9999))}"/>`;
-};
+const onRing = (part) => { const a = part * 2 * Math.PI - Math.PI / 2; return [68 + 62 * Math.cos(a), 68 + 62 * Math.sin(a)]; };
+const arc = (from, to, cls) => (to - from < 0.002 ? "" : `<path class="${cls}" d="M${onRing(from).join(" ")}A62 62 0 ${to - from > 0.5 ? 1 : 0} 1 ${onRing(Math.min(to, from + 0.9999)).join(" ")}"/>`);
+const DAYS = 14; // so viele Striche passen lesbar um das Bild
 
-function ring(plant, main, water, k, image, ctx) {
-  const el = h("div", { class: `pb-ring${main && ["low", "high"].includes(main.is) ? " pb-out" : ""}` });
+/*
+ * Der Ring sagt dasselbe wie der Balken (Rückmeldung des Nutzers: auf einer Skala von 0 bis 100 % stand er halb leer, wenn der Balken fast voll war):
+ * level: voll beim Maximum, leer beim Minimum. days: ein Strich je Tag bis zum Giessen. arc: der Balken, zum Bogen gebogen.
+ * Ohne Sensor zählt die Zeit bis zum nächsten Giessen. Tage gibt es nur fürs Giessen und nur mit einer Schätzung, sonst zeigt der Ring den Füllstand.
+ */
+function ring(ctx, plant, main, water, { ring: k, ring_style: style }, image) {
+  const known = main && main.value !== null;
+  const left = water ? ctx.until(water.next) : null;
+  const mood = known ? moodOf(k, main) : !water ? "" : left <= 0 ? "dry" : left <= 1 ? "near" : "fine";
+  const el = h("div", { class: `pb-ring${mood && ` pb-${mood}`}` });
+  const empty = known ? main.value < main.min : water && left <= 0;
+  const days = empty ? 0 : water ? left : k === "moisture" && known && plant.dry ? plant.dry.days ?? DAYS : null;
   let inner = "";
-  if (main) {
+  if (style === "arc" && main) {
+    // Unten offen: links zu tief, oben gut, rechts zu hoch
+    const put = (percent) => 0.625 + percent * 0.0075;
+    const pos = place(k, main);
+    const [a, b] = [pos(main.min), pos(main.max)];
+    const [x, y] = known ? onRing(put(pos(main.value))) : [];
+    inner = `${arc(put(0), put(a - 2.3), "pb-low")}${arc(put(a + 2.3), put(b - 2.3), "pb-fine")}${arc(put(b + 2.3), put(100), "pb-high")}${known ? `<circle class="pb-dot" cx="${x}" cy="${y}" r="10"/>` : ""}`;
+  } else if (style === "days" && days !== null) {
+    const on = empty ? 0 : clamp(Math.round(days), 1, DAYS);
+    for (let i = 0; i < DAYS; i++) inner += arc((i + 0.16) / DAYS, (i + 0.84) / DAYS, i < on ? "pb-day pb-on" : "pb-day");
+  } else if (main || water) {
     const f = curve(k);
-    const { from, to } = METRICS[k];
-    const part = (value) => clamp((f(value) - f(from)) / (f(to) - f(from)), 0, 1);
-    inner = `${arc(part(main.min), part(main.max), "pb-zone")}${main.value === null ? "" : arc(0, part(main.value), "pb-arc")}`;
-  } else if (water) inner = arc(0, clamp(ctx.until(water.next) / water.every, 0.01, 1), "pb-arc");
-  if (inner) el.innerHTML = `<svg viewBox="0 0 136 136" aria-hidden="true"><circle class="pb-track" cx="68" cy="68" r="62"/>${inner}</svg>`; // nur eigene Zahlen
+    const share = known ? (f(main.value) - f(main.min)) / (f(main.max) - f(main.min) || 1) : water ? left / water.every : 0;
+    inner = `<circle class="pb-track" cx="68" cy="68" r="62"/>${empty || (!known && !water) ? "" : arc(0, clamp(share, 0.02, 1), "pb-arc")}`;
+  }
+  if (inner) el.innerHTML = `<svg viewBox="0 0 136 136" aria-hidden="true">${inner}</svg>`; // nur eigene Zahlen
   el.append(image);
+  // Ein leerer Ring allein sähe aus wie "kein Wert"
+  if (empty && !(style === "arc" && main)) el.append(h("span", { class: "pb-sign" }, icon(k === "moisture" ? "can" : METRICS[k].icon, 18)));
   return el;
 }
 
@@ -153,7 +178,7 @@ export function createTile(ctx, { on = {}, preview = false, can = () => true } =
     }));
     const row = (facts.length > 0 || extras.length > 0) && h("div", { class: "pb-facts2" }, facts.map(([sign, words]) => h("span", {}, icon(sign, 16), words)), extras.map((x) => h("span", { title: x.name }, icon(x.icon, 16), x.value)));
     const open = on.open && h("button", { type: "button", class: "pb-open", "aria-label": t("openPlant", { name: plant.name }), "data-key": "open", onclick: (e) => on.open(e.currentTarget) });
-    const pic = show.image && ring(plant, main, water, show.ring, image, ctx);
+    const pic = show.image && ring(ctx, plant, main, water, show, image);
 
     el.className = `pb-tile${compact ? " pb-compact" : ""} pb-s-${state.tone}`;
     el.style.setProperty("--c", show.color);

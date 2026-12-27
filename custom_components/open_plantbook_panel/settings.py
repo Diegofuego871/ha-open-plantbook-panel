@@ -101,6 +101,7 @@ DESIGN = vol.Schema(
         vol.Optional("units", default=True): bool,
         vol.Optional("bars", default=2): vol.In((1, 2)),
         vol.Optional("ring", default="moisture"): vol.In((*METRICS, "none")),
+        vol.Optional("ring_style", default="level"): vol.In(("level", "days", "arc")),
         vol.Optional("order", default=lambda: list(ORDER)): vol.All([vol.In(ORDER)], vol.Unique(), lambda value: [*value, *(item for item in ORDER if item not in value)]),
         vol.Optional("hide", default=lambda: ["soil_temperature", "co2"]): vol.All([vol.In(ORDER)], vol.Unique()),
         vol.Optional("battery", default="low"): vol.In(("low", "always", "icon", "never")),

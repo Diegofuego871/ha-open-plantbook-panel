@@ -55,6 +55,12 @@ Bilder von OpenPlantbook lädt der Browser direkt von dort. Quelle und Lizenz st
 
 Für jede Pflanze einstellbar, mit Vorschau: ausführlich oder kompakt, Bild, lateinischer Name, Einheiten, grosser Wert, Balken, welche Werte in welcher Reihenfolge, Akku, Zusatzwerte aus beliebigen Entitäten, wann der Knopf "Gegossen" erscheint und die Farbe.
 
+**Der Ring um das Bild** zeigt den grossen Wert, gleich eingefärbt wie der Balken:
+
+- **Füllstand:** voll beim Maximum, leer beim Minimum. Ein leerer Ring mit Giesskanne heisst: jetzt giessen. Ohne Sensor läuft er bis zum nächsten Giessen nach Zeitplan leer.
+- **Tage:** jeder Strich ist ein Tag bis zum Giessen, höchstens 14. Ohne Schätzung und bei anderen Messwerten erscheint der Füllstand.
+- **Bogen:** wie der Balken, links zu tief, oben gut, rechts zu hoch. Der Punkt ist der Messwert. Ohne Sensor erscheint der Füllstand.
+
 **Kompakt** zeigt für den grossen Wert einen Balken mit beiden Grenzen und den Abstand in Worten, zum Beispiel "noch 8 % · Giessen in etwa 3 Tagen". Im letzten Zehntel des guten Bereichs wird er gelb, darunter orange.
 
 ### Standard für alle Karten

@@ -399,6 +399,7 @@ export function designPart(ctx, plant, show, paint) {
     choice(t("layout"), "layout", [{ id: "full", label: t("layout_full"), iconName: "grid" }, { id: "compact", label: t("layout_compact"), iconName: "list" }]),
     h("div", { class: "pb-list" }, sw("image", t("showImage"), t("showImageText"), "image"), sw("latin", t("showLatin"), plant ? plant.species?.latin || t("noSpecies") : t("showLatinText"), "leaf"), sw("units", t("showUnits"), t("showUnitsText"), "temp")),
     choice(t("bigValue"), "ring", [...big, { id: "none", label: t("none") }], t("bigValueText")),
+    choice(t("ringStyle"), "ring_style", [["level", "water"], ["days", "calendar"], ["arc", "chart"]].map(([id, iconName]) => ({ id, label: t(`ring_${id}`), iconName })), t("ringStyleText")),
     part(t("values"), t("valuesText"), list),
     choice(t("perRow"), "bars", [{ id: 1, label: t("one") }, { id: 2, label: t("two") }]),
     choice(t("battery"), "battery", ["low", "always", "icon", "never"].map((id) => ({ id, label: t(`battery_${id}`) })), !plant ? "" : plant.battery.length ? t("batteryChosen", { names: plant.battery.map((b) => nameOf(b.entity)).join(", ") }) : t("batteryNone")),
@@ -434,7 +435,7 @@ export const displayPart = (ctx, plant, show, paint) => [designPart(ctx, plant, 
 export function designText(ctx, show) {
   const { t } = ctx;
   const names = show.order.filter((id) => !show.hide.includes(id)).map((id) => (METRICS[id] ? ctx.metric(id) : t(`fact_${id}`)));
-  return [`${t(`layout_${show.layout}`)} · ${t("bigValue")}: ${show.ring === "none" ? t("none") : ctx.metric(show.ring)}`, `${t("values")}: ${names.join(", ") || "–"}`, `${t("waterButton")}: ${t(`water_${show.water}`)}`];
+  return [`${t(`layout_${show.layout}`)} · ${t("bigValue")}: ${show.ring === "none" ? t("none") : ctx.metric(show.ring)}`, `${t("ringStyle")}: ${t(`ring_${show.ring_style || "level"}`)}`, `${t("values")}: ${names.join(", ") || "–"}`, `${t("waterButton")}: ${t(`water_${show.water}`)}`];
 }
 // Entscheid "Vorschau A": neben den Einstellungen, am Telefon darunter
 export const withPreview = (title, body, preview) => h("div", { class: "pb-two" }, h("div", {}, body), h("div", { class: "pb-stick" }, h("div", { class: "pb-ch" }, title), preview));
