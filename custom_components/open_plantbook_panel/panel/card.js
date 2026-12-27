@@ -1,5 +1,5 @@
 // Dashboard-Karte: eine Pflanze genau so, wie sie im Panel steht, oder mit eigener Anzeige. Home Assistant lädt dieses Modul in seiner eigenen
-// Oberfläche, für jeden Benutzer. Sie liest den Sensor "Dashboard-Karte" der Pflanze und drückt die Knöpfe "Gegossen" und "Gedüngt": beides folgt den
+// Oberfläche, für jeden Benutzer. Sie liest den Sensor "Karte" der Pflanze und drückt die Knöpfe "Gegossen" und "Gedüngt": beides folgt den
 // Rechten von Home Assistant. Befehle des Panels ruft erst das Fenster, das sich beim Antippen öffnet (window.js).
 const V = new URL(import.meta.url).search;
 const { translate } = await import(`./strings.js${V}`);

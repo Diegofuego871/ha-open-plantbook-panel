@@ -14,7 +14,7 @@ if (!queue.length) {
   console.log("Keine Suite gefunden");
   process.exit(1);
 }
-// Die kurze Suite "base" zuletzt, sie füllt am Ende die Lücke. Die langen (detail, push, settings) zuerst war gemessen langsamer: 84 statt 80 s, zwei gleichzeitig
+// Die kurze Suite "base" zuletzt, sie füllt am Ende die Lücke. Die langen (detail, push, settings) zuerst war nicht schneller
 const jobs = Math.max(1, Number(process.env.PANEL_JOBS) || (process.env.CI ? availableParallelism() : 2));
 const units = queue.flatMap((suite) => ["desktop", "mobile"].map((device) => ({ suite, device }))).sort((a, b) => a.suite.startsWith("base") - b.suite.startsWith("base"));
 const server = await startServer(PORT);

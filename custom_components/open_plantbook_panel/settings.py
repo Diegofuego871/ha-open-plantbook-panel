@@ -318,7 +318,7 @@ class Settings:
     async def _save(self, **changes: Any) -> None:
         new = {"plants": self.plants, "slugs": self.slugs, "order": self.order, "areas": self.areas, "groups": self.groups, "house": self.house, **changes}
         # Erst schreiben, dann übernehmen. Scheitert das Schreiben, etwa weil der Datenträger voll ist, steht das nur im Log von Home Assistant:
-        # der neue Stand gilt dann trotzdem, aber nur bis zum nächsten Start
+        # der neue Stand gilt dann trotzdem, aber nur bis zum nächsten Start, falls kein späteres Speichern gelingt
         await self._store.async_save(new)
         for key, value in new.items():
             setattr(self, key, value)

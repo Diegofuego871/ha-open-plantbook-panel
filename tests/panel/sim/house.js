@@ -66,6 +66,7 @@ export class House {
     this.areas = AREAS;
     this.entities = {};
     this.calls = [];
+    this.added = 0;
     this.fail = {};
     this.book = { account: params.get("book") !== "0", failed: false, until: null };
     this.loaded = [];
@@ -127,7 +128,7 @@ export class House {
     this.house.defaults.recipients.list = [`group:${hex("f")}`];
   }
 
-  // Jede Pflanze hat ihren Sensor "Dashboard-Karte" und ihre zwei Knöpfe
+  // Jede Pflanze hat ihren Sensor "Karte" und ihre zwei Knöpfe
   rename() {
     for (const id of Object.keys(this.plants)) {
       for (const [domain, key] of [["sensor", "card"], ["button", "watered"], ["button", "fertilized"]]) {
@@ -239,7 +240,8 @@ export class House {
       },
       test_target: () => ({ results: [{ name: NOTIFY.find((x) => x.id === msg.target).name, result: this.dead === msg.target ? "failed" : "ok" }] }),
       log: () => ({ entries: (this.logs[msg.plant_id] || []).map(({ who, ...entry }) => ({ ...entry, ...(this.admin && who && { who }) })) }),
-      add_plant: () => { const id = hex("f"); this.plants[id] = structuredClone(msg.plant); this.order.push(id); this.seats[id] = msg.area_id; return { id }; },
+      // f, g, h und so weiter: Jede neue Pflanze hat eine eigene Kennung, schon im ersten Zeichen (siehe rename)
+      add_plant: () => { const id = hex(String.fromCharCode(102 + this.added++)); this.plants[id] = structuredClone(msg.plant); this.order.push(id); this.seats[id] = msg.area_id; return { id }; },
       save_plant: () => { if (this.foreign) { this.foreign = false; throw { code: "conflict" }; } this.plants[msg.plant_id] = structuredClone(msg.plant); if ("area_id" in msg) this.seats[msg.plant_id] = msg.area_id; },
       remove_plant: () => { delete this.plants[msg.plant_id]; this.order = this.order.filter((id) => id !== msg.plant_id); },
       save_order: () => { this.order = [...this.order.filter((id) => !msg.plant_ids.includes(id)), ...msg.plant_ids]; },
