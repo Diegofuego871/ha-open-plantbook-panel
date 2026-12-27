@@ -35,6 +35,8 @@ class Server:
         self.calls: list[str] = []
         self.status: dict[str, tuple[int, dict[str, str]]] = {}
         self.queries: list[dict[str, str]] = []
+        # So lange gilt der Zugangsschlüssel, in Sekunden
+        self.valid = 2592000
 
     def _answer(self, name: str, data: Any) -> web.Response:
         self.calls.append(name)
@@ -46,7 +48,7 @@ class Server:
         if self.status.get("token", (200,))[0] == 200 and form["client_secret"] != LOGIN[CONF_SECRET]:
             self.calls.append("token")
             return web.json_response({"error": "invalid_client"}, status=401)
-        return self._answer("token", {"access_token": "geheimer-schluessel", "expires_in": 2592000})
+        return self._answer("token", {"access_token": "geheimer-schluessel", "expires_in": self.valid})
 
     async def search(self, request: web.Request) -> web.Response:
         assert request.headers["Authorization"] == "Bearer geheimer-schluessel"
@@ -108,10 +110,22 @@ async def test_species_brings_limits_picture_and_care(book: Book, server: Server
     assert [item["common"] for item in book.known("FENSTER")] == ["Fensterblatt"] and not book.known("rose")
 
 
-@pytest.mark.parametrize("raw", [{}, {"pid": "x", "common_names": "x", "care": [], "image_url": "javascript:alert(1)"}, {"pid": "x", "min_temp": True, "max_temp": 5}, {"pid": "x", "image_url": "https://x/\"onerror=1"}])
+@pytest.mark.parametrize("raw", [{}, {"pid": "x", "common_names": "x", "care": [], "image_url": "javascript:alert(1)"}, {"pid": "x", "min_temp": True, "max_temp": 5}, {"pid": "x", "image_url": "https://x/\"onerror=1"}, {"common_names": 5}, {"common_names": True}, {"min_temp": 5, "max_temp": float("nan")}])
 def test_strange_answers_do_no_harm(raw: dict[str, Any]) -> None:
     species = species_of({"pid": "x", **raw}, "de")
     assert species["latin"] == "x" and not species["limits"] and "javascript" not in species["image"] and '"' not in species["image"]
+
+
+def test_an_impossibly_large_limit_is_capped() -> None:
+    assert species_of({"pid": "x", "min_soil_moist": 10, "max_soil_moist": 10**400, "min_temp": -(10**400), "max_temp": 30}, "de")["limits"] == {"moisture": [10, 100], "temperature": [-40, 30]}
+
+
+@pytest.mark.parametrize("seconds", [240, 0, 10**12, -(10**12)])
+async def test_a_strange_validity_of_the_login_does_no_harm(book: Book, server: Server, seconds: int) -> None:
+    """Bei höchstens fünf Minuten meldete sich sonst das SDK selbst nochmals an, ohne Zeitlimit und mit Fehlern, die hier niemand erwartet."""
+    server.valid = seconds
+    assert await book.async_search("monstera")
+    assert server.calls == ["token", "search"]
 
 
 def test_pid_cannot_leave_the_picture_folder() -> None:

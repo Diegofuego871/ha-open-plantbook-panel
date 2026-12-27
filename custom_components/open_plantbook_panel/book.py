@@ -104,8 +104,11 @@ async def async_login(hass: HomeAssistant, client_id: str, secret: str) -> dict[
     if not isinstance(token, dict) or not isinstance(token.get("access_token"), str):
         raise BookError("offline")
     seconds = token.get("expires_in")
+    # Höchstens ein Jahr, sonst gibt es das Datum nicht. Mindestens elf Minuten: gilt der Schlüssel noch höchstens fünf, meldet sich das SDK selbst an,
+    # ohne Zeitlimit und mit anderen Fehlern. Diese Hülle holt schon zehn Minuten vorher einen neuen, und einer, der früher abläuft, ergibt 401 und einen zweiten Versuch
+    seconds = min(max(seconds, 660), 366 * 86400) if isinstance(seconds, int) else 3600
     # Das SDK rechnet mit der Ortszeit ohne Zeitzone
-    return {"access_token": token["access_token"], "expires": (datetime.now() + timedelta(seconds=seconds if isinstance(seconds, int) else 3600)).isoformat()}  # noqa: DTZ005
+    return {"access_token": token["access_token"], "expires": (datetime.now() + timedelta(seconds=seconds)).isoformat()}  # noqa: DTZ005
 
 
 def picture_of(pid: str) -> str:
@@ -122,7 +125,8 @@ def _limits(raw: dict[str, Any]) -> dict[str, list[float]]:
     found = {}
     for key, name in LIMITS.items():
         metric, pair = METRICS[key], [raw.get(f"min_{name}"), raw.get(f"max_{name}")]
-        if any(isinstance(item, bool) or not isinstance(item, (int, float)) or not math.isfinite(item) for item in pair):
+        # Nicht math.isfinite(): das scheitert an riesigen ganzen Zahlen
+        if any(isinstance(item, bool) or not isinstance(item, (int, float)) or not abs(item) < math.inf for item in pair):
             continue
         low, high = (min(max(item, metric.low), metric.high) for item in pair)
         if low < high:
@@ -133,7 +137,8 @@ def _limits(raw: dict[str, Any]) -> dict[str, list[float]]:
 def species_of(raw: dict[str, Any], lang: str) -> dict[str, Any]:
     """Aus der Antwort wird die Art, wie sie die Pflanze speichert. Alles darin ist fremder Text."""
     pid = _text(raw.get("pid"), 100)
-    names = [item for item in raw.get("common_names") or [] if isinstance(item, dict)]
+    names = raw.get("common_names")
+    names = [item for item in names if isinstance(item, dict)] if isinstance(names, list) else []
     common = next((item.get("name") for item in names if str(item.get("language_code", "")).lower().split("-")[0] == lang), None) or raw.get("alias")
     care = raw.get("care") if isinstance(raw.get("care"), dict) else raw
     image = ""
