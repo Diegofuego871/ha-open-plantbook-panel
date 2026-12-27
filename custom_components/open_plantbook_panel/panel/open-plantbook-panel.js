@@ -16,7 +16,9 @@ class OpenPlantbookPanel extends HTMLElement {
     this._gear = iconButton("cog", "", () => this._ctx.busy(this._gear, () => openHub(this._ctx)), { hidden: true, "data-key": "hub" });
     this._order = iconButton("order", "", () => this._setOrdering(true), { hidden: true, "data-key": "order" });
     this._ready = button("", { iconName: "check", primary: true, hidden: true, "data-key": "ready", onclick: () => this._setOrdering(false) });
-    this._logo = h("span", { class: "pb-logo" });
+    this._taps = [];
+    this._egg = null; // räumt das laufende Easter Egg weg
+    this._logo = h("span", { class: "pb-logo", onclick: () => this._tapLogo() });
     this._logo.innerHTML = LOGO; // feste Grafik
     this._title = h("h1", { class: "pb-title" });
     this._needs = h("div", { class: "pb-needs" });
@@ -45,7 +47,21 @@ class OpenPlantbookPanel extends HTMLElement {
     if (this._hass) this._subscribe();
   }
 
+  // Dreimal schnell auf das Symbol: Easter Egg (egg.js), für jeden Benutzer
+  async _tapLogo() {
+    const now = performance.now();
+    this._taps = [...this._taps.filter((at) => now - at < 1200), now];
+    if (this._taps.length < 3 || this._egg || this._ordering || !this._data) return;
+    this._taps = [];
+    this._egg = () => {};
+    const module = await import(`./egg.js${V}`).catch(() => null);
+    // Wer während des Ladens ein Fenster geöffnet hat oder ordnet, wird nicht gestört
+    const free = module && this.isConnected && !this._ordering && !this.shadowRoot.querySelector("dialog[open]");
+    this._egg = free ? module.startEgg({ root: this.shadowRoot, name: "Open Plantbook Panel", version: this._ctx.t("version", { version: this._data.version }), onEnd: () => { this._egg = null; } }) : null;
+  }
+
   disconnectedCallback() {
+    this._egg?.();
     this._sorter.cancel();
     this._areaSorter.cancel();
     clearInterval(this._clock);

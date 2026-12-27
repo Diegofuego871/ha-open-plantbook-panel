@@ -8,6 +8,7 @@
 
 - The ring around the picture has three styles: "Level", "Days" and "Arc". Set it for all cards under "Cards" or per plant under "Display".
 - The search for past watering is now also in the settings: for all plants under "General", for one plant under "Sensors".
+- A little surprise: tap the icon at the top left of the panel three times quickly.
 
 ### Changed
 

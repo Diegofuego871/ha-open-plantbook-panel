@@ -8,6 +8,7 @@
 
 - Der Ring um das Bild hat drei Stile: "Füllstand", "Tage" und "Bogen". Einstellbar für alle Karten unter "Karten" oder je Pflanze unter "Anzeige".
 - Die Suche nach früherem Giessen steht jetzt auch in den Einstellungen: für alle Pflanzen unter "Allgemein", für eine unter "Sensoren".
+- Eine kleine Überraschung: im Panel dreimal schnell auf das Symbol oben links tippen.
 
 ### Geändert
 

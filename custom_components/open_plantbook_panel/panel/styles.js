@@ -140,6 +140,10 @@ section + .pb-frame { margin-top: 18px; }
 .pb-dlg[open] { display: flex; flex-direction: column; }
 /* fit-content, nicht auto: auto streckt einen <dialog> über die ganze Höhe */
 .pb-dlg.pb-small { width: min(400px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); }
+/* Easter Egg: gezeichnet über dem ganzen Panel, das dahinter sichtbar bleibt */
+.pb-egg { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: clip; outline: none; -webkit-tap-highlight-color: transparent; }
+.pb-egg canvas { display: block; width: 100%; height: 100%; }
+.pb-egg::backdrop { background: none; }
 .pb-dlg::backdrop { background: rgba(8, 14, 18, .5); }
 /* Kopf jedes Fensters: Symbol, Name und Knöpfe überall am selben Ort (Wunsch des Nutzers), auch neben dem Stift oder einem langen Namen. Darum oben ausgerichtet und ohne Ausnahme für einzelne Fenster */
 .pb-dh { --g: 12px; flex: none; display: flex; align-items: flex-start; gap: var(--g); padding: 14px 16px 10px 22px; }

@@ -3,6 +3,7 @@ export const STRINGS = {
   en: {
     title: "Plants",
     menu: "Open menu",
+    version: "Version {version}",
     close: "Close",
     cancel: "Cancel",
     save: "Save",
@@ -626,6 +627,7 @@ export const STRINGS = {
   de: {
     title: "Pflanzen",
     menu: "Menü öffnen",
+    version: "Version {version}",
     close: "Schliessen",
     cancel: "Abbrechen",
     save: "Speichern",

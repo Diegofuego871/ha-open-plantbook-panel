@@ -251,7 +251,8 @@ Hochladen, am Telefon aufnehmen oder Adresse angeben. Das Gerät verkleinert das
 | Erinnerung | angepasst: Zustand über Tage statt Zeitpunkt, Höchstzahl, Zeitplan, Sammelmeldung, Uhrzeiten |
 | Vorschau unter "Anzeige" | angepasst: am Desktop daneben, weil die Liste der Optionen länger ist (Variante B zeigt sie wie bisher unten) |
 | Protokoll | angepasst: Ereignisse statt Läufe, dazu eine Statistik (`stats.js`): Verlauf, Anteil im guten Bereich, Spannen, Tage zwischen dem Giessen. Sie öffnet sich beim Antippen der Pflanze (Entscheid 2026-12-26) |
-| Geräteverbindung, Suche im Netz, Trommel, Programmlauf, Live-Aktivität, Routinen, Töne, Easter Egg | weggelassen |
+| Easter Egg | neu gezeichnet (`egg.js`): dreimal auf das Symbol oben links, eine Giesskanne füllt den Bildschirm zur Hälfte, darin Name und Version. Läuft auch bei "Bewegung reduzieren" ganz, bei jedem Benutzer, berührt keine Daten und endet nach 10 Sekunden (Entscheid des Nutzers, 2026-12-27, Mockup "easteregg-v1", Variante A) |
+| Geräteverbindung, Suche im Netz, Trommel, Programmlauf, Live-Aktivität, Routinen, Töne | weggelassen |
 
 ## Abgleich mit der heutigen Lösung
 

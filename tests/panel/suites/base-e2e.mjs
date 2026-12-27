@@ -117,6 +117,56 @@ for (const mobile of devices) {
   await broken.frame.locator(".pb-tile").first().waitFor();
   check("Nochmals versuchen hilft", true);
   await broken.ctx.close();
+
+  // Easter Egg: läuft auch bei "Bewegung reduzieren" ganz (Wunsch des Nutzers) und für jeden Benutzer
+  const fun = await open(browser, { mobile, calm: true, admin: 0 });
+  const logo = fun.frame.locator(".pb-logo");
+  const egg = fun.frame.locator("dialog.pb-egg");
+  const taps = async (count) => { for (let i = 0; i < count; i += 1) await logo.click({ force: true }); };
+  const shows = () => egg.waitFor({ timeout: 3000 }).then(() => true, () => false);
+  const gone = (timeout = 3000) => egg.waitFor({ state: "detached", timeout }).then(() => true, () => false);
+  await taps(2);
+  await fun.page.waitForTimeout(1400);
+  await taps(2);
+  await fun.page.waitForTimeout(300);
+  check("Easter Egg: zweimal, Pause, zweimal tippen löst nichts aus", (await egg.count()) === 0);
+  await fun.page.waitForTimeout(1200);
+  await taps(3);
+  const started = Date.now();
+  check("Easter Egg: dreimal tippen startet es, mit Name und Version", (await shows()) && (await egg.getAttribute("aria-label")) === "Open Plantbook Panel, Version 9.8.7", await egg.getAttribute("aria-label", { timeout: 500 }).catch(() => "fehlt"));
+  // Anteil gezeichneter Bildpunkte in der unteren Hälfte: vorher leer, danach Wasser
+  const filled = () => egg.locator("canvas").evaluate((c) => { const { data } = c.getContext("2d").getImageData(0, c.height * 0.6, c.width, c.height * 0.4); let n = 0; for (let i = 3; i < data.length; i += 400) n += data[i] > 40; return n / (data.length / 400); });
+  const early = await filled();
+  await fun.page.waitForTimeout(Math.max(0, 5900 - (Date.now() - started)));
+  const late = await filled();
+  await fun.page.screenshot({ path: `${outDir}easteregg-${mobile ? "phone" : "desktop"}.png` });
+  check("Easter Egg: das Wasser steigt, trotz reduzierter Bewegung", early < 0.3 && late > 0.95, `${early} ${late}`);
+  check("Easter Egg: es endet von selbst", (await gone(9000)) && Date.now() - started > 9000, `${Date.now() - started}`);
+  await taps(3);
+  await shows();
+  await fun.page.waitForTimeout(1000);
+  await egg.click();
+  check("Easter Egg: Antippen schliesst es", await gone(1500));
+  await taps(3);
+  await shows();
+  await fun.page.waitForTimeout(1000);
+  await fun.page.keyboard.press("Escape");
+  check("Easter Egg: Escape schliesst es, das Panel bleibt bedienbar", (await gone(1500)) && (await fun.frame.locator(".pb-tile").first().isVisible()));
+  check("Easter Egg: keine Fehler", !fun.errors.length, fun.errors.join(" | "));
+  await fun.ctx.close();
+
+  const sorting = await open(browser, { mobile });
+  await sorting.frame.locator("[data-key=order]").click();
+  for (let i = 0; i < 3; i += 1) await sorting.frame.locator(".pb-logo").click({ force: true });
+  await sorting.page.waitForTimeout(400);
+  check("Easter Egg: nicht während des Ordnens", (await sorting.frame.locator("dialog.pb-egg").count()) === 0);
+  await sorting.frame.locator("[data-key=ready]").click();
+  for (let i = 0; i < 3; i += 1) await sorting.frame.locator(".pb-logo").click({ force: true });
+  await sorting.frame.locator("dialog.pb-egg").waitFor({ timeout: 3000 }).catch(() => {});
+  const running = await sorting.frame.locator("dialog.pb-egg").count();
+  await sorting.page.evaluate(() => { const panel = document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel"); window.__root = panel.shadowRoot; panel.remove(); });
+  check("Easter Egg: Panel weg, Animation weg", running === 1 && (await sorting.page.evaluate(() => !window.__root.querySelector(".pb-egg"))));
+  await sorting.ctx.close();
 }
 await browser.close();
 done();
