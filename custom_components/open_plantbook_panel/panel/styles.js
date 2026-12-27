@@ -190,7 +190,7 @@ section + .pb-frame { margin-top: 18px; }
 .pb-section { padding: 10px 0; }
 .pb-ch { display: block; margin-bottom: 6px; color: var(--pb-muted); font-size: 13px; font-weight: 600; }
 .pb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.pb-chip { min-height: 44px; max-width: 100%; padding: 6px 14px; border: 1px solid var(--pb-line); border-radius: 22px; background: var(--pb-card); display: inline-flex; align-items: center; gap: 7px; text-align: left; overflow-wrap: anywhere; transition: transform .12s; }
+.pb-chip { min-width: 44px; min-height: 44px; max-width: 100%; justify-content: center; padding: 6px 14px; border: 1px solid var(--pb-line); border-radius: 22px; background: var(--pb-card); display: inline-flex; align-items: center; gap: 7px; text-align: left; overflow-wrap: anywhere; transition: transform .12s; }
 .pb-chip > span:last-child { min-width: 0; }
 .pb-chip:is([aria-checked="true"], [aria-pressed="true"]) { border-color: var(--pb-accent); background: color-mix(in srgb, var(--pb-accent) 13%, var(--pb-card)); color: var(--pb-accent); font-weight: 600; }
 .pb-chip.pb-missing { border-style: dashed; border-color: var(--pb-red); color: var(--pb-red); }

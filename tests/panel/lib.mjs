@@ -54,9 +54,15 @@ export const overflow = (frame) => frame.locator("open-plantbook-panel").evaluat
 export const tooSmall = (frame) => frame.locator("open-plantbook-panel").evaluate(async (panel) => {
   // Ein Dialog öffnet sich mit 98 % Grösse: erst danach messen
   await Promise.all([...panel.shadowRoot.querySelectorAll(".pb-dlg")].flatMap((el) => el.getAnimations()).map((a) => a.finished));
-  return [...panel.shadowRoot.querySelectorAll("button, input, select")].filter((el) => {
+  // Auch mit schmalerer Schrift: in der CI war ein kurzer Knopf darum zu klein
+  const narrow = document.createElement("style");
+  narrow.textContent = "* { letter-spacing: -.15em !important; }";
+  panel.shadowRoot.append(narrow);
+  const small = [...panel.shadowRoot.querySelectorAll("button, input, select")].filter((el) => {
     const box = el.getBoundingClientRect();
     return box.width && !el.matches(".pb-tg, .pb-search input, .pb-grip, input[type=range]") && (box.height < 43.5 || box.width < 43.5);
   }).map((el) => `${el.className || el.textContent}`).join();
+  narrow.remove();
+  return small;
 });
 export const calls = (page, type) => page.evaluate((name) => window.__server.calls.filter((c) => c.type === `open_plantbook_panel/${name}`), type);
