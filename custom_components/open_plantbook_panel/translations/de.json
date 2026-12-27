@@ -140,7 +140,7 @@
         "name": "Grund",
         "state": {
           "none": "Keiner",
-          "moisture_low": "Zu trocken",
+          "moisture_low": "Braucht Wasser",
           "moisture_high": "Zu nass",
           "conductivity_low": "Wenig Nährstoffe",
           "conductivity_high": "Zu viel Dünger",

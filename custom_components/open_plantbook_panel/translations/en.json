@@ -64,7 +64,7 @@
     },
     "button": {
       "fertilized": {
-        "name": "Fertilised"
+        "name": "Fertilized"
       },
       "watered": {
         "name": "Watered"
@@ -122,7 +122,7 @@
         "name": "Care due"
       },
       "last_fertilized": {
-        "name": "Last fertilised"
+        "name": "Last fertilized"
       },
       "last_watered": {
         "name": "Last watered"
@@ -140,10 +140,10 @@
         "name": "Reason",
         "state": {
           "none": "None",
-          "moisture_low": "Too dry",
+          "moisture_low": "Needs water",
           "moisture_high": "Too wet",
           "conductivity_low": "Low on nutrients",
-          "conductivity_high": "Too much fertiliser",
+          "conductivity_high": "Too much fertilizer",
           "soil_temperature_low": "Soil too cold",
           "soil_temperature_high": "Soil too warm",
           "temperature_low": "Too cold",
