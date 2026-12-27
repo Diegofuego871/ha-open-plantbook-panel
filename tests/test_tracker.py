@@ -10,7 +10,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.open_plantbook_panel.const import STORE_STATE
-from custom_components.open_plantbook_panel.state import parse
+from custom_components.open_plantbook_panel.state import STATE, parse
 
 from .common import Garden
 
@@ -306,3 +306,35 @@ async def test_readings_alone_are_written_together(garden: Garden, hass_storage)
     assert hass_storage[STORE_STATE]["data"]["plants"][key]["last"]["moisture"] == 40
     await garden.wait(seconds=30)
     assert hass_storage[STORE_STATE]["data"]["plants"][key]["last"]["moisture"] == 43
+
+
+T = "2026-06-10T09:00:00+00:00"
+
+
+@pytest.mark.parametrize("soak", [
+    None, "x", {"samples": None}, {"samples": "x"}, {"samples": 3}, {"samples": {"a": 1}}, {"samples": [1]}, {"samples": [[T]]}, {"samples": [["x", 14]]}, {"samples": [["2026-06-10T09:00:00", 14]]},
+    {"samples": [[T, "14"]]}, {"samples": [[T, None]]}, {"rise": "x"}, {"rise": {"at": T}}, {"rise": {"at": "x", "seen": T, "count": 1}}, {"rise": {"at": T, "seen": T, "count": "1"}},
+])
+def test_a_damaged_check_starts_anew_and_nothing_else_is_lost(soak) -> None:
+    state = STATE({"watered": T, "soak": soak})
+    assert state["soak"] == {} and state["watered"] == T
+
+
+@pytest.mark.parametrize("soak", [
+    {}, {"samples": [], "rise": None}, {"samples": [[T, 14], ["2026-06-10T09:30:00.123456+00:00", 45.5]], "rise": {"at": "2026-06-10T09:30:00.123456+00:00", "seen": T, "count": 2}},
+])
+def test_an_intact_check_stays_as_it_is(soak: dict) -> None:
+    assert STATE({"soak": soak})["soak"] == soak
+
+
+async def test_a_damaged_check_does_not_stop_the_start(garden: Garden, hass_storage) -> None:
+    key, _ = await monstera(garden, 14)
+    await garden.wait(hours=1)
+    await garden.sense("moisture", 45)
+    assert await garden.hass.config_entries.async_unload(garden.entry.entry_id)
+    stored = hass_storage[STORE_STATE]["data"]["plants"][key]
+    # Was diese Fassung selbst schreibt, mitten in einer Prüfung, geht unverändert durch
+    assert stored["soak"]["samples"] and stored["soak"]["rise"] and STATE(stored)["soak"] == stored["soak"]
+    stored["soak"]["samples"] = [["x", 14], ["y", 45]]
+    assert await garden.hass.config_entries.async_setup(garden.entry.entry_id)
+    assert garden.state(STATUS) == "ok"

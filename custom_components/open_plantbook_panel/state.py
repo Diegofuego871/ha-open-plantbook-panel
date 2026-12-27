@@ -43,6 +43,22 @@ CONDITION = vol.Schema(
     }
 )
 TASK = vol.Schema({vol.Required("last"): _stamp, vol.Optional("told", default=None): WHEN, vol.Optional("count", default=0): int, **BY})
+SOAK = vol.Schema(
+    {
+        vol.Optional("samples"): [vol.ExactSequence([_stamp, NUMBER])],
+        vol.Optional("rise"): vol.Any(None, {vol.Required("at"): _stamp, vol.Required("seen"): _stamp, vol.Required("count"): int}),
+    }
+)
+
+
+def _soak(value: Any) -> dict[str, Any]:
+    """Der Verlauf der letzten Stunden für die Giess-Erkennung (judge.py). Beschädigt beginnt sie von vorn, der Rest der Pflanze bleibt."""
+    try:
+        return SOAK(value)
+    except vol.Invalid:
+        return {}
+
+
 STATE = vol.Schema(
     {
         # Ein Eintrag je laufendem Problem: "<messwert>_low", "<messwert>_high", "battery", "lost"
@@ -54,7 +70,7 @@ STATE = vol.Schema(
         vol.Optional("tasks", default=dict): {str: TASK},
         vol.Optional("watered", default=None): WHEN,
         vol.Optional("fertilized", default=None): WHEN,
-        vol.Optional("soak", default=dict): dict,
+        vol.Optional("soak", default=dict): _soak,
         # "Später erinnern": bis dann kommt für diese Pflanze nichts
         vol.Optional("snoozed", default=None): WHEN,
     }
