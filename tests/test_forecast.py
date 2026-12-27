@@ -13,7 +13,7 @@ from unittest.mock import patch
 from homeassistant.util import dt as dt_util
 import pytest
 
-from custom_components.open_plantbook_panel.forecast import SOON, Model, ahead, estimate, hourly, learn
+from custom_components.open_plantbook_panel.forecast import SOON, Model, ahead, estimate, holds, hourly, learn
 
 from .common import Garden
 
@@ -92,6 +92,20 @@ def test_a_noisy_sensor() -> None:
 def test_the_weather_changed_four_days_ago(factor: float) -> None:
     # Ohne Anpassung an die letzten Tage käme das factor-Fache heraus
     assert abs(statistics.median(compare(lambda ago: factor if ago < 4 else 1.0)) - 1) < 0.75 * abs(factor - 1)
+
+
+def test_each_pot_learns_how_long_a_deviation_lasts() -> None:
+    def seen(factors: list[float]) -> float:
+        """Je drei Tage mit diesem Verhältnis zum Üblichen, das Älteste zuerst."""
+        hours = [(ago, factors[-1 - int(ago // 3)]) for ago in (i / 24 for i in range(len(factors) * 72 - 1, -1, -1))]
+        return holds([(ago, 40.0, factor, -1.0, 0.0) for ago, factor in hours], [1.0] * len(hours))
+
+    # Drei Wochen warm, drei Wochen kühl: was zuletzt war, gilt auch morgen
+    assert seen([1.8] * 7 + [0.6] * 7) > 0.8
+    # Einmal mehr, einmal weniger: das nächste Mal ist es wieder anders
+    assert seen([1.8, 0.6] * 7) < 0.3
+    # Noch nichts Auffälliges bekannt: das Wetter zählt ganz
+    assert seen([1.0, 1.05, 0.95]) > 0.95
 
 
 def test_a_new_plant_without_any_watering() -> None:

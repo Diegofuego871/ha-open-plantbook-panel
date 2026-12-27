@@ -339,7 +339,7 @@ const chosenOf = (p) => NAMES.filter((k) => p.sensors[k]);
 
 // Entscheid "Sensoren und Grenzwerte B": zuerst alle Sensoren, darunter getrennt die Grenzwerte
 // find: sucht nach früherem Giessen, erst wenn der Sensor gespeichert ist
-export function sensorsPart(ctx, choices, p, { withLimits = true, changed, find } = {}) {
+export function sensorsPart(ctx, choices, p, { withLimits = true, changed, find, past } = {}) {
   const { t } = ctx;
   return slot((redraw) => {
     const done = () => { redraw(); changed?.(); };
@@ -351,7 +351,7 @@ export function sensorsPart(ctx, choices, p, { withLimits = true, changed, find 
     const group = (where) => [h("div", { class: "pb-grouphead" }, h("h3", {}, t(where), h("span", {}, t(`${where}Text`))), button(t("fromDevice"), { iconName: "device", "data-key": `device:${where}`, onclick: () => openDevice(ctx, choices, p, where, done) })),
       NAMES.filter((k) => METRICS[k].where === where).sort((a, b) => !!p.sensors[b] - !!p.sensors[a]).map(card)];
     const levels = p.battery.map((id) => read(ctx.hass(), id, null)).filter((v) => v !== null);
-    return [group("soil"), group("room"),
+    return [group("soil"), past && p.sensors.moisture && past(), group("room"),
       h("div", { class: "pb-grouphead" }, h("h3", {}, t("battery"), h("span", {}, t("batteryText")))),
       h("div", { class: `pb-sens${p.battery.length ? "" : " pb-none"}` }, h("button", { type: "button", class: "pb-choice", "data-key": "battery", onclick: () => openBattery(ctx, choices, p, done) }, badge(levels.length ? batteryIcon(Math.min(...levels)) : "battery", "#16a34a"),
         h("span", { class: "pb-tx" }, h("b", {}, t("battery")), h("span", { class: "pb-sub" }, p.battery.length ? p.battery.map((id) => `${titleOf(known(choices, id))} ${valueNow(ctx, id, null)}`).join(", ") : t("chooseBattery"))), icon("next"))),

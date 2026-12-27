@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import BRIDGE
-from .judge import SOAK_HOLD, SOAK_SILENT, Soak
+from .judge import SOAK_HOLD, SOAK_SILENT, SOAK_STAY, Soak
 from .log import Log
 from .readings import number
 from .state import parse
@@ -29,14 +29,17 @@ SAME = timedelta(hours=12)
 type Point = tuple[datetime, float | None]
 
 
-def replay(points: list[Point], limits: list[float], step: float, confirm: int, now: datetime) -> list[dict[str, Any]]:
-    """`points`: Zeit und Wert, ältester zuerst; None heisst, der Sensor fiel aus. Jeder Wert gilt bis zum nächsten."""
+def replay(points: list[Point], limits: list[float], step: float, confirm: int, now: datetime, single: datetime | None = None) -> list[dict[str, Any]]:
+    """
+    `points`: Zeit und Wert, ältester zuerst; None heisst, der Sensor fiel aus. Jeder Wert gilt bis zum nächsten. `single`: ab hier einzelne Werte.
+    Vorher sind es Stundenmittel: darin ist ein kurzer Sprung nicht von einer Stunde Sonne zu unterscheiden.
+    """
     soak, found, last, gone = Soak(), [], None, None
 
     def feed(at: datetime, value: float, reported: datetime) -> None:
         nonlocal last
         rise = soak.data["rise"]
-        if hit := soak.feed(at, value, limits, step, last, reported, confirm):
+        if hit := soak.feed(at, value, limits, step, last, reported, confirm, sudden=single is None or reported >= single):
             last = at
             # Gegossen wurde, als der Wert zu steigen begann, nicht erst, als es sicher war
             found.append({"at": rise["at"] if rise else at.isoformat(), "from": hit["from"], "to": hit["to"]})
@@ -49,9 +52,9 @@ def replay(points: list[Point], limits: list[float], step: float, confirm: int, 
             soak.forget()
         gone = None
         feed(at, value, at)
-        # Laufend prüft ein Takt jede Minute. Hier genügen die zwei Zeitpunkte, an denen sich ohne neuen Wert etwas entscheidet
+        # Laufend prüft ein Takt jede Minute. Hier genügen die drei Zeitpunkte, an denen sich ohne neuen Wert etwas entscheidet
         until = points[i + 1][0] if i + 1 < len(points) else now
-        for wait in (SOAK_HOLD, SOAK_SILENT):
+        for wait in (SOAK_HOLD, SOAK_STAY, SOAK_SILENT):
             if (rise := soak.data["rise"]) and at < (moment := datetime.fromisoformat(rise["at"]) + wait) < until:
                 feed(moment, value, at)
     return found
@@ -112,8 +115,9 @@ async def async_find(hass: HomeAssistant, plant: dict[str, Any], log: Log, key: 
     if (entity_id := plant["sensors"].get("moisture")) is None or "recorder" not in hass.config.components:
         return {"found": [], "since": None}
     now = dt_util.utcnow()
-    points = await load(hass, entity_id, now)
+    older, single = await load_parts(hass, entity_id, now)
+    points = older + single
     values = [at for at, value in points if value is not None]
     # Die Rechnung braucht die Datenbank nicht und soll deren Thread nicht aufhalten
-    found = await hass.async_add_executor_job(replay, points, plant["limits"]["moisture"], plant["detect_points"], plant["detect_confirm"], now)
+    found = await hass.async_add_executor_job(replay, points, plant["limits"]["moisture"], plant["detect_points"], plant["detect_confirm"], now, single[0][0] if single else now)
     return {"found": [item for item in reversed(found) if not known(log, key, parse(item["at"]))], "since": values[0].isoformat() if values else None}

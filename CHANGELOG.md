@@ -2,6 +2,23 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.7.0] - 2026-12-27
+
+### Added
+
+- Reminders without an end: under "Repeat", next to "At most", there is now "Until fine again".
+- When you add a plant with a soil moisture sensor, the panel asks whether to search for past watering.
+- Filters when exporting: only open rises or only one plant.
+
+### Changed
+
+- Watering is detected more reliably, checked on real pots: a sudden jump that ends only a few points higher now counts too. Until now it did not count as watering.
+- The days until watering now use 120 instead of 60 days. Each pot learns how much the last days say about the next ones.
+
+### Fixed
+
+- A sensor that was pulled out and put back counted as watering four hours later.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added

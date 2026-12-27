@@ -128,6 +128,18 @@ async def test_reminders_have_a_distance_and_an_end(garden: Garden, post: Post) 
     assert [item["data"].get("again", False) for item in garden.manager.log.entries(key) if item["kind"] == "sent"] == [False, True, True]
 
 
+async def test_reminders_without_end(garden: Garden, post: Post) -> None:
+    """Null Mal heisst: bis es wieder in Ordnung ist."""
+    await house(garden, defaults={"repeat": {"on": True, "hours": 24, "times": 0}})
+    await dry(garden)
+    for _ in range(35):
+        await until(garden, "18:00")
+        assert len(post.take()) == 1
+    await garden.sense("moisture", 45)
+    await until(garden, "18:00")
+    assert all(item["message"] == "clear_notification" for item in post.take())
+
+
 async def test_good_again_before_it_was_due(garden: Garden, post: Post) -> None:
     await house(garden)
     await dry(garden)

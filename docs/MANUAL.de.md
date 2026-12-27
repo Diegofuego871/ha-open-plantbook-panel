@@ -35,7 +35,7 @@ Ein Token musst du nicht erstellen: Das holt sich die Integration mit diesen bei
 Im Panel "Pflanzen" auf "+" tippen. Nur der Name ist Pflicht.
 
 1. **Pflanze:** Name, Bereich, Art und Bild. Die Art suchst du bei OpenPlantbook oder gibst sie selbst ein.
-2. **Sensoren:** Jeder Messwert hat seine eigene Auswahl. Bodenfeuchte, Leitfähigkeit und Bodentemperatur kommen meist vom Sensor im Topf, Temperatur, Luftfeuchte, Helligkeit und CO₂ dürfen von einem anderen Gerät stammen. "Aus Gerät übernehmen" füllt mehrere auf einmal. Fehlt ein Sensor in der Liste, hilft "Sensor fehlt? Alle anzeigen".
+2. **Sensoren:** Jeder Messwert hat seine eigene Auswahl. Bodenfeuchte, Leitfähigkeit und Bodentemperatur kommen meist vom Sensor im Topf, Temperatur, Luftfeuchte, Helligkeit und CO₂ dürfen von einem anderen Gerät stammen. "Aus Gerät übernehmen" füllt mehrere auf einmal. Fehlt ein Sensor in der Liste, hilft "Sensor fehlt? Alle anzeigen". Mit Bodenfeuchtesensor kannst du gleich früheres Giessen suchen lassen: Nach dem Hinzufügen siehst du die Funde und wählst, was eingetragen wird.
 3. **Grenzwerte:** aus OpenPlantbook, allgemeine Werte oder eigene. Die Herkunft steht dabei.
 4. **Mitteilungen:** wer sie bekommt, dazu Aufgaben nach Zeitplan.
 
@@ -111,13 +111,13 @@ Fehlt die Karte nach einem Update, die Seite neu laden, in der App unter "Compan
 
 ## Giessen automatisch erkennen
 
-Als gegossen gilt eine Pflanze, wenn die Bodenfeuchte innert vier Stunden um mindestens 10 Prozentpunkte steigt, oder um mindestens 5, wenn die Erde vorher zu trocken war und danach wieder im guten Bereich liegt.
+Als gegossen gilt eine Pflanze, wenn die Bodenfeuchte innert vier Stunden um mindestens 10 Prozentpunkte steigt, oder um mindestens 5, wenn die Erde vorher zu trocken war und danach wieder im guten Bereich liegt. Auch ein plötzlicher Sprung zählt: Beim Giessen schnellt der Wert oft hoch, fällt innert Minuten zurück und bleibt nur wenige Punkte höher. Dafür muss er auf einmal um mindestens 7 Punkte steigen und eine halbe Stunde lang mindestens 3 Punkte höher bleiben. Diese Werte gelten für die Schwelle ab Werk und wachsen mit ihr.
 
 Damit ein einzelner falscher Wert nicht zählt:
 
 - Mindestens **drei Messwerte hintereinander** müssen höher sein, über mindestens 10 Minuten.
 - Fällt einer zurück, beginnt die Prüfung von vorn.
-- Wird der Sensor nur herausgezogen und wieder eingesteckt, zählt das nicht: Die Feuchte war kurz vorher schon so hoch.
+- Wird der Sensor nur herausgezogen und wieder eingesteckt, zählt das nicht: Verglichen wird mit dem Stand, bevor er in der Luft war, auch nach Stunden.
 - Meldet der Sensor nach dem Anstieg nichts mehr, gilt der Wert erst nach zwei Stunden.
 - Wählst du einen anderen Sensor, beginnt der Vergleich neu.
 
@@ -135,7 +135,7 @@ Der Knopf "Früheres Giessen suchen" sucht mit derselben Prüfung in den gespeic
 Unter Zahnrad > "Allgemein" speicherst du die Messwerte ausgewählter Pflanzen als Datei, um damit die Erkennung des Giessens und die Schätzung der Tage zu prüfen. Nur Administratoren können das.
 
 1. Pflanzen wählen, "Weiter".
-2. Zu jedem Anstieg der Bodenfeuchte sagen, ob es Giessen war. Auch knappe Anstiege stehen da, die nicht als Giessen zählten: Sie zeigen, ob die Schwelle stimmt. Was du nicht sicher weisst, lässt du auf "Weiss nicht". Von Hand Eingetragenes ist schon beantwortet. Fehlt ein Giessen, trag es vorher in der Statistik nach.
+2. Zu jedem Anstieg der Bodenfeuchte sagen, ob es Giessen war. Auch knappe Anstiege stehen da, die nicht als Giessen zählten: Sie zeigen, ob die Schwelle stimmt. Was du nicht sicher weisst, lässt du auf "Weiss nicht". Die Filter darüber zeigen nur Offenes oder nur eine Pflanze. Von Hand Eingetragenes ist schon beantwortet. Fehlt ein Giessen, trag es vorher in der Statistik nach.
 3. "Exportieren". Am Telefon öffnet sich das Menü "Teilen", am Computer wird die Datei heruntergeladen.
 
 - **Enthalten:** Bodenfeuchte (30 Tage einzeln, davor bis ein Jahr als Stundenmittel, soweit Home Assistant sie hat), Temperatur, Luftfeuchte, Helligkeit und Leitfähigkeit als Stundenmittel, Giessen, Düngen und Umtopfen, Grenzwerte, Einstellung der Erkennung, Art und deine Antworten.
@@ -144,10 +144,10 @@ Unter Zahnrad > "Allgemein" speicherst du die Messwerte ausgewählter Pflanzen a
 
 ## Tage bis zum Giessen
 
-Kachel, Karte und Statistik zeigen, in wie vielen Tagen die Bodenfeuchte voraussichtlich den Mindestwert erreicht. Die Statistik nennt dazu, mit wie viel Verlust pro Tag gerechnet wird, und wenn er sich eingrenzen lässt den Bereich, in dem es am ehesten liegt. Gerechnet wird mit den Messwerten der letzten 60 Tage:
+Kachel, Karte und Statistik zeigen, in wie vielen Tagen die Bodenfeuchte voraussichtlich den Mindestwert erreicht. Die Statistik nennt dazu, mit wie viel Verlust pro Tag gerechnet wird, und wenn er sich eingrenzen lässt den Bereich, in dem es am ehesten liegt. Gerechnet wird mit den Messwerten der letzten 120 Tage:
 
 - Wie viel verliert dieser Topf am Tag, je nachdem, wie feucht die Erde ist? Neues zählt mehr als Altes.
-- Geht es in den letzten Tagen schneller oder langsamer als üblich? Darin steckt das Wetter.
+- Geht es in den letzten Tagen schneller oder langsamer als üblich? Darin steckt das Wetter. Wie viel das zählt, lernt jeder Topf selbst: Hielten Abweichungen bei ihm bisher nicht an, zählen sie wenig.
 - Giessen gilt nicht als Trocknen, auch kleine Mengen und Einträge im Protokoll. Ebenso wenig ein gezogener Sensor oder Sonne darauf.
 - War die Erde noch nie so trocken wie der Mindestwert, gilt für das unbekannte Stück der Verlust an der trockensten bekannten Stelle.
 
@@ -213,7 +213,7 @@ Für das Bild braucht das Telefon eine von aussen erreichbare Adresse von Home A
 
 ## Erinnerungen
 
-- **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens drei Mal.
+- **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens drei Mal. Oder ohne Ende: "Bis wieder in Ordnung".
 - **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden oder eigene Aufgaben, alle 1 bis 1095 Tage ab der letzten Erledigung. Das geht auch ohne Sensor. Verlängerst du den Abstand einer fälligen Aufgabe, meldet sie sich zum neuen Termin wieder von vorn.
 
 ## Pflegetipps übersetzen

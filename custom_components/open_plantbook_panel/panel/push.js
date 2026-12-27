@@ -1,6 +1,6 @@
 // Mitteilungen einrichten: Empfänger, wann, wie oft, Text. Dieselben Teile für den Standard des Hauses und die eigenen Werte einer Pflanze.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, toggle, chips, stepper, field, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, newId, same }, { picture }, { designPart, designText, discard, info, input, line, origin, slot }, { textEditor }, { peopleOf, shortTimes, timesOf }] = await Promise.all(
+const [{ h, icon, button, iconButton, badge, toggle, chips, stepper, field, section, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, newId, same }, { picture }, { designPart, designText, discard, info, input, line, origin, slot }, { textEditor }, { peopleOf, shortTimes, timesOf }] = await Promise.all(
   ["ui", "metrics", "pictures", "parts", "text", "times"].map((name) => import(`./${name}.js${V}`)));
 
 const GROUP = "group:";
@@ -189,10 +189,14 @@ export function rulesEdit(ctx, p, rules, { tasks = true } = {}) {
 export function repeatEdit(ctx, value, set) {
   const { t } = ctx;
   const count = (key, min, max, step, unit) => field(t(`repeat_${key}`), stepper(t, { label: t(`repeat_${key}`), value: value[key], min, max, step, unit, key: `repeat:${key}`, onChange: (n) => { value[key] = n; set(value); } }));
-  const more = h("div", { class: "pb-pair", hidden: !value.on }, count("hours", 1, 336, 6, t("hoursUnit")), count("times", 1, 30, 1, t("timesUnit")));
+  // times 0: ohne Ende. Der Schrittzähler merkt sich die Anzahl, damit ein Hin und Her sie nicht verliert
+  let times = value.times || 3;
+  const most = h("div", { hidden: !value.times }, stepper(t, { label: t("repeat_times"), value: times, min: 1, max: 30, unit: t("timesUnit"), key: "repeat:times", onChange: (n) => { times = value.times = n; set(value); } }));
+  const until = chips({ label: t("repeatHow"), value: value.times ? "most" : "ever", items: [{ id: "ever", label: t("repeatEver") }, { id: "most", label: t("repeat_times") }], onChange: (id) => { value.times = id === "most" ? times : 0; most.hidden = !value.times; set(value); } });
+  const more = h("div", { hidden: !value.on }, count("hours", 1, 336, 6, t("hoursUnit")), section(t("repeatHow"), until, most));
   return h("div", {}, line(badge("repeat", "#d97706"), t("repeatOn"), t("repeatOnText"), toggle(t("repeatOn"), value.on, (v) => { value.on = v; more.hidden = !v; set(value); }, { "data-key": "repeat:on" })), more);
 }
-export const repeatText = (ctx, value) => [value.on ? ctx.t("repeatSays", { hours: value.hours, count: value.times }) : ctx.t("repeatOnce")];
+export const repeatText = (ctx, value) => [value.on ? ctx.t(value.times ? "repeatSays" : "repeatSaysEver", { hours: value.hours, count: value.times }) : ctx.t("repeatOnce")];
 
 // note: Vorschau, aus der die Werte der Bausteine kommen; edited(refresh) meldet, was bei neuen Werten nachzuführen ist
 export function textEdit(ctx, value, set, note, edited) {

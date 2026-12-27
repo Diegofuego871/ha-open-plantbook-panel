@@ -22,6 +22,13 @@ SOAK_HOLD = timedelta(minutes=10)
 SOAK_SILENT = timedelta(hours=2)
 SOAK_SAME = timedelta(hours=6)
 SOAK_SMALL = 5
+# Wasser läuft oft am Fühler vorbei: der Wert schnellt innert Minuten hoch, fällt zurück und bleibt nur wenige Punkte höher. An drei gemessenen Töpfen
+# sprang er dabei um 7 bis 25 Punkte und blieb 3 bis 9 höher, zur gleichen Minute wie bei den anderen Töpfen. Ausreisser waren nach fünf Minuten weg.
+# Anteile der eingestellten Schwelle: so gross muss der Sprung sein, so viel davon bleiben, und so lange
+SOAK_JUMP, SOAK_KEEP, SOAK_KEEP_MIN = 0.7, 0.3, 3
+SOAK_SUDDEN, SOAK_STAY = timedelta(minutes=10), timedelta(minutes=30)
+# Ein Fühler in der Luft zeigt fast nichts an. Fällt der Wert auf einmal so tief, steckt er nicht mehr in der Erde
+SOAK_AIR = 3
 
 
 def slack(metric: str, limits: list[float]) -> float:
@@ -69,22 +76,29 @@ class Soak:
         """Nach einer Lücke: umgesteckt oder Batterie gewechselt sieht aus wie Giessen."""
         self.data.update(samples=[], rise=None)
 
-    def feed(self, now: datetime, value: float, limits: list[float], points: float, last_watered: datetime | None, reported: datetime, confirm: int) -> dict[str, float] | None:
+    def feed(
+        self, now: datetime, value: float, limits: list[float], points: float, last_watered: datetime | None, reported: datetime, confirm: int, *, sudden: bool = True
+    ) -> dict[str, float] | None:
         """
         Neuer Wert oder Takt. `reported`: wann der Sensor zuletzt gemeldet hat, auch mit demselben Wert; `confirm`: so viele Meldungen braucht es.
-        Liefert {"from", "to", "count"}, sobald ein Anstieg sicher ist.
+        `sudden`: auch kurze Sprünge zählen, das geht nur mit einzelnen Werten. Liefert {"from", "to", "count"}, sobald ein Anstieg sicher ist.
         """
         samples: list[list[Any]] = self.data["samples"]
+        if samples and value <= SOAK_AIR and samples[-1][1] - value >= SOAK_SMALL:
+            # Fühler in der Luft: der Stand von vorher bleibt der Vergleich, sonst sähe das Einstecken wie Giessen aus
+            self.data["rise"] = None
+            return None
         if not samples or samples[-1][1] != value:
             samples.append([now.isoformat(), value])
-        # Der erste Wert fällt weg, sobald sein Nachfolger älter als das Fenster ist
-        while len(samples) > 1 and datetime.fromisoformat(samples[1][0]) <= now - SOAK_WINDOW:
-            samples.pop(0)
+        self._drop_old(samples, now - SOAK_WINDOW)
         if last_watered is not None and now - last_watered < SOAK_SAME:
             # Gehört noch zum gleichen Giessen; ab jetzt zählt nur, was darüber hinausgeht
             self.data.update(samples=samples[-1:], rise=None)
             return None
-        if (low := self._risen_from([item[1] for item in samples], limits, points)) is None:
+        hold = SOAK_HOLD
+        if (low := self._risen_from([item[1] for item in samples], limits, points)) is None and sudden:
+            low, hold = self._jumped_from(samples, now, points), SOAK_STAY
+        if low is None:
             self.data["rise"] = None
             return None
         rise, stamp = self.data["rise"], reported.isoformat()
@@ -94,10 +108,21 @@ class Soak:
             rise = {**rise, "seen": stamp, "count": rise["count"] + 1}
         self.data["rise"] = rise
         held = now - datetime.fromisoformat(rise["at"])
-        if (held < SOAK_HOLD or rise["count"] < confirm) and held < SOAK_SILENT:
+        if (held < hold or rise["count"] < confirm) and held < SOAK_SILENT:
             return None
         self.data.update(samples=samples[-1:], rise=None)
         return {"from": low, "to": value, "count": rise["count"]}
+
+    @staticmethod
+    def _drop_old(samples: list[list[Any]], since: datetime) -> None:
+        """Ein Wert fällt weg, sobald sein Nachfolger älter als das Fenster ist. Der Stand vor einer Delle bleibt so lange wie die Delle selbst."""
+        while len(samples) > 1 and datetime.fromisoformat(samples[1][0]) <= since:
+            low = samples[1][1]
+            if samples[0][1] - low >= SOAK_SMALL:
+                back = next((at for at, value in samples[2:] if value - low >= SOAK_SMALL), None)
+                if back is not None and datetime.fromisoformat(back) > since:
+                    return
+            samples.pop(0)
 
     @staticmethod
     def _risen_from(values: list[float], limits: list[float], points: float) -> float | None:
@@ -105,7 +130,27 @@ class Soak:
         value, low = values[-1], min(values)
         if not (value - low >= points or (value - low >= SOAK_SMALL and low < limits[0] and value >= limits[0] + slack("moisture", limits))):
             return None
-        # Stand die Erde im gleichen Zeitraum schon fast so feucht, war das Tief eine Delle: Sensor herausgezogen und wieder eingesteckt, oder ein
-        # Aussetzer. Von selbst trocknet kein Topf in vier Stunden so stark
-        before = max(values[: values.index(low) + 1])
-        return None if before - low >= SOAK_SMALL and value - before < points else low
+        return low if Soak._higher(values[: values.index(low) + 1], low, value, points) else None
+
+    @staticmethod
+    def _higher(earlier: list[float], low: float, value: float, points: float) -> bool:
+        """
+        Stand die Erde im gleichen Zeitraum schon fast so feucht, war das Tief eine Delle: Sensor herausgezogen und wieder eingesteckt, oder ein
+        Aussetzer. Von selbst trocknet kein Topf in vier Stunden so stark.
+        """
+        before = max(earlier)
+        return before - low < SOAK_SMALL or value - before >= points
+
+    @staticmethod
+    def _jumped_from(samples: list[list[Any]], now: datetime, points: float) -> float | None:
+        """Der Stand vor einem plötzlichen Sprung, wenn seither jeder Wert darüber blieb."""
+        at, values = [datetime.fromisoformat(item[0]) for item in samples], [item[1] for item in samples]
+        jump, keep = max(SOAK_SMALL, SOAK_JUMP * points), max(SOAK_KEEP_MIN, SOAK_KEEP * points)
+        for i in range(len(samples) - 1, 0, -1):
+            if now - at[i] > SOAK_SILENT + SOAK_STAY:
+                break
+            # Was in den Minuten davor galt: jeder Wert gilt bis zum nächsten
+            low = min(values[j] for j in range(i) if j == i - 1 or at[j + 1] > at[i] - SOAK_SUDDEN)
+            if values[i] - low >= jump and min(values[i:]) - low >= keep and Soak._higher(values[:i], low, values[-1], points):
+                return low
+        return None

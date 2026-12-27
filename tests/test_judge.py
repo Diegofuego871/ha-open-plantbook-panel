@@ -82,6 +82,35 @@ def test_pulling_the_sensor_out_and_back_in_is_no_watering() -> None:
     assert len(soak([(0, 25), (1, 2), (1.5, 50), (1.8, 52), (2.1, 52), (2.5, 51)])) == 1
 
 
+def test_a_probe_in_the_air_is_forgotten() -> None:
+    """Der Fühler war kurz draussen (0 %) und steckt wieder: auch Stunden später, wenn der Stand von vorher aus dem Fenster fällt, kein Giessen."""
+    back = [(1.3, 41), (2, 48), (2.2, 46), (3, 48), (4, 46), (5, 48), (5.2, 46), (6, 48), (6.5, 46)]
+    assert soak([(0, 49), (1, 0), *back]) == []
+    # Über Nacht neben dem Topf
+    assert soak([(0, 49), (1, 0), *[(hour + 9, value) for hour, value in back]]) == []
+    # Dabei gegossen: verglichen wird mit dem Stand von vorher, nicht mit der Luft
+    ((_, hit),) = soak([(0, 25), (1, 0), (1.3, 31), (2, 43), (2.2, 43), (2.4, 42)])
+    assert hit["from"] == 25
+
+
+def test_a_sudden_jump_that_stays_is_watering() -> None:
+    """Wasser läuft am Fühler vorbei: der Wert schnellt hoch und bleibt nur wenige Punkte höher. So sah Giessen an gemessenen Töpfen aus."""
+    ((hour, hit),) = soak([(0, 26), (0.5, 25), (1, 26), (1.5, 25), (2, 48), (2.05, 33), (2.2, 30), (2.6, 29), (3, 29)])
+    assert hit["from"] == 25 and hit["to"] == 30 and hour == pytest.approx(2.5, abs=0.1)
+    # Kommt der alte Stand zurück, war es ein Ausreisser
+    assert soak([(0, 13), (2, 22), (2.05, 13), (3, 14), (4, 13)]) == []
+    assert soak([(0, 28), (2, 40), (2.1, 34), (2.3, 29), (3, 29), (5, 28)]) == []
+    # Gleich viele Punkte, aber über Stunden: das kann die Sonne sein
+    assert soak([(0, 26), (0.5, 28), (1, 30), (1.5, 32), (2, 34), (3, 34), (4, 33)]) == []
+    # Die eigene Schwelle gilt mit
+    assert soak([(0, 26), (2, 38), (2.2, 33), (2.6, 32), (3, 32)], points=20) == []
+
+
+def test_a_sensor_put_back_lower_and_higher_is_no_jump() -> None:
+    assert soak([(0, 43), (1, 3), (1.1, 28), (1.5, 27), (2, 28), (3, 27), (5.5, 28), (7, 27)]) == []
+    assert soak([(0, 43), (1, 25), (1.5, 25), (2, 44), (2.3, 44), (2.6, 44), (3, 44)]) == []
+
+
 def test_noise_is_no_watering() -> None:
     assert soak([(hour / 2, 30 + (hour % 3)) for hour in range(20)]) == []
 

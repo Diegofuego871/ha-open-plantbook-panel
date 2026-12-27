@@ -116,18 +116,22 @@ gut ──Grenze verletzt──> wartet ──Dauer um──> gemeldet ──wie
 Als gegossen gilt ein Anstieg der Bodenfeuchte von
 
 - mindestens **10 Prozentpunkten innert 4 Stunden**, oder
-- mindestens **5 Prozentpunkten**, wenn die Erde vorher zu trocken war und nachher über Minimum plus Hysterese liegt.
+- mindestens **5 Prozentpunkten**, wenn die Erde vorher zu trocken war und nachher über Minimum plus Hysterese liegt, oder
+- ein **plötzlicher Sprung, der wenig höher endet:** innert 10 Minuten um 70 % der Schwelle (ab Werk 7 Punkte), danach 30 Minuten lang nie weniger als 30 % der Schwelle, mindestens aber 3 Punkte über dem Stand von vorher. Nur in einzelnen Messwerten: Im Stundenmittel sieht eine Stunde Sonne gleich aus.
 
 **Prüfung gegen Fehldeutungen:** Ein höherer Wert allein genügt nie.
 
 - **Mehrere Meldungen hintereinander** (ab Werk 3, je Pflanze 2 bis 10) müssen deutlich über dem Ausgangswert liegen, und der höhere Stand muss mindestens 10 Minuten halten. Gleiche Werte zählen mit, solange der Sensor wirklich neu meldet.
 - **Fällt eine Meldung zurück,** beginnt die Prüfung von vorn. Ein Ausreisser zählt so nie.
-- **Delle statt Anstieg:** Lag die Feuchte in den vier Stunden vor dem Tief schon fast so hoch, wurde der Sensor herausgezogen und wieder eingesteckt. Das zählt nicht.
+- **Delle statt Anstieg:** Lag die Feuchte in den vier Stunden vor dem Tief schon fast so hoch, wurde der Sensor herausgezogen und wieder eingesteckt. Das zählt nicht. Der Stand vor der Delle bleibt so lange der Vergleich wie die Delle selbst.
+- **Fühler in der Luft:** Fällt der Wert auf einmal um mindestens 5 Punkte auf höchstens 3 %, wird er übergangen. Verglichen wird danach mit dem Stand von vorher, auch nach Stunden.
 - **Schweigt der Sensor** nach dem Anstieg (manche melden nur Änderungen), gilt der Wert erst nach 2 Stunden ohne Widerspruch.
 
 Die Prüfung überlebt einen Neustart. Im Protokoll steht: von, auf, und durch wie viele Messwerte bestätigt.
 
-**Begründung (Annahme, nicht gemessen):** Übliche Topfsensoren melden ganze Prozente und schwanken um 1 bis 3 Punkte. 10 Punkte liegen klar darüber, Giessen hebt den Wert meist um 15 und mehr. 4 Stunden, weil Wasser im Topf langsam zum Sensor sickert und manche Sensoren selten melden. Die zweite Regel fängt vorsichtiges Giessen auf. Schwelle und Anzahl Meldungen sind je Pflanze einstellbar, die Erkennung abschaltbar.
+**Begründung:** Übliche Topfsensoren melden ganze Prozente und schwanken um 1 bis 3 Punkte. 10 Punkte liegen klar darüber, Giessen hebt den Wert meist um 15 und mehr. 4 Stunden, weil Wasser im Topf langsam zum Sensor sickert und manche Sensoren selten melden. Die zweite Regel fängt vorsichtiges Giessen auf. Schwelle und Anzahl Meldungen sind je Pflanze einstellbar, die Erkennung abschaltbar.
+
+**Geprüft an vier Töpfen des Nutzers** (Export vom 2026-12-27, 30 Tage einzelne Werte): Fünfmal sprang der Wert um 7 bis 25 Punkte, blieb aber nur 3 bis 9 höher und zählte bisher nicht. Jedes Mal wurde in derselben Minute bei einem anderen Topf ein klares Giessen gemessen oder ein ebensolcher Sprung. Umgekehrt zählte ein herausgezogener Fühler (49, 0, 46 %) vier Stunden später als Giessen, weil nur noch die Null im Fenster lag. Beides ist behoben, und zwei Ausreisser um 7 und 8 Punkte zählen weiterhin nicht. Bestätigt hat der Nutzer die fünf Sprünge nicht einzeln.
 
 **Fehlerfälle:** Sensor umgesteckt oder Batterie gewechselt sieht aus wie Giessen. Nach einer Lücke beginnt der Vergleich darum neu, ebenso wenn ein anderer Sensor gewählt wird (eine blosse Umbenennung zählt nicht), und das Ereignis lässt sich im Protokoll rückgängig machen. Regen auf dem Balkon zählt absichtlich als Giessen.
 
@@ -135,7 +139,7 @@ Die Prüfung überlebt einen Neustart. Im Protokoll steht: von, auf, und durch w
 
 **Nachträglich:** `past.py` spielt die gespeicherten Messwerte durch dieselbe Prüfung, 30 Tage einzeln, davor bis ein Jahr als Stundenmittel. Eingetragen wird erst nach Bestätigung, mit dem Beginn des Anstiegs als Zeitpunkt. Die Suche läuft für eine Pflanze oder nacheinander für alle (Wunsch des Nutzers). Was im Protokoll innert 12 Stunden schon steht, kommt nicht nochmals. Ein älterer Eintrag ändert "Zuletzt" und Zeitplan nicht. Das gilt für jede Aufgabe: Eine noch nie erledigte beginnt mit dem Tag des Anlegens und lässt sich davor nachtragen. Ob sie schon erledigt wurde, sagt das Protokoll; reicht es nicht mehr so weit zurück, gilt sie als erledigt.
 
-**Export:** Die Schwellen oben sind Annahmen. Um sie an echten Töpfen zu prüfen, lädt ein Administrator je Pflanze Messwerte und Giessen als Datei herunter (Entscheid des Nutzers, 2026-12-27). Was der Sensor erkannte, beweist nicht, dass er recht hatte: Darum fragt das Panel zu jedem Anstieg "Ja", "Nein" oder "Weiss nicht", auch zu knappen ab 5 Punkten, die nicht zählten. Vorbelegt ist nur, was ein Mensch eingetragen hat. Die Antworten stehen nur in der Datei. `export.py` zählt jedes Feld einzeln auf, ein Test sucht nach Namen und Kennungen. Gesendet wird nichts, und solche Dateien kommen nie in dieses Repository.
+**Export:** Die Schwellen oben sind an wenigen Töpfen geprüft. Um sie an echten Töpfen zu prüfen, lädt ein Administrator je Pflanze Messwerte und Giessen als Datei herunter (Entscheid des Nutzers, 2026-12-27). Was der Sensor erkannte, beweist nicht, dass er recht hatte: Darum fragt das Panel zu jedem Anstieg "Ja", "Nein" oder "Weiss nicht", auch zu knappen ab 5 Punkten, die nicht zählten. Vorbelegt ist nur, was ein Mensch eingetragen hat. Die Antworten stehen nur in der Datei. `export.py` zählt jedes Feld einzeln auf, ein Test sucht nach Namen und Kennungen. Gesendet wird nichts, und solche Dateien kommen nie in dieses Repository.
 
 ### Tage bis zum Giessen
 
@@ -144,7 +148,7 @@ Eine Gerade durch die letzten Werte genügt nicht: Der Tagesgang vieler Sensoren
 1. **Aufräumen:** Stürze (Fühler gezogen, Aussetzer) und kurze Buckel (Sonne auf dem Sensor) fallen heraus. Giessen trennt die Abschnitte: ein deutlicher Anstieg, ein kleiner oder langsamer gegenüber der gleichen Zeit am Vortag, oder ein Eintrag im Protokoll.
 2. **Verluste:** Differenz über je 24 Stunden, in denen nur getrocknet wurde.
 3. **Üblich:** eine Gerade je Topf, Verlust nach Feuchte, dazu freies Wasser nach dem Giessen. Neues zählt mehr als Altes (Halbwertszeit 30 Tage), was nicht passt, zählt wenig. Trockener, als der Topf je war, gilt der Verlust an der trockensten bekannten Stelle. Die Gerade dort zu verlängern ergab bei einem Topf des Nutzers 17 Tage für 8 %, obwohl er 0,9 % am Tag verlor. Nur das obere Ende des Bereichs rechnet weiter mit der Geraden.
-4. **Zurzeit:** Verhältnis der letzten Tage zum Üblichen, Halbwertszeit 1,5 Tage, bei langsamen Töpfen bis 6. Darin steckt das Wetter. Im Blick nach vorn verliert es sich über zwei Wochen.
+4. **Zurzeit:** Verhältnis der letzten Tage zum Üblichen, Halbwertszeit 1,5 Tage, bei langsamen Töpfen bis 6. Darin steckt das Wetter. Im Blick nach vorn verliert es sich über zwei Wochen. Wie viel es zählt, lernt jeder Topf: Sagte das Verhältnis von drei Tagen das der nächsten drei bisher schlecht voraus, zählt es wenig.
 5. **Heute:** nicht der Messwert dieser Minute, sondern der Stand der letzten 24 Stunden. Bei einem langsamen Topf ist ein Prozent sonst Tage.
 6. **Bereich:** so weit, wie der Verlust dieses Topfs früher vom Erwarteten abwich. Die wahre Dauer soll in vier von fünf Fällen darin liegen. Er steht in der Statistik, wenn beide Enden bekannt sind; Kachel und Karte zeigen nur die Zahl. Der angezeigte Verlust pro Tag ist das Mittel bis zum Giessen, damit Abstand, Tage und Verlust zusammenpassen.
 
@@ -160,11 +164,23 @@ Gelernt wird stündlich und zehn Minuten nach jedem Giessen im Protokoll, gerech
 | gemessen, je Trocknung: Faktor 2 oder mehr daneben | 14 % | 14 % |
 | langsame Töpfe: Schwanken der Zahl innert eines Tages | rund 40 % | rund 5 % |
 
+**Seit 0.7.0** zählen 120 statt 60 Tage, und das Gewicht der letzten Tage lernt jeder Topf selbst. Geprüft rücklaufend, jede Schätzung nur mit dem, was an jenem Tag bekannt war, je Trocknung gemittelt:
+
+| höchstens Faktor 1,5 daneben | 0.6.0 | 0.7.0 |
+|---|---|---|
+| drei Töpfe des Nutzers, bis zum Mindestwert (8 Monate) | 76 % | 83 % |
+| dieselben, bis zum tiefsten Stand vor dem Giessen | 69 % | 69 % |
+| die vier Töpfe von oben, je Trocknung | 73 % | 68 % (2 von 37 Trocknungen) |
+| dieselben, je Schätzung | 63 % | 63 % |
+| nachgestellt | 81 % | 80 bis 81 % |
+
+Geprüft und verworfen: Raumklima als Erklärung (der Verlust hängt bei diesen Töpfen kaum mit Temperatur, Luftfeuchte und Licht zusammen), andere feste Gewichte (besser bei diesen Töpfen, schlechter bei allen anderen) und die Dauer früherer Trocknungen (kaum noch ein Gewinn).
+
 Grenzen: Vier gemessene Töpfe sind wenig, und langsame Töpfe im Winter sind nur nachgestellt. Ein Topf, der von Woche zu Woche ganz verschieden viel verliert, bleibt schlecht zu schätzen. Die Schätzung löst keine Mitteilung aus.
 
 ### Erinnerungen
 
-1. **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens 3 Mal.
+1. **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens 3 Mal. 0 Mal heisst ohne Ende, bis es wieder in Ordnung ist (Wunsch des Nutzers).
 2. **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden, eigene. Alle N Tage ab der letzten Erledigung, auch ohne Sensor. Ist eine gemeldete Aufgabe nicht mehr fällig, weil jemand den Abstand verlängert oder nachträgt, beginnen Zeitpunkt und Anzahl der Meldungen neu.
 
 "Später erinnern" gilt für die ganze Pflanze und verschiebt um 3 Stunden (einstellbar).

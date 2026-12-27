@@ -63,7 +63,7 @@ def rises(older: list[Point], single: list[Point], plant: dict[str, Any], now: d
     gerade an ihnen zeigt sich, ob die Schwelle stimmt. Gesucht werden sie nur in einzelnen Messwerten, Stundenmittel schwanken mit der Sonne.
     """
     limits = plant["limits"]["moisture"]
-    sure = replay([*older, *single], limits, plant["detect_points"], plant["detect_confirm"], now)
+    sure = replay([*older, *single], limits, plant["detect_points"], plant["detect_confirm"], now, single[0][0] if single else now)
     close = replay(single, limits, SOAK_SMALL, 2, now)
     known = [parse(item["at"]) for item in sure]
     found = [{**item, "sure": True} for item in sure] + [{**item, "sure": False} for item in close if not any(abs(parse(item["at"]) - at) < SAME for at in known)]

@@ -2,6 +2,23 @@
 
 [English](CHANGELOG.md)
 
+## [0.7.0] - 2026-12-27
+
+### Neu
+
+- Erinnern ohne Ende: Unter "Wiederholen" steht neben "Höchstens" neu "Bis wieder in Ordnung".
+- Beim Hinzufügen einer Pflanze mit Bodenfeuchtesensor fragt das Panel, ob es früheres Giessen suchen soll.
+- Filter beim Exportieren: nur offene Anstiege oder nur eine Pflanze.
+
+### Geändert
+
+- Giessen wird besser erkannt, geprüft an echten Töpfen: Ein plötzlicher Sprung, der nur wenige Punkte höher endet, zählt jetzt auch. Bisher galt das nicht als Giessen.
+- Die Tage bis zum Giessen berücksichtigen 120 statt 60 Tage. Jeder Topf lernt, wie viel die letzten Tage über die nächsten sagen.
+
+### Behoben
+
+- Ein herausgezogener und wieder eingesteckter Sensor zählte vier Stunden später als Giessen.
+
 ## [0.6.0] - 2026-12-27
 
 ### Neu

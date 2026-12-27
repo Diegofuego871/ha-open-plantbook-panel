@@ -29,6 +29,7 @@ export function openExport(ctx, plants) {
   const body = h("div");
   let found = []; // je Pflanze: { plant, data }, in der Reihenfolge der Nummern
   let open = true;
+  let answered = () => {}; // führt die Zahl im Filter nach
   let changed = false; // Antworten, die noch in keiner Datei stehen
 
   const picked = () => { next.disabled = !chosen.size; };
@@ -50,19 +51,28 @@ export function openExport(ctx, plants) {
     const text = t("findRise", { from: ctx.value("moisture", rise.from), to: ctx.value("moisture", rise.to) });
     return h("div", { class: "pb-mark" },
       line(badge("can", TASKS.water[1]), when, rise.sure ? text : `${text}. ${t("exportUnsure")}`),
-      chips({ label: t("exportWas", { name: plant.name, when }), value: rise.mark || "", items: [{ id: "yes", label: t("yes") }, { id: "no", label: t("no") }, { id: "", label: t("exportUnknown") }], onChange: (id) => { rise.mark = id || null; changed = true; } }));
+      chips({ label: t("exportWas", { name: plant.name, when }), value: rise.mark || "", items: [{ id: "yes", label: t("yes") }, { id: "no", label: t("no") }, { id: "", label: t("exportUnknown") }], onChange: (id) => { rise.mark = id || null; changed = true; answered(); } }));
   };
   const marks = () => {
-    const some = found.some(({ data }) => data.rises.length);
-    body.replaceChildren(
-      h("p", { class: "pb-sub pb-lead" }, t(some ? "exportMark" : "exportNothing")),
-      ...found.flatMap(({ plant, data }, i) => [
+    const rises = found.flatMap(({ data }) => data.rises);
+    const list = h("div");
+    const count = () => t("exportOpenMarks", { count: rises.filter((rise) => !rise.mark).length });
+    // Filter wie in der Übersicht. Eine Antwort nimmt die Zeile nicht sofort weg: sonst rutschte die nächste unter den Finger
+    const show = (id) => {
+      const some = found.map(({ plant, data }, i) => ({ plant, data, i, rises: id === "open" ? data.rises.filter((rise) => !rise.mark) : data.rises }))
+        .filter((one) => (id === "open" ? one.rises.length : !id || id === one.plant.id));
+      list.replaceChildren(...some.flatMap(({ plant, data, i, rises: mine }) => [
         h("div", { class: "pb-grouphead" }, h("h3", {}, `${t("exportPlant", { number: i + 1 })}: ${plant.name}`)),
-        ...data.rises.map((rise) => row(plant, rise)),
-        !data.rises.length && h("p", { class: "pb-sub" }, t(data.moisture.length ? "exportNoRise" : "findNoData")),
-      ]).filter(Boolean),
-      info(t("exportMissing")),
-    );
+        ...mine.map((rise) => row(plant, rise)),
+        !mine.length && h("p", { class: "pb-sub" }, t(data.moisture.length ? "exportNoRise" : "findNoData")),
+      ]).filter(Boolean));
+      if (!some.length) list.append(h("p", { class: "pb-sub" }, t("exportNoneOpen")));
+    };
+    const items = [{ id: "", label: t("filterAll") }, { id: "open", label: count() }, ...(found.length > 1 ? found.map(({ plant }) => ({ id: plant.id, label: plant.name })) : [])];
+    const filter = rises.length > 0 && h("div", { class: "pb-swipe" }, chips({ label: t("filter"), value: "", items, onChange: show }));
+    answered = () => { filter.querySelector('[data-id="open"] span').textContent = count(); };
+    body.replaceChildren(...[h("p", { class: "pb-sub pb-lead" }, t(rises.length ? "exportMark" : "exportNothing")), filter, list, info(t("exportMissing"))].filter(Boolean));
+    show("");
     save.hidden = false;
   };
   async function collect() {

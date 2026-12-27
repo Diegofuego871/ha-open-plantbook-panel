@@ -106,7 +106,7 @@ def _due(reason: Reason, target: str) -> datetime | None:
     mine, repeat = _mine(reason.item, target), reason.repeat
     if reason.first is None or not mine["count"]:
         return reason.first
-    return later(parse(mine["told"]), repeat["hours"]) if repeat and mine["count"] <= repeat["times"] else None
+    return later(parse(mine["told"]), repeat["hours"]) if repeat and (not repeat["times"] or mine["count"] <= repeat["times"]) else None
 
 
 def _clear(name: str) -> dict[str, Any]:

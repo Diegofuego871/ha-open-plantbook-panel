@@ -140,8 +140,9 @@ RULE = {
     **{f"task_{kind}": vol.Schema({vol.Optional("on", default=True): bool}) for kind in TASK_KINDS},
 }
 RULES = vol.Schema({vol.Optional(key, default=lambda schema=schema: schema({})): schema for key, schema in RULE.items()})
+# times: 0 heisst ohne Ende, bis es wieder in Ordnung ist (Wunsch des Nutzers)
 REPEAT = vol.Schema(
-    {vol.Optional("on", default=True): bool, vol.Optional("hours", default=24): vol.All(int, vol.Range(1, 336)), vol.Optional("times", default=3): vol.All(int, vol.Range(1, 30))}
+    {vol.Optional("on", default=True): bool, vol.Optional("hours", default=24): vol.All(int, vol.Range(1, 336)), vol.Optional("times", default=3): vol.All(int, vol.Range(0, 30))}
 )
 # Leerer Text heisst: der Satz, der zum Problem passt
 SAID = vol.Schema({vol.Optional("parts", default=list): CONTENT, vol.Optional("image", default=True): bool})

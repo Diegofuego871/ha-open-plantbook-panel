@@ -1,7 +1,7 @@
 // Fenster einer Pflanze mit ihren Einstellungen, und der geführte Ablauf für eine neue (Entscheid "Schritt für Schritt").
 const V = new URL(import.meta.url).search;
-const [{ h, button, iconButton, field, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, { openSpecies }, parts, { designBlock, pushPart, recipientsBlock, repeatBlock, rulesBlock }, { openFind }] = await Promise.all(["ui", "metrics", "tiles", "species", "parts", "push", "past"].map((name) => import(`./${name}.js${V}`)));
-const { areaSelect, discard, input, limitsPart, openPicture, ownPart, photoButton, sensorsPart, slot, tasksPart, withPreview } = parts;
+const [{ h, badge, button, iconButton, field, toggle, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, { openSpecies }, parts, { designBlock, pushPart, recipientsBlock, repeatBlock, rulesBlock }, { openFind }] = await Promise.all(["ui", "metrics", "tiles", "species", "parts", "push", "past"].map((name) => import(`./${name}.js${V}`)));
+const { areaSelect, discard, input, limitsPart, line, openPicture, ownPart, photoButton, sensorsPart, slot, tasksPart, withPreview } = parts;
 
 // Der Entwurf ohne das, was nicht zur Pflanze gehört
 const plantOf = ({ area_id, ...plant }) => ({ ...plant, name: plant.name.trim() });
@@ -103,6 +103,9 @@ export async function openAdd(ctx) {
   const before = structuredClone(p);
   let at = 0;
   let suggested = false;
+  // Früheres Giessen nach dem Anlegen suchen (Wunsch des Nutzers). Ein Schalter und kein eigener Schritt: es betrifft nur Pflanzen mit Feuchtesensor
+  let search = true;
+  const past = () => h("div", { class: "pb-sens" }, line(badge("can", TASKS.water[1]), t("addFind"), t("addFindText"), toggle(t("addFind"), search, (on) => { search = on; }, { "data-key": "addfind" })));
   const pane = h("div", { class: "pb-pane" });
   const tile = createTile(ctx, { preview: true });
   const paint = () => {
@@ -118,7 +121,7 @@ export async function openAdd(ctx) {
   };
   const steps = [
     ["stepPlant", () => [identity(ctx, p, paint, true)], true],
-    ["stepSensors", () => [h("p", { class: "pb-sub pb-lead" }, t("sensorsText")), sensorsPart(ctx, choices, p, { withLimits: false, changed: paint })]],
+    ["stepSensors", () => [h("p", { class: "pb-sub pb-lead" }, t("sensorsText")), sensorsPart(ctx, choices, p, { withLimits: false, changed: paint, past })]],
     ["stepLimits", () => limitsPart(ctx, p, paint), true],
     ["stepPush", () => { suggest(); return [recipientsBlock(ctx, choices, p, paint), Object.keys(p.sensors).length > 0 && rulesBlock(ctx, p, paint, { tasks: false }), tasksPart(ctx, p, [], paint)]; }],
   ];
@@ -137,9 +140,10 @@ export async function openAdd(ctx) {
     dialog.lock(true);
     await ctx.busy(e.currentTarget, async () => {
       suggest();
-      await ctx.call("add_plant", { plant: plantOf(p), area_id: p.area_id });
+      const { id } = await ctx.call("add_plant", { plant: plantOf(p), area_id: p.area_id });
       dialog.close();
       toast(root, t("added", { name: p.name.trim() }));
+      if (search && p.sensors.moisture) openFind(ctx, [{ id, name: p.name.trim() }]);
     });
     dialog.lock(false);
     sending = false;

@@ -55,6 +55,14 @@ def test_slow_changes_and_dips_are_no_watering() -> None:
     assert run((0, 40), (1, 2), (1.5, 39), (1.8, 40), (2.1, 41), (2.5, 41)) == []
 
 
+def test_a_sudden_jump_counts_only_in_single_values() -> None:
+    """Ein Sprung, der wenige Punkte höher endet, ist in Stundenmitteln nicht von der Sonne auf dem Sensor zu unterscheiden."""
+    jump = [(0, 25), (3, 38), (3.1, 31), (3.3, 30), (4, 30), (20, 27)]
+    (hit,) = run(*jump)
+    assert hit == {"at": (START + timedelta(hours=3)).isoformat(), "from": 25, "to": 30}
+    assert replay(points(*jump), LIMITS, 10, 3, START + timedelta(hours=400), START + timedelta(hours=10)) == []
+
+
 def test_one_value_per_minute() -> None:
     every = [(START + timedelta(seconds=10 * i), float(i)) for i in range(12)]
     assert [value for _, value in thin(every)] == [5, 11]

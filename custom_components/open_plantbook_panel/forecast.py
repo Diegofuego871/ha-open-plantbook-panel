@@ -9,6 +9,7 @@ Schätzt, in wie vielen Tagen die Erde den Mindestwert erreicht. Reine Rechnung 
 4. Üblich: eine Gerade je Topf, Verlust = Grundwert + Steigung * Feuchte, dazu freies Wasser, das in den Stunden nach dem Giessen von selbst
    abläuft. Neues zählt mehr als Altes, was nicht passt, zählt wenig.
 5. Zurzeit: das Verhältnis der letzten Tage zum Üblichen. Darin steckt das Wetter. Es gilt nach dem Giessen weiter und verliert sich über Wochen.
+   Wie viel es zählt, lernt jeder Topf selbst: Hielten Abweichungen früher nicht an, waren sie Zufall.
 6. Heute: nicht der Messwert dieser Minute, sondern der Stand der letzten 24 Stunden, auf jetzt gerechnet. Bei einem langsamen Topf sind ein
    Prozent sonst Tage.
 7. Bereich: so weit der Verlust dieses Topfs früher vom Erwarteten abwich, so weit reicht "von" bis "bis".
@@ -40,7 +41,8 @@ from .state import parse
 
 _LOGGER = logging.getLogger(__name__)
 
-SPAN = timedelta(days=60)
+# Ein langsamer Topf braucht einen Monat je Trocknung: so sind drei bis vier bekannt
+SPAN = timedelta(days=120)
 EVERY = timedelta(hours=1)
 HOUR = timedelta(hours=1)
 # So lange nach einem Eintrag "gegossen" wird neu gelernt: der Sensor meldet den Anstieg oft erst nach Minuten
@@ -93,6 +95,9 @@ FLOOR = 0.3
 # Nach so vielen Tagen ist vom Wetter der letzten Tage noch gut ein Drittel übrig, danach gilt wieder das Übliche. An gemessenen Töpfen hielt
 # kein Wetter über Wochen; 14 Tage lassen die Schätzung einer Änderung noch folgen
 PERSIST = 14.0
+# Je SPELL Tage ein Verhältnis zum Üblichen: Wie gut sagt eines das nächste voraus? Bis genug Tage bekannt sind, gilt das Wetter ganz, so stark, als
+# wäre PROVEN an Abweichungen (Summe der Quadrate) schon beobachtet
+SPELL, PROVEN = 3, 2.0
 
 # ----- Heute -----
 # Beruhigen: aus mindestens so vielen Stunden des letzten Tages, sonst hebt sich der Tagesgang nicht auf. Bis WOBBLE Punkte neben dem
@@ -356,6 +361,20 @@ def scatter(known: list[Loss], expected: list[float]) -> float | None:
     return math.sqrt(sum(ratio * ratio for ratio in found) / len(found)) if len(found) >= 3 else None
 
 
+def holds(known: list[Loss], expected: list[float]) -> float:
+    """
+    Wie viel das Verhältnis der letzten Tage über die nächsten sagt, von 0 bis 1. An manchen Töpfen hält eine Abweichung an (Heizung, Sonne), an
+    anderen ist sie eine Stufe des Sensors und schon in der folgenden Woche wieder weg.
+    """
+    spells: dict[int, list[float]] = {}
+    for item, usual in zip(known, expected, strict=True):
+        spell = spells.setdefault(int(item[0] // SPELL), [0.0, 0.0, 0.0])
+        spell[0], spell[1], spell[2] = spell[0] + item[2], spell[1] + usual, spell[2] + 1
+    off = {n: min(1.0, max(-1.0, math.log(max(lost / due, 1e-3)))) for n, (lost, due, count) in spells.items() if count >= 24 and due > 0}
+    pairs = [(off[n + 1], off[n]) for n in off if n + 1 in off]
+    return min(1.0, max(0.0, (sum(a * b for a, b in pairs) + PROVEN) / (sum(a * a for a, _ in pairs) + PROVEN)))
+
+
 def learn(points: list[Point], now: datetime, watered: Iterable[datetime] = ()) -> Model | None:
     """
     Was sich aus dem Verlauf über den Topf sagen lässt. `points` wie von past.load, `watered`: Giesszeiten aus dem Protokoll.
@@ -391,7 +410,7 @@ def learn(points: list[Point], now: datetime, watered: Iterable[datetime] = ()) 
     measured = sum(w * item[2] for w, item in zip(weights, known, strict=True))
     # Viele Sensoren melden ganze Prozente. Fiel die Feuchte zuletzt kaum, wäre das Verhältnis Zufall: dann zählt eher das Übliche
     sure = (seen := usually / 24) / (seen + COARSE)
-    factor = min(3.0, max(0.33, measured / usually)) ** sure
+    factor = min(3.0, max(0.33, measured / usually)) ** (sure * holds(known, expected))
     free = share * last.jump * math.exp(-(count - 1 - last.peak) / tau) if last.wet else 0.0
     model = Model(now, base, slope, centre, floor, factor, free, tau)
     # Heute. Der Messwert dieser Minute schwankt mit der Tageszeit und springt in ganzen Prozenten. Jede Stunde des letzten Tages sagt, wo die Feuchte
@@ -401,7 +420,8 @@ def learn(points: list[Point], now: datetime, watered: Iterable[datetime] = ()) 
     if len(day) >= CALM:
         calm = sum(value - model.rate(value, factor) * (count - 1 - i) / 24 - free * (math.exp((count - 1 - i) / tau) - 1) for i, value in day) / len(day)
     spread = (SPREAD if (wide := scatter(known, expected)) is None else min(WIDEST, NARROW + WIDER * wide)) + THIN * max(0.0, 1 - len(known) / KNOWN)
-    return Model(now, base, slope, centre, floor, factor, free, tau, calm, spread, COARSE * (SHARP if calm is not None else 1), min(item[1] for item in known))
+    doubt, lowest = COARSE * (SHARP if calm is not None else 1), min(item[1] for item in known)
+    return Model(now, base, slope, centre, floor, factor, free, tau, calm, spread, doubt, lowest)
 
 
 def _days(model: Model, level: float, free: float, limit: float, pace: float, slows: bool = False) -> float | None:

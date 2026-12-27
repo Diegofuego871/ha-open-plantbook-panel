@@ -35,7 +35,7 @@ You do not need to create a token: the integration fetches and renews it with th
 Tap "+" in the "Plants" panel. Only the name is required.
 
 1. **Plant:** name, area, species and picture. Search the species in OpenPlantbook or enter it yourself.
-2. **Sensors:** each reading has its own choice. Soil moisture, conductivity and soil temperature usually come from the sensor in the pot; temperature, humidity, light and CO₂ may come from another device. "Take from device" fills several at once. If a sensor is missing from the list, tap "Sensor missing? Show all".
+2. **Sensors:** each reading has its own choice. Soil moisture, conductivity and soil temperature usually come from the sensor in the pot; temperature, humidity, light and CO₂ may come from another device. "Take from device" fills several at once. If a sensor is missing from the list, tap "Sensor missing? Show all". With a soil moisture sensor you can have past watering searched right away: after adding, you see the finds and choose what is entered.
 3. **Limits:** from OpenPlantbook, general values or your own. The origin is shown.
 4. **Notifications:** who gets them, plus tasks by schedule.
 
@@ -111,13 +111,13 @@ If the card is missing after an update, reload the page; in the app reset the fr
 
 ## Detecting watering
 
-A plant counts as watered when the soil moisture rises by at least 10 percentage points within four hours, or by at least 5 when the soil was too dry before and is back in the good range afterwards.
+A plant counts as watered when the soil moisture rises by at least 10 percentage points within four hours, or by at least 5 when the soil was too dry before and is back in the good range afterwards. A sudden jump counts as well: when watering, the value often shoots up, falls back within minutes and stays only a few points higher. For this it must rise by at least 7 points at once and stay at least 3 points higher for half an hour. These values apply to the default threshold and grow with it.
 
 So that a single wrong value does not count:
 
 - At least **three readings in a row** must be higher, over at least 10 minutes.
 - If one falls back, the check starts again.
-- Pulling the sensor out and putting it back does not count: the moisture had been that high shortly before.
+- Pulling the sensor out and putting it back does not count: the comparison is with the value before it was in the air, even hours later.
 - If the sensor stops reporting after the rise, the value counts only after two hours.
 - When you choose another sensor, the comparison starts anew.
 
@@ -135,7 +135,7 @@ The button "Search past watering" applies the same check to the stored readings,
 Under the gear > "General" you save the readings of chosen plants as a file, to check the detection of watering and the estimated days with it. For administrators only.
 
 1. Choose plants, "Continue".
-2. Say for each rise of the soil moisture whether it was watering. Small rises that did not count as watering are listed too: they show whether the threshold is right. Leave what you are not sure about on "Don't know". What was entered by hand is already answered. If a watering is missing, add it in the statistics first.
+2. Say for each rise of the soil moisture whether it was watering. Small rises that did not count as watering are listed too: they show whether the threshold is right. Leave what you are not sure about on "Don't know". The filters above show only what is open or only one plant. What was entered by hand is already answered. If a watering is missing, add it in the statistics first.
 3. "Export". On the phone the share menu opens, on the computer the file is downloaded.
 
 - **Included:** soil moisture (30 days as single readings, before that up to one year as hourly means, as far as Home Assistant has them), temperature, humidity, light and conductivity as hourly means, watering, fertilizing and repotting, limits, the settings of the detection, the species and your answers.
@@ -144,10 +144,10 @@ Under the gear > "General" you save the readings of chosen plants as a file, to 
 
 ## Days until watering
 
-Tile, card and statistics show in how many days the soil moisture will probably reach the minimum. The statistics also give the daily loss it is based on and, if it can be narrowed down, the range in which it most likely lies. The calculation uses the readings of the last 60 days:
+Tile, card and statistics show in how many days the soil moisture will probably reach the minimum. The statistics also give the daily loss it is based on and, if it can be narrowed down, the range in which it most likely lies. The calculation uses the readings of the last 120 days:
 
 - How much does this pot lose per day, depending on how moist the soil is? Recent days count more than old ones.
-- Has it been faster or slower than usual in the last days? This is where the weather comes in.
+- Has it been faster or slower than usual in the last days? This is where the weather comes in. Each pot learns how much this counts: if deviations did not last so far, they count little.
 - Watering does not count as drying, including small amounts and log entries. Neither does a sensor that was pulled out or stood in the sun.
 - If the soil has never been as dry as the minimum, the unknown stretch uses the loss at the driest known level.
 
@@ -213,7 +213,7 @@ For the picture the phone needs an address of Home Assistant that is reachable f
 
 ## Reminders
 
-- **While the problem lasts:** every 24 hours by default, three times at most.
+- **While the problem lasts:** every 24 hours by default, three times at most. Or without an end: "Until fine again".
 - **By schedule:** water, fertilize, repot, prune or your own tasks, every 1 to 1095 days from the last time. This works without a sensor. If you extend the interval of a task that is due, it notifies you anew on the new date.
 
 ## Translating care tips

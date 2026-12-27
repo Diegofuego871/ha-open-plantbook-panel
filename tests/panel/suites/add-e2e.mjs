@@ -22,10 +22,16 @@ for (const mobile of devices) {
   await dialog.locator('[data-key="area"]').selectOption("kueche");
   await next();
   await fits("Schritt 2");
+  const question = dialog.locator('[data-key="addfind"]');
+  check("Ohne Feuchtesensor keine Frage nach früherem Giessen", (await question.count()) === 0);
   await dialog.locator('[data-key="sensor:moisture"]').click();
   await top.getByText("Im gleichen Bereich", { exact: false }).or(top.locator(".pb-count").first()).first().waitFor();
   check("Sensoren im gleichen Raum zuerst", (await top.locator(".pb-rowbtn[data-id^='sensor.']").first().getAttribute("data-id")) === "sensor.topf_4_feuchte");
   await top.locator('[data-id="sensor.topf_4_feuchte"]').click();
+  check("Mit Feuchtesensor wird gefragt", (await question.getAttribute("aria-checked")) === "true");
+  await question.scrollIntoViewIfNeeded();
+  await fits("Schritt 2 mit Frage");
+  await page.screenshot({ path: `${outDir}add-find-${mobile ? "mobile" : "desktop"}.png` });
   await next();
   await fits("Schritt 3");
   check("Nur Grenzwerte gewählter Sensoren", (await dialog.locator(".pb-limits").count()) === 1);
@@ -35,7 +41,11 @@ for (const mobile of devices) {
   check("Mit Feuchtesensor kein Giessplan vorgeschlagen", (await dialog.locator("[data-task]").count()) === 0);
   await page.screenshot({ path: `${outDir}add-${mobile ? "mobile" : "desktop"}.png` });
   await dialog.locator('[data-key="finish"]').click();
+  // Danach öffnet sich die Suche für die neue Pflanze. Eingetragen wird erst nach dem Bestätigen
+  await dialog.getByRole("button", { name: "3 eintragen" }).click();
   await dialog.waitFor({ state: "detached" });
+  const [entered] = await calls(page, "add_waterings");
+  check("Früheres Giessen der neuen Pflanze eingetragen", entered.items.length === 3 && (await calls(page, "find_waterings")).length === 1 && entered.plant_id === (await page.evaluate(() => window.__server.order.at(-1))));
   const [call] = await calls(page, "add_plant");
   check("Angelegt mit Bereich, Art, Sensor", call.area_id === "kueche" && call.plant.species.latin === "Pilea peperomioides" && call.plant.sensors.moisture === "sensor.topf_4_feuchte" && !("area_id" in call.plant));
   check("Kachel steht im Bereich", (await frame.locator(".pb-frame", { hasText: "Küche" }).locator(".pb-tile").count()) === 1);
@@ -48,6 +58,20 @@ for (const mobile of devices) {
   await dialog.waitFor({ state: "detached" });
   const second = (await calls(page, "add_plant"))[1];
   check("Ohne Sensor: Giessen alle 7 Tage vorgeschlagen", second.plant.tasks.length === 1 && second.plant.tasks[0].kind === "water" && second.plant.tasks[0].every === 7);
+
+  // Frage verneint, zurück und wieder vor: die Antwort bleibt, gesucht wird nicht
+  await frame.locator('[data-key="add"]').click();
+  await dialog.locator('[data-key="name"]').fill("Neuer Topf");
+  await next();
+  await dialog.locator('[data-key="sensor:moisture"]').click();
+  await top.locator('[data-id="sensor.topf_4_feuchte"]').click();
+  await question.click();
+  await next();
+  await dialog.locator('[data-key="back"], .pb-backbtn').first().click();
+  check("Die Antwort bleibt beim Blättern", (await question.getAttribute("aria-checked")) === "false");
+  await dialog.locator('[data-key="now"]').click();
+  await dialog.waitFor({ state: "detached" });
+  check("Ohne Zustimmung keine Suche", (await calls(page, "find_waterings")).length === 1);
 
   // Während des Anlegens weitergetippt: Jeder Schritt zeichnet neue, freie Knöpfe
   await frame.locator('[data-key="add"]').click();
