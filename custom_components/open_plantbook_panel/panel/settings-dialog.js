@@ -1,7 +1,7 @@
 // Fenster einer Pflanze mit ihren Einstellungen, und der geführte Ablauf für eine neue (Entscheid "Schritt für Schritt").
 const V = new URL(import.meta.url).search;
-const [{ h, badge, button, iconButton, field, toggle, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, { openSpecies }, parts, { designBlock, pushPart, recipientsBlock, repeatBlock, rulesBlock }, { openFind }] = await Promise.all(["ui", "metrics", "tiles", "species", "parts", "push", "past"].map((name) => import(`./${name}.js${V}`)));
-const { areaSelect, detectPart, discard, input, limitsPart, line, openPicture, ownPart, photoButton, sensorsPart, slot, tasksPart, withPreview } = parts;
+const [{ h, badge, button, iconButton, field, toggle, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, { openSpecies }, parts, { designBlock, pushPart, recipientsBlock, repeatBlock, rulesBlock }, { openFind }, { draftPlans, livePlans, planPart }] = await Promise.all(["ui", "metrics", "tiles", "species", "parts", "push", "past", "plan"].map((name) => import(`./${name}.js${V}`)));
+const { areaSelect, detectPart, discard, input, limitsPart, line, openPicture, ownPart, photoButton, sensorsPart, slot, withPreview } = parts;
 
 // Der Entwurf ohne das, was nicht zur Pflanze gehört
 const plantOf = ({ area_id, ...plant }) => ({ ...plant, name: plant.name.trim() });
@@ -49,7 +49,15 @@ export async function openSettings(ctx, id, tab = "look") {
       const { body, side } = pushPart(ctx, choices, p, () => ({ plant: draftOf(ctx, p), area_id: p.area_id, plant_id: id }), paint);
       return withPreview(t("notePreview"), body, side);
     },
-    remind: () => h("div", {}, repeatBlock(ctx, p, paint), tasksPart(ctx, p, live()?.tasks || [], paint)),
+    remind: () => h("div", {}, repeatBlock(ctx, p, paint), plans.el = planPart(ctx, livePlans(ctx, live))),
+  };
+  // Der Zeitplan wird für sich gespeichert, auch für andere Pflanzen: Im Entwurf steht immer, was auf dem Server gilt
+  const plans = { el: null, seen: JSON.stringify(live().tasks) };
+  const follow = () => {
+    for (const item of [p, base, before]) item.tasks = structuredClone(live().options.tasks);
+    const now = JSON.stringify(live().tasks);
+    if (now !== plans.seen && plans.el?.isConnected) plans.el.redraw();
+    plans.seen = now;
   };
   let sense = "sources"; // bleibt gewählt, solange das Fenster offen ist
   const second = h("div");
@@ -58,7 +66,7 @@ export async function openSettings(ctx, id, tab = "look") {
   const show = (now) => { second.replaceChildren(...(now === "sensors" ? [senses()] : [])); draw(now); };
   let gone = false;
   const stop = ctx.onData(() => {
-    if (live()) return void paint();
+    if (live()) { follow(); return void paint(); }
     if (gone) return;
     gone = true;
     dialog.close();
@@ -120,21 +128,23 @@ export async function openAdd(ctx) {
   const pane = h("div", { class: "pb-pane" });
   const tile = createTile(ctx, { preview: true });
   const paint = () => {
-    const now = preview(ctx, p, { area: p.area_id, house: ctx.data().house });
+    const now = view();
     tile.update(now);
     paintFace(ctx, dialog, now, t("add"));
   };
+  const view = () => preview(ctx, p, { area: p.area_id, house: ctx.data().house, starts: plans.starts() });
+  const plans = draftPlans(ctx, p, view, paint);
   const suggest = () => {
     // Ohne Sensor hilft nur der Zeitplan. Einmal vorschlagen: wer ihn entfernt, will ihn nicht
     if (suggested || Object.keys(p.sensors).length || p.tasks.length) return;
     suggested = true;
-    p.tasks = [{ id: newId(), kind: "water", every: TASKS.water[2], name: "" }];
+    p.tasks = [{ id: newId(), kind: "water", every: TASKS.water[2], name: "", pause: false }];
   };
   const steps = [
     ["stepPlant", () => [identity(ctx, p, paint, true)], true],
     ["stepSensors", () => [h("p", { class: "pb-sub pb-lead" }, t("sensorsText")), sensorsPart(ctx, choices, p, { changed: paint, past })]],
     ["stepLimits", () => limitsPart(ctx, p, paint), true],
-    ["stepPush", () => { suggest(); return [recipientsBlock(ctx, choices, p, paint), Object.keys(p.sensors).length > 0 && rulesBlock(ctx, p, paint, { tasks: false }), tasksPart(ctx, p, [], paint)]; }],
+    ["stepPush", () => { suggest(); return [recipientsBlock(ctx, choices, p, paint), Object.keys(p.sensors).length > 0 && rulesBlock(ctx, p, paint, { tasks: false }), planPart(ctx, plans)]; }],
   ];
   const named = () => {
     if (p.name.trim()) return true;
@@ -154,6 +164,7 @@ export async function openAdd(ctx) {
       const { id } = await ctx.call("add_plant", { plant: plantOf(p), area_id: p.area_id });
       dialog.close();
       toast(root, t("added", { name: p.name.trim() }));
+      await plans.send(id);
       if (search && p.sensors.moisture) openFind(ctx, [{ id, name: p.name.trim() }]);
     });
     dialog.lock(false);

@@ -57,7 +57,7 @@ Pflanze   id, Name, Bereich, Art (pid), Bild {Quelle, Adresse, Ausschnitt}
           detect, detect_points, detect_confirm      Giessen erkennen: ja oder nein, ab wie vielen Punkten, durch wie viele Meldungen bestätigt
           show {Zusatzwerte, Farbe}        immer je Pflanze
           own {recipients?, rules?, repeat?, text?, show?}      nur was vom Standard abweicht
-          tasks [{Art, alle N Tage, zuletzt}]
+          tasks [{Kennung, Art, Name, alle N Tage, Winterpause}]      dieselbe Kennung bei mehreren Pflanzen: eine gemeinsame Aufgabe. Zuletzt und erster Termin je Pflanze
           watered, fertilized
 Gruppe    id, Name, Telefone
 Haus      Standardwerte (recipients, rules, repeat, text, show), Zeiten {Uhrzeiten, Ruhezeit, Sammelmeldung}, "Später erinnern"
@@ -209,6 +209,14 @@ Grenzen: Vier gemessene Töpfe sind wenig, und langsame Töpfe im Winter sind nu
 
 1. **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens 3 Mal. 0 Mal heisst ohne Ende, bis es wieder in Ordnung ist (Wunsch des Nutzers).
 2. **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden, eigene. Alle N Tage ab der letzten Erledigung, auch ohne Sensor. Ist eine gemeldete Aufgabe nicht mehr fällig, weil jemand den Abstand verlängert oder nachträgt, beginnen Zeitpunkt und Anzahl der Meldungen neu.
+
+**Zeitplan für mehrere Pflanzen** (Entscheid des Nutzers, 2026-12-27, Mockup `erinnerungen-v1`, Variante B): Ein Fenster fragt der Reihe nach, was, wie oft, ab wann und für welche Pflanzen.
+
+- Eine gemeinsame Aufgabe steht bei jeder ihrer Pflanzen unter derselben Kennung. `save_task` ändert alle in einem Speichern; ohne Pflanzen ist sie entfernt. "Erledigt" zählt je Pflanze, sonst gälte eine als gedüngt, die es nicht ist.
+- Der gewählte erste Termin steht im Stand der Pflanze und fällt mit der ersten Erledigung weg. Er gilt schon während des Speicherns: Wer zuletzt vor langem gedüngt hat, bekäme sonst sofort eine Meldung.
+- Winterpause: von November bis Februar nie fällig, danach am 1. März. Die Monate sind fest und passen nicht zur Südhalbkugel.
+- Das Panel speichert den Zeitplan für sich. Im Entwurf einer offenen Pflanze steht darum immer der Stand des Servers, und beides überschreibt sich nicht.
+- Fassung 4 des Speichers: Eine ältere Version der Integration verweigert sie, statt Pflanzen mit unbekannten Angaben fallen zu lassen.
 
 "Später erinnern" gilt für die ganze Pflanze und verschiebt um 3 Stunden (einstellbar).
 

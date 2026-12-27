@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
@@ -33,6 +33,19 @@ def due_at(last: datetime, every: int) -> datetime:
     return dt_util.as_utc(dt_util.start_of_local_day(dt_util.as_local(last).date() + timedelta(days=every)))
 
 
+def next_at(item: dict[str, Any], task: dict[str, Any], now: datetime) -> datetime:
+    """
+    Wann eine Aufgabe das nächste Mal fällig ist: am selbst gewählten ersten Termin, sonst nach ihrem Abstand. Mit Winterpause nie von November bis
+    Februar. Was in diese Zeit fällt oder bei ihrem Beginn noch offen war, kommt am 1. März.
+    """
+    at = parse(item["next"]) or due_at(parse(item["last"]), task["every"])
+    if not task["pause"]:
+        return at
+    day = dt_util.as_local(max(at, now)).date()
+    spring = date(day.year + (day.month >= 11), 3, 1)
+    return max(at, dt_util.as_utc(dt_util.start_of_local_day(spring)))
+
+
 class Tracker:
     def __init__(self, hass: HomeAssistant, settings: Settings, states: States, log: Log, changed: Callable[[], None]) -> None:
         self.hass, self.settings, self.states, self.log, self._changed = hass, settings, states, log, changed
@@ -50,6 +63,8 @@ class Tracker:
         self._first: dict[str, datetime] = {}
         # Entitäten, die gerade umbenannt werden: alter Name -> neuer
         self._renamed: dict[str, str] = {}
+        # Selbst gewählte erste Termine, die gerade gespeichert werden: (Pflanze, Aufgabe) -> Termin
+        self._starts: dict[tuple[str, str], datetime] = {}
 
     # ----- Beginn und Ende -----
 
@@ -123,7 +138,7 @@ class Tracker:
         self._soak(key, plant, state, now, source)
         self._judge(key, plant, state, now)
         self._battery(key, plant, state, now)
-        self._tasks(plant, state, now)
+        self._tasks(key, plant, state, now)
         for name in ("last", "gone"):
             state[name] = {metric: value for metric, value in state[name].items() if metric in plant["sensors"]}
         if before != (state["conditions"], state["last"], state["gone"], state["tasks"]):
@@ -240,13 +255,15 @@ class Tracker:
         elif state["conditions"].pop("battery", None) and item["logged"]:
             self.log.async_add(key, "end", reason="battery", value=min(values))
 
-    def _tasks(self, plant: dict[str, Any], state: dict[str, Any], now: datetime) -> None:
+    def _tasks(self, key: str, plant: dict[str, Any], state: dict[str, Any], now: datetime) -> None:
         """Eine neue Aufgabe zählt ab der letzten bekannten Erledigung, sonst ab jetzt. Was nicht mehr fällig ist, meldet sich beim nächsten Mal von vorn."""
         known = {"water": state["watered"], "feed": state["fertilized"]}
         found = {}
         for task in plant["tasks"]:
             item = state["tasks"].get(task["id"]) or TASK({"last": known.get(task["kind"]) or now.isoformat()})
-            found[task["id"]] = TASK({"last": item["last"]}) if item["told"] and now < due_at(parse(item["last"]), task["every"]) else item
+            if at := self._starts.get((key, task["id"])):
+                item = TASK({"last": item["last"], "next": at.isoformat()})
+            found[task["id"]] = TASK({"last": item["last"], "next": item["next"]}) if item["told"] and now < next_at(item, task, now) else item
         state["tasks"] = found
 
     # ----- Fragen -----
@@ -269,14 +286,31 @@ class Tracker:
         return [metric for metric, reading in self.readings.get(key, {}).items() if reading["is"] == "lost"]
 
     def tasks(self, key: str) -> list[dict[str, Any]]:
-        """Aufgaben mit letzter und nächster Erledigung, die nächste zuerst."""
+        """Aufgaben mit letzter und nächster Erledigung, die nächste zuerst. `start`: der selbst gewählte erste Termin, solange er gilt."""
         state, now = self.states.of(key), dt_util.utcnow()
         found = []
         for task in self.settings.plants[key]["tasks"]:
-            last = state["tasks"][task["id"]]["last"] if task["id"] in state["tasks"] else now.isoformat()
-            at = due_at(parse(last), task["every"])
-            found.append({**task, "last": last, "next": at.isoformat(), "due": now >= at})
+            item = state["tasks"].get(task["id"]) or TASK({"last": now.isoformat()})
+            at = next_at(item, task, now)
+            found.append({**task, "last": item["last"], "start": item["next"], "next": at.isoformat(), "due": now >= at})
         return sorted(found, key=lambda item: item["next"])
+
+    async def async_save_task(
+        self, task: dict[str, Any], keys: list[str], start: date | None = None, move: bool = False, base: tuple[dict[str, Any], set[str]] | None = None
+    ) -> None:
+        """
+        Eine Aufgabe für diese Pflanzen speichern. `start` gilt bei jeder, die sie neu bekommt, mit `move` bei allen. Beurteilt wird noch innerhalb des
+        Speicherns: Stünde der Termin erst danach fest, meldete sich eine neue Aufgabe vorher schon als fällig.
+        """
+        known = self.settings.shared(task["id"])[1]
+        at = start and dt_util.as_utc(dt_util.start_of_local_day(max(start, dt_util.now().date())))
+        starts = {(key, task["id"]): at for key in keys if at and (move or key not in known)}
+        self._starts |= starts
+        try:
+            await self.settings.async_save_task(task, keys, base)
+        finally:
+            for item in starts:
+                self._starts.pop(item, None)
 
     def status(self, key: str) -> str | None:
         """ok, problem oder no_data. None: es ist noch nichts bekannt, etwa kurz nach dem Hinzufügen."""
@@ -329,6 +363,8 @@ class Tracker:
                     if at and not field and (done := self._last_done(key, task["id"], parse(old["last"]))) and at < done:
                         continue
                     before["tasks"][task["id"]] = old["last"]
+                    if old["next"]:
+                        before.setdefault("next", {})[task["id"]] = old["next"]
                 state["tasks"] = {**state["tasks"], task["id"]: TASK({"last": stamp})}
         if field and newest:
             before[field] = state[field]
@@ -373,10 +409,11 @@ class Tracker:
         if entry is None or entry["kind"] not in ("watered", "fertilized", "done") or same[-1]["id"] != entry_id:
             return False
         state, before = self.states.of(key), entry["data"].get("before") or {}
+        starts = before.get("next") or {}
         for field in ("watered", "fertilized"):
             if field in before:
                 state[field] = before[field] if parse(before[field]) else None
-        state["tasks"] = {**state["tasks"], **{task_id: TASK({"last": last}) for task_id, last in (before.get("tasks") or {}).items() if task_id in state["tasks"] and parse(last)}}
+        state["tasks"] = {**state["tasks"], **{task_id: TASK({"last": last, "next": starts.get(task_id)}) for task_id, last in (before.get("tasks") or {}).items() if task_id in state["tasks"] and parse(last)}}
         if cure := {"watered": "moisture_low", "fertilized": "conductivity_low"}.get(entry["kind"]):
             # Ein nachgetragener Eintrag hat das laufende Problem nie berührt
             if cure in state["conditions"] and not entry["data"].get("earlier"):

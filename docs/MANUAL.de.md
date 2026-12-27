@@ -37,7 +37,7 @@ Im Panel "Pflanzen" auf "+" tippen. Nur der Name ist Pflicht.
 1. **Pflanze:** Name, Bereich, Art und Bild. Die Art suchst du bei OpenPlantbook oder gibst sie selbst ein.
 2. **Sensoren:** Jeder Messwert hat seine eigene Auswahl. Bodenfeuchte, Leitfähigkeit und Bodentemperatur kommen meist vom Sensor im Topf, Temperatur, Luftfeuchte, Helligkeit und CO₂ dürfen von einem anderen Gerät stammen. "Aus Gerät übernehmen" füllt mehrere auf einmal. Fehlt ein Sensor in der Liste, hilft "Sensor fehlt? Alle anzeigen". Mit Bodenfeuchtesensor kannst du gleich früheres Giessen erkennen lassen: Nach dem Hinzufügen lernt die Pflanze zuerst ihren Wert, dann siehst du die Funde und wählst, was eingetragen wird.
 3. **Grenzwerte:** aus OpenPlantbook, allgemeine Werte oder eigene. Die Herkunft steht dabei.
-4. **Mitteilungen:** wer sie bekommt, dazu Aufgaben nach Zeitplan.
+4. **Mitteilungen:** wer sie bekommt, dazu Erinnerungen nach Zeitplan, auf Wunsch gleich für andere Pflanzen mit.
 
 ![Sensoren einer Pflanze, Erde und Raumklima getrennt](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/sensors-de.jpg)
 
@@ -219,7 +219,16 @@ Das runde Symbol des Absenders ist ebenfalls das Bild der Pflanze, bei eigenen F
 ## Erinnerungen
 
 - **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens drei Mal. Oder ohne Ende: "Bis wieder in Ordnung".
-- **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden oder eigene Aufgaben, alle 1 bis 1095 Tage ab der letzten Erledigung. Das geht auch ohne Sensor. Verlängerst du den Abstand einer fälligen Aufgabe, meldet sie sich zum neuen Termin wieder von vorn.
+- **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden oder eigene Aufgaben. Das geht auch ohne Sensor.
+
+"Neue Erinnerung" fragt der Reihe nach: was, wie oft (alle 1 bis 1095 Tage), ab wann und für welche Pflanzen. Oben steht immer der ganze Satz, zum Beispiel "Jeden Monat düngen: Monstera und Farn. Das erste Mal heute." Antippen in der Liste öffnet dasselbe Fenster zum Ändern oder Entfernen.
+
+![Neue Erinnerung für mehrere Pflanzen](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/reminder-de.jpg)
+
+- **Mehrere Pflanzen:** Name, Abstand und Winterpause gelten gemeinsam und stehen bei jeder dieser Pflanzen. "Erledigt" zählt je Pflanze. "Entfernen" gilt für alle; soll die Erinnerung nur bei einer enden, wählst du diese Pflanze ab.
+- **Termin:** Zuerst gilt der gewählte Tag, danach der Abstand ab der letzten Erledigung. Ein neuer Termin unter "Nächstes Mal?" gilt für alle gewählten Pflanzen.
+- **Winterpause:** Von November bis Februar kommt nichts. Was in diese Zeit fiele oder bei ihrem Beginn noch offen war, ist am 1. März fällig.
+- Im Fenster einer Pflanze wird eine Erinnerung sofort gespeichert, unabhängig vom Knopf "Speichern" unten.
 
 ## Pflegetipps übersetzen
 

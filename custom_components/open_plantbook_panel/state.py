@@ -42,7 +42,10 @@ CONDITION = vol.Schema(
         **BY,
     }
 )
-TASK = vol.Schema({vol.Required("last"): _stamp, vol.Optional("told", default=None): WHEN, vol.Optional("count", default=0): int, **BY})
+# next: der erste Termin, wenn ihn jemand selbst gewählt hat. Mit der ersten Erledigung fällt er weg, dann zählt wieder der Abstand ab `last`
+TASK = vol.Schema(
+    {vol.Required("last"): _stamp, vol.Optional("next", default=None): WHEN, vol.Optional("told", default=None): WHEN, vol.Optional("count", default=0): int, **BY}
+)
 SOAK = vol.Schema(
     {
         vol.Optional("samples"): [vol.ExactSequence([_stamp, NUMBER])],

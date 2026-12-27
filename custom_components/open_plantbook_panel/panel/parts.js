@@ -1,7 +1,7 @@
-// Bausteine der Fenster: Art, Bild, Sensoren, Grenzwerte, Anzeige, Erinnerungen. Alle arbeiten auf einem Entwurf p; gespeichert wird erst im Fenster.
+// Bausteine der Fenster: Art, Bild, Sensoren, Grenzwerte, Anzeige. Alle arbeiten auf einem Entwurf p; gespeichert wird erst im Fenster.
 // p hat die Form von PLANT in settings.py, dazu area_id.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, toggle, chips, picker, stepper, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, COLORS, newId, read, same }, { batteryIcon, extraOf }, { picture, place }, { sorter }] = await Promise.all(
+const [{ h, icon, button, iconButton, badge, toggle, chips, picker, stepper, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, COLORS, read, same }, { batteryIcon, extraOf }, { picture, place }, { sorter }] = await Promise.all(
   ["ui", "metrics", "tiles", "pictures", "order"].map((name) => import(`./${name}.js${V}`)));
 
 export const info = (text, iconName = "info", amber = false) => h("div", { class: `pb-info2${amber ? " pb-amber" : ""}` }, icon(iconName), h("div", {}, text));
@@ -16,7 +16,7 @@ export const slot = (make) => {
     if (key) [...el.querySelectorAll("[data-key]")].find((x) => x.dataset.key === key)?.focus({ preventScroll: true });
   };
   draw();
-  return el;
+  return Object.assign(el, { redraw: draw });
 };
 export const input = (label, value, onInput, props = {}) => h("input", { class: "pb-input", "aria-label": label, value, autocomplete: "off", oninput: (e) => onInput(e.target.value), ...props });
 export const origin = (own, text) => h("span", { class: `pb-origin${own ? " pb-own" : ""}` }, icon(own ? "pen" : "check", 14), text);
@@ -384,8 +384,9 @@ export function limitsPart(ctx, p, changed, none = "limitsSkip") {
 // Wann was läuft und worauf es beruht, zum Aufklappen: Wer es nicht wissen will, soll nicht darüber stolpern (Wunsch des Nutzers)
 function howPart(t) {
   const text = h("div", { class: "pb-how", hidden: true }, [["howLiveTitle", "howLive"], ["howCheckTitle", "howCheck"], ["howLearnTitle", "howLearn"], ["howValueTitle", "howValue"], ["howPastTitle", "howPast"]].map(([title, body]) => h("p", { class: "pb-sub" }, h("b", {}, t(title)), " ", t(body))));
-  const toggle = button(t("howTitle"), { iconName: "info", "aria-expanded": "false", "data-key": "how", onclick: () => { text.hidden = !text.hidden; toggle.setAttribute("aria-expanded", String(!text.hidden)); } });
-  return h("div", {}, h("div", { class: "pb-actions" }, toggle), text);
+  // Eine Zeile Text statt eines Knopfs: sie löst nichts aus und soll auch nicht so aussehen (Wunsch des Nutzers)
+  const toggle = h("button", { type: "button", class: "pb-quiet", "aria-expanded": "false", "data-key": "how", onclick: () => { text.hidden = !text.hidden; toggle.setAttribute("aria-expanded", String(!text.hidden)); } }, h("span", {}, t("howTitle")), icon("next", 16));
+  return h("div", {}, toggle, text);
 }
 // find: sucht nach früherem Giessen, erst wenn der Sensor gespeichert ist
 export function detectPart(ctx, p, find) {
@@ -410,8 +411,8 @@ export function detectPart(ctx, p, find) {
       found.points && found.count ? t(found.count === 1 ? "learnedOne" : "learnedFrom", found) : t("learnedLittle"), found.wobble ? ` ${t("learnedWobble", found)}` : "", found.at ? ` ${t("learnedAt", { when: ctx.when(found.at) })}` : "");
   }
   ask();
-  const more = h("div", { hidden: !p.detect }, threshold, count("detect_confirm", t("detectConfirm"), 2, 10, t("detectReports")), howPart(t));
-  return h("div", { class: "pb-sens" }, line(badge("can", "#2563eb"), t("detectTitle"), t("detectText"), toggle(t("detectTitle"), p.detect, (v) => { p.detect = v; more.hidden = !v; }, { "data-key": "detect" })), more, find && h("div", { class: "pb-actions" }, button(t("find"), { iconName: "detect", "data-key": "find", onclick: find })));
+  const more = h("div", { hidden: !p.detect }, threshold, count("detect_confirm", t("detectConfirm"), 2, 10, t("detectReports")));
+  return h("div", { class: "pb-sens" }, line(badge("can", "#2563eb"), t("detectTitle"), t("detectText"), toggle(t("detectTitle"), p.detect, (v) => { p.detect = v; more.hidden = !v; }, { "data-key": "detect" })), more, find && h("div", { class: "pb-actions" }, button(t("find"), { iconName: "detect", "data-key": "find", onclick: find })), howPart(t));
 }
 
 /* ---------- Anzeige: was auf der Karte steht. show ist der Entwurf ---------- */
@@ -483,32 +484,3 @@ export function designText(ctx, show) {
 }
 // Entscheid "Vorschau A": neben den Einstellungen, am Telefon darunter
 export const withPreview = (title, body, preview) => h("div", { class: "pb-two" }, h("div", {}, body), h("div", { class: "pb-stick" }, caption("preview", title), preview));
-
-/* ---------- Erinnerungen nach Zeitplan ---------- */
-// live: die Aufgaben, wie sie der Server kennt, mit letztem und nächstem Mal
-export function tasksPart(ctx, p, live, paint) {
-  const { t } = ctx;
-  return slot((redraw) => {
-    const done = () => { redraw(); paint(); };
-    const when = (task) => {
-      const old = live.find((x) => x.id === task.id);
-      if (!old) return t("taskNew");
-      const next = Date.parse(old.last) + task.every * 86400000;
-      return t("taskNext", { when: ctx.ahead(next), last: ctx.ago(old.last) });
-    };
-    return h("div", { class: "pb-blockcard" }, chapter("schedule", t("schedule"), h("span", { class: "pb-sub" }, t("scheduleText"))),
-      p.tasks.map((task) => {
-        const sub = h("span", { class: "pb-sub" }, when(task));
-        const unit = () => t(task.every === 1 ? "dayOne" : "dayMany");
-        const count = stepper(t, { label: t("everyDays", { name: t(`task_${task.kind}`) }), value: task.every, min: 1, max: 1095, unit: unit(), step: 5, key: `every:${task.kind}`, onChange: (n) => { task.every = n; sub.textContent = when(task); count.querySelector(".pb-sub").textContent = unit(); paint(); } });
-        return h("div", { class: "pb-line pb-wrap", "data-task": task.kind }, badge(TASKS[task.kind][0], TASKS[task.kind][1]), h("div", { class: "pb-tx" }, task.kind === "own" ? input(t("taskName"), task.name, (v) => { task.name = v; paint(); }, { placeholder: t("taskNameHint"), maxlength: 60 }) : h("b", {}, t(`task_${task.kind}`)), sub), count,
-          iconButton("trash", t("taskRemove"), () => { p.tasks = p.tasks.filter((x) => x !== task); done(); }));
-      }),
-      !p.tasks.length && h("p", { class: "pb-sub pb-lead" }, t("taskNone")),
-      p.sensors.moisture && p.tasks.some((task) => task.kind === "water") && info(t("taskSensor")),
-      p.tasks.length < 20 && h("div", { class: "pb-actions" }, Object.entries(TASKS).filter(([kind]) => kind === "own" || !p.tasks.some((task) => task.kind === kind)).map(([kind, [sign, , every]]) => h("button", { type: "button", class: "pb-chip", "data-key": `task:${kind}`, onclick: () => {
-        p.tasks = [...p.tasks, { id: newId(), kind, every, name: "" }];
-        done();
-      } }, icon("plus", 16), icon(sign, 18), h("span", {}, t(`task_${kind}`))))));
-  });
-}

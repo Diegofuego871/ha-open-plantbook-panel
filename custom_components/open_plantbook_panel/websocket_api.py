@@ -9,7 +9,7 @@ Eine Ausnahme nach Entscheid des Nutzers (2026-12-26): "Gegossen" darf jeder ein
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import voluptuous as vol
@@ -27,7 +27,7 @@ from .const import DATA_MANAGER, DETECT_POINTS, DOMAIN, TASK_KINDS
 from .manager import Manager
 from .phones import PHONE, name_of, owners, targets
 from .readings import sensors
-from .settings import GROUP, HOUSE, IDENT, PLANT, SENSOR, TARGET, Conflict, Unknown, complete
+from .settings import GROUP, HOUSE, IDENT, PLANT, SENSOR, TARGET, TASK, Conflict, TooMany, Unknown, complete
 from .state import parse
 from .translate import choices as ai_choices
 
@@ -41,7 +41,7 @@ PUBLIC = ("reason", "reasons", "value", "limit", "metrics", "how", "from", "to",
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for command in (
-        ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_save_areas, ws_done, ws_find_waterings, ws_learn_threshold, ws_add_waterings, ws_export, ws_undo, ws_save_house, ws_follow_design, ws_save_group, ws_delete_group,
+        ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_save_areas, ws_done, ws_find_waterings, ws_learn_threshold, ws_add_waterings, ws_export, ws_undo, ws_save_task, ws_save_house, ws_follow_design, ws_save_group, ws_delete_group,
         ws_preview, ws_test_plant, ws_test_target, ws_book_search, ws_book_species, ws_translate,
     ):
         websocket_api.async_register_command(hass, command)
@@ -66,6 +66,8 @@ async def _change(connection: Connection, msg: Msg, save: Callable[[], Awaitable
         connection.send_error(msg["id"], "conflict", "conflict")
     except Unknown:
         connection.send_error(msg["id"], "unknown_plant", "unknown_plant")
+    except TooMany:
+        connection.send_error(msg["id"], "too_many_tasks", "too_many_tasks")
     else:
         connection.send_result(msg["id"], result)
 
@@ -196,6 +198,35 @@ async def ws_save_areas(hass: HomeAssistant, connection: Connection, msg: Msg) -
         connection.send_error(msg["id"], "unknown_area", "unknown_area")
         return
     await _change(connection, msg, lambda: manager.settings.async_save_areas(msg["area_ids"]))
+
+
+def _day(value: Any) -> date:
+    """Ein Tag ab heute, höchstens drei Jahre voraus. Gestern geht auch: Am Ort des Browsers kann noch der Vortag sein."""
+    found, today = dt_util.parse_date(value) if isinstance(value, str) else None, dt_util.now().date()
+    if found is None or not today - timedelta(days=1) <= found <= today + timedelta(days=1096):
+        raise vol.Invalid("invalid day")
+    return found
+
+
+PLANT_IDS = vol.All([str], vol.Length(max=500), vol.Unique())
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/save_task", vol.Required("task"): TASK, vol.Required("plant_ids"): PLANT_IDS, vol.Optional("start"): _day,
+        vol.Optional("move", default=False): bool, vol.Optional("base"): {vol.Required("task"): TASK, vol.Required("plant_ids"): PLANT_IDS},
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_task(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """
+    Eine Aufgabe nach Zeitplan für diese Pflanzen; ohne Pflanzen ist sie entfernt. `start`: das erste Mal bei Pflanzen, die sie neu bekommen, mit `move`
+    das nächste Mal bei allen. `base`: der Stand, von dem das Panel ausging.
+    """
+    if (manager := _manager(hass, connection, msg)) is not None:
+        base = (msg["base"]["task"], set(msg["base"]["plant_ids"])) if "base" in msg else None
+        await _change(connection, msg, lambda: manager.tracker.async_save_task(msg["task"], msg["plant_ids"], msg.get("start"), msg["move"], base))
 
 
 def _past(value: Any) -> datetime:

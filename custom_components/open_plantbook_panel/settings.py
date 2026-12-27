@@ -194,8 +194,12 @@ TASK = vol.Schema(
         vol.Required("kind"): vol.In(TASK_KINDS),
         vol.Required("every"): vol.All(int, vol.Range(1, 1095)),
         vol.Optional("name", default=""): vol.All(str, vol.Strip, vol.Length(max=60)),
+        # Winterpause: von November bis Februar nicht fällig (tracker.py)
+        vol.Optional("pause", default=False): bool,
     }
 )
+# So viele Aufgaben hat eine Pflanze höchstens
+TASKS_MAX = 20
 PLANT = vol.Schema(
     {
         vol.Required("name"): NAME,
@@ -206,7 +210,7 @@ PLANT = vol.Schema(
         vol.Optional("limits", default=dict): _limits,
         vol.Optional("show", default=lambda: SHOW({})): SHOW,
         vol.Optional("own", default=dict): OWN,
-        vol.Optional("tasks", default=list): vol.All([TASK], vol.Length(max=20), _unique_ids),
+        vol.Optional("tasks", default=list): vol.All([TASK], vol.Length(max=TASKS_MAX), _unique_ids),
         # Giessen am Anstieg der Bodenfeuchte erkennen, ab so vielen Prozentpunkten. `detect_auto`: die Schwelle kommt aus dem Verlauf (threshold.py)
         vol.Optional("detect", default=True): bool,
         vol.Optional("detect_auto", default=True): bool,
@@ -260,13 +264,15 @@ def learn_unless_changed(data: dict[str, Any]) -> dict[str, Any]:
 
 
 class SettingsStore(Store[dict[str, Any]]):
-    """Fassung 3: Eine ältere Version der Integration verweigert sie, statt Pflanzen mit unbekannten Angaben als beschädigt fallen zu lassen."""
+    """Fassung 4: Eine ältere Version der Integration verweigert sie, statt Pflanzen mit unbekannten Angaben als beschädigt fallen zu lassen."""
 
     def __init__(self, hass: HomeAssistant) -> None:
-        super().__init__(hass, 3, STORE_SETTINGS)
+        super().__init__(hass, 4, STORE_SETTINGS)
 
     async def _async_migrate_func(self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]) -> dict[str, Any]:
-        return learn_unless_changed(split_design(old_data) if old_major_version < 2 else old_data)
+        data = split_design(old_data) if old_major_version < 2 else old_data
+        # Fassung 4 kennt die Winterpause einer Aufgabe; ohne Angabe ist sie aus
+        return learn_unless_changed(data) if old_major_version < 3 else data
 
 
 class Conflict(Exception):
@@ -275,6 +281,10 @@ class Conflict(Exception):
 
 class Unknown(Exception):
     """Diese Pflanze oder Gruppe gibt es nicht (mehr)."""
+
+
+class TooMany(Exception):
+    """Eine der Pflanzen hat schon so viele Aufgaben, wie sie haben darf."""
 
 
 class Settings:
@@ -399,6 +409,31 @@ class Settings:
             plants = {key: {**plant, "own": {name: block for name, block in plant["own"].items() if name != "show"}} if key in keys else plant for key, plant in self.plants.items()}
             if plants != self.plants:
                 await self._save(plants=plants)
+
+    def shared(self, task_id: str) -> tuple[dict[str, Any] | None, set[str]]:
+        """Eine Aufgabe und die Pflanzen, für die sie gilt: Sie steht bei jeder davon, unter derselben Kennung."""
+        found = {key: task for key, plant in self.plants.items() for task in plant["tasks"] if task["id"] == task_id}
+        return next(iter(found.values()), None), set(found)
+
+    async def async_save_task(self, task: dict[str, Any], keys: list[str], base: tuple[dict[str, Any], set[str]] | None = None) -> None:
+        """Eine Aufgabe für genau diese Pflanzen, in einem Speichern. Bei allen anderen verschwindet sie. `base`: wovon die Änderung ausging."""
+
+        def placed(tasks: list[dict[str, Any]], wanted: bool) -> list[dict[str, Any]]:
+            if not wanted:
+                return [item for item in tasks if item["id"] != task["id"]]
+            if any(item["id"] == task["id"] for item in tasks):
+                return [dict(task) if item["id"] == task["id"] else item for item in tasks]
+            return [*tasks, dict(task)]
+
+        async with self._lock:
+            if set(keys) - set(self.plants):
+                raise Unknown
+            if base is not None and base != self.shared(task["id"]):
+                raise Conflict
+            plants = {key: {**plant, "tasks": placed(plant["tasks"], key in keys)} for key, plant in self.plants.items()}
+            if any(len(plants[key]["tasks"]) > TASKS_MAX for key in keys):
+                raise TooMany
+            await self._save(plants=plants)
 
     async def async_save_group(self, group: dict[str, Any], base: dict[str, Any] | None = None) -> None:
         async with self._lock:

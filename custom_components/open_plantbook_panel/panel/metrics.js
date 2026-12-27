@@ -19,6 +19,17 @@ export const TASKS = { water: ["can", "#2563eb", 7], feed: ["feed", "#a16207", 3
 // Was an der Karte immer zur einzelnen Pflanze gehört, gleich wie SHOW in settings.py (Test). Alles andere ist Kartendesign mit Standard
 export const SHOW = { extra: [], color: "#3f8f4f" };
 export const COLORS = ["#3f8f4f", "#0d9488", "#2563eb", "#9333ea", "#db2777", "#d97706", "#64748b"];
+// Tag, an dem eine Aufgabe das nächste Mal fällig ist, wie next_at in tracker.py: mit Winterpause nie von November bis Februar. day: selbst gewählter Termin
+export function nextOf(ctx, { last, start, every, pause }, day = start ? ctx.dayOf(start) : ctx.dayOf(last) + every) {
+  let at = day;
+  if (pause) {
+    const seen = new Date(Math.max(at, ctx.dayOf(Date.now())) * DAY);
+    at = Math.max(at, Date.UTC(seen.getUTCFullYear() + (seen.getUTCMonth() >= 10 ? 1 : 0), 2, 1) / DAY);
+  }
+  // Mittag in Greenwich ist fast überall derselbe Tag; wo nicht, einen halben zurück
+  const noon = (at + 0.5) * DAY;
+  return new Date(noon - (ctx.dayOf(noon) - at) * (DAY / 2)).toISOString();
+}
 export const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 // Object.is für verschachtelte Werte: Reihenfolge der Schlüssel zählt nicht
 const sorted = (value) => (Array.isArray(value) ? value.map(sorted) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])])) : value);
@@ -116,7 +127,7 @@ export function verdict(ctx, plant) {
 }
 
 // Der Entwurf einer Pflanze, wie ihn der Server beschreiben würde: für die Vorschau, solange nichts gespeichert ist
-export function preview(ctx, draft, { live = null, area = null, house } = {}) {
+export function preview(ctx, draft, { live = null, area = null, house, starts = {} } = {}) {
   const hass = ctx.hass();
   const rules = { ...house.defaults.rules, ...draft.own.rules };
   const readings = {};
@@ -131,9 +142,10 @@ export function preview(ctx, draft, { live = null, area = null, house } = {}) {
   const battery = draft.battery.map((entity) => ({ entity, value: read(hass, entity, null) }));
   const problems = NAMES.filter((k) => ["low", "high"].includes(readings[k]?.is) && rules[k][readings[k].is]).map((k) => `${k}_${readings[k].is}`);
   const lost = Object.keys(readings).filter((k) => readings[k].is === "lost");
-  const tasks = draft.tasks.map((task) => {
-    const last = live?.tasks.find((x) => x.id === task.id)?.last || new Date().toISOString();
-    const next = new Date(Date.parse(last) + task.every * DAY).toISOString();
+  // Aufgaben speichert der Server für sich, ihr Stand kommt von dort. Nur eine neue Pflanze hat noch keinen; starts: dort gewählte Termine
+  const tasks = live?.tasks || draft.tasks.map((task) => {
+    const last = new Date().toISOString();
+    const next = nextOf(ctx, { ...task, last }, starts[task.id]);
     return { ...task, last, next, due: ctx.until(next) <= 0 };
   }).sort((a, b) => a.next.localeCompare(b.next));
   return {

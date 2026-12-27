@@ -116,3 +116,14 @@ async def test_only_the_original_threshold_becomes_automatic(hass: HomeAssistant
     settings = Settings(hass)
     await settings.async_load()
     assert [(plant["detect_auto"], plant["detect_points"]) for plant in settings.plants.values()] == [(True, 10), (True, 10), (False, 7)]
+
+
+async def test_what_was_chosen_before_stays_with_the_winter_break(hass: HomeAssistant, hass_storage) -> None:
+    """Fassung 4 bringt nur die Winterpause: Die Erkennung darf dabei nicht nochmals auf automatisch springen."""
+    key = "a" * 32
+    hass_storage["open_plantbook_panel.settings"] = {"version": 3, "data": {
+        "plants": {key: {"name": "Eigen", "detect_points": 10, "detect_auto": False, "tasks": [{"id": "b" * 32, "kind": "feed", "every": 30}]}},
+    }}
+    settings = Settings(hass)
+    await settings.async_load()
+    assert settings.plants[key]["detect_auto"] is False and settings.plants[key]["tasks"][0]["pause"] is False

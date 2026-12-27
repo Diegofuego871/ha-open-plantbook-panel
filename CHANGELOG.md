@@ -2,6 +2,24 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.10.0] - 2026-12-27
+
+### Added
+
+- Reminders on a schedule can apply to several plants. "New reminder" asks step by step: what, how often, starting when, which plants. The whole sentence is shown at the top. "Done" still counts per plant.
+- You can choose the first and the next time, as a day in the calendar or with one tap.
+- Winter break: no reminder from November to February, then from 1 March.
+
+### Changed
+
+- The list "On schedule" shows at a glance what is coming up in how many days and for which plants. Changes to it are saved at once.
+- "How the detection works" is no longer a button but a quiet line to unfold below "Detect past watering".
+
+### Notes
+
+- Existing reminders stay, each for its one plant.
+- Going back to an older version needs a backup: it cannot read the settings of this version.
+
 ## [0.9.0] - 2026-12-27
 
 ### Added

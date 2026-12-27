@@ -496,7 +496,11 @@ div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-
 @media (max-width: 374px) { .pb-tabs button { font-size: 11px; } }
 .pb-tabs.pb-sub2 { padding-top: 0; }
 .pb-sub2 .pb-seg button { gap: 5px; }
-.pb-how { display: grid; gap: 10px; margin-top: 12px; padding: 14px; border-radius: 14px; background: var(--pb-soft); line-height: 1.5; }
+/* Erklärung zum Aufklappen: eine leise Zeile, kein Knopf */
+.pb-quiet { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--pb-muted); font-size: 13px; }
+.pb-quiet .pb-i { transition: transform .2s; }
+.pb-quiet[aria-expanded="true"] .pb-i { transform: rotate(90deg); }
+.pb-how { display: grid; gap: 10px; padding-bottom: 8px; line-height: 1.5; }
 .pb-how[hidden] { display: none; }
 .pb-how b { color: var(--pb-text); }
 .pb-times6 .pb-seg button { padding: 0 2px; }
@@ -635,5 +639,34 @@ a.pb-btn { color: var(--pb-text); }
 .pb-daykey .pb-keynight .pb-i { color: var(--night); }
 .pb-say { margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--pb-accent) 10%, var(--pb-card)); line-height: 1.5; }
 .pb-gap { height: 12px; }
+/* Erinnerungen nach Zeitplan: Liste, und das Fenster, das der Reihe nach fragt */
+.pb-gap2 { margin-top: 12px; }
+.pb-plan { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 0; border: 0; border-top: 1px solid var(--pb-line); background: none; color: inherit; text-align: left; }
+.pb-bh + .pb-plan { border-top: 0; }
+.pb-plan > .pb-tx { flex: 1; min-width: 0; }
+.pb-plan > .pb-tx > * { overflow-wrap: anywhere; }
+.pb-plan > .pb-i { flex: none; color: var(--pb-muted); }
+.pb-until { flex: none; text-align: right; font-size: 13px; color: var(--pb-muted); }
+.pb-until b { display: block; font-size: 17px; color: var(--pb-text); }
+.pb-until.pb-due b { font-size: 15px; color: var(--pb-accent); }
+.pb-faces { display: flex; align-items: center; margin-top: 7px; }
+.pb-faces .pb-pic { flex: none; box-sizing: border-box; width: 32px; height: 32px; border: 2px solid var(--pb-card); border-radius: 50%; }
+.pb-faces .pb-pic + .pb-pic { margin-left: -9px; }
+.pb-faces .pb-sub { margin-left: 6px; }
+.pb-plansays { position: sticky; top: 0; box-shadow: 0 0 0 6px var(--pb-card); z-index: 2; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--pb-accent) 10%, var(--pb-card)); line-height: 1.5; overflow-wrap: anywhere; }
+.pb-ask { margin-top: 20px; }
+.pb-ask > h3 { display: flex; align-items: center; gap: 10px; min-height: 32px; margin: 0 0 10px; font-size: 15.5px; }
+.pb-ask > h3 i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--pb-soft); font-style: normal; font-size: 13px; }
+.pb-ask > h3 .pb-btn { margin-left: auto; }
+.pb-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.pb-pick { position: relative; display: grid; justify-items: center; align-content: start; gap: 7px; min-width: 0; padding: 12px 6px 10px; border: 1px solid var(--pb-line); border-radius: 18px; background: var(--pb-card); color: inherit; font-size: 13.5px; text-align: center; }
+.pb-pick :is(.pb-pname, small) { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-pick small { color: var(--pb-muted); font-size: 12px; }
+.pb-pick .pb-badge { width: 46px; height: 46px; }
+.pb-pick .pb-pic { width: 52px; height: 52px; border-radius: 50%; }
+.pb-pick:is([aria-pressed="true"], [aria-checked="true"]) { border-color: var(--pb-accent); background: color-mix(in srgb, var(--pb-accent) 12%, var(--pb-card)); }
+.pb-picked { position: absolute; top: 7px; right: 7px; display: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--pb-accent); color: var(--pb-card); }
+.pb-pick[aria-pressed="true"] .pb-picked { display: grid; }
+@media (max-width: 600px) { .pb-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .pb-chips + .pb-at { margin-top: 10px; }
 `;

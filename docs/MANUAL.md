@@ -37,7 +37,7 @@ Tap "+" in the "Plants" panel. Only the name is required.
 1. **Plant:** name, area, species and picture. Search the species in OpenPlantbook or enter it yourself.
 2. **Sensors:** each reading has its own choice. Soil moisture, conductivity and soil temperature usually come from the sensor in the pot; temperature, humidity, light and CO₂ may come from another device. "Take from device" fills several at once. If a sensor is missing from the list, tap "Sensor missing? Show all". With a soil moisture sensor you can have past watering searched right away: after adding, you see the finds and choose what is entered.
 3. **Limits:** from OpenPlantbook, general values or your own. The origin is shown.
-4. **Notifications:** who gets them, plus tasks by schedule.
+4. **Notifications:** who gets them, plus reminders by schedule, for other plants as well if you like.
 
 ![Sensors of a plant, soil and room climate separated](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/sensors-en.jpg)
 
@@ -219,7 +219,16 @@ The round icon of the sender is the picture of the plant as well, for your own p
 ## Reminders
 
 - **While the problem lasts:** every 24 hours by default, three times at most. Or without an end: "Until fine again".
-- **By schedule:** water, fertilize, repot, prune or your own tasks, every 1 to 1095 days from the last time. This works without a sensor. If you extend the interval of a task that is due, it notifies you anew on the new date.
+- **By schedule:** water, fertilize, repot, prune or your own tasks. This works without a sensor.
+
+"New reminder" asks step by step: what, how often (every 1 to 1095 days), starting when and for which plants. The whole sentence is always shown at the top, for example "Fertilize every month: Monstera and Fern. The first time today." Tapping an entry in the list opens the same window to change or remove it.
+
+![New reminder for several plants](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/reminder-en.jpg)
+
+- **Several plants:** name, interval and winter break are shared and shown at each of these plants. "Done" counts per plant. "Remove" applies to all of them; to end the reminder for one plant only, deselect that plant.
+- **Date:** first the chosen day counts, then the interval from the last time. A new date under "Next time?" applies to all chosen plants.
+- **Winter break:** nothing comes from November to February. What would fall into that time, or was still open when it began, is due on 1 March.
+- In the window of a plant a reminder is saved at once, independent of the "Save" button at the bottom.
 
 ## Translating care tips
 

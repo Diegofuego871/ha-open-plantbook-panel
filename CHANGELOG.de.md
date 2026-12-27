@@ -2,6 +2,24 @@
 
 [English](CHANGELOG.md)
 
+## [0.10.0] - 2026-12-27
+
+### Neu
+
+- Erinnerungen nach Zeitplan gelten auf Wunsch für mehrere Pflanzen. "Neue Erinnerung" fragt der Reihe nach: was, wie oft, ab wann, welche Pflanzen. Oben steht der ganze Satz. "Erledigt" zählt weiterhin je Pflanze.
+- Das erste und das nächste Mal lassen sich wählen, als Tag im Kalender oder mit einem Tipp.
+- Winterpause: von November bis Februar keine Erinnerung, danach ab 1. März.
+
+### Geändert
+
+- Die Liste "Nach Zeitplan" zeigt auf einen Blick, was in wie vielen Tagen ansteht und für welche Pflanzen. Änderungen daran werden sofort gespeichert.
+- "So funktioniert die Erkennung" ist kein Knopf mehr, sondern eine unauffällige Zeile zum Aufklappen unter "Früheres Giessen erkennen".
+
+### Hinweise
+
+- Bestehende Erinnerungen bleiben, jede für ihre eine Pflanze.
+- Zurück auf eine ältere Version geht nur mit einer Sicherung: Sie kann die Einstellungen dieser Version nicht lesen.
+
 ## [0.9.0] - 2026-12-27
 
 ### Neu

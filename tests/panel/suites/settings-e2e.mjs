@@ -88,6 +88,10 @@ for (const mobile of devices) {
   await page.waitForFunction(() => window.__server.calls.some((c) => c.type.endsWith("learn_threshold") && c.again === true));
   await learned.getByText("Gelernt: 13 Punkte.").waitFor();
   const how = dialog.locator(".pb-how");
+  // Die Erklärung löst nichts aus: sie steht unter dem Knopf zur Erkennung und sieht nicht aus wie einer (Wunsch des Nutzers)
+  const [quiet, find] = [dialog.locator('[data-key="how"]'), dialog.locator('[data-key="find"]')];
+  check("Erklärung unauffällig, ohne Rahmen", await quiet.evaluate((el) => { const x = getComputedStyle(el); return x.borderTopWidth === "0px" && x.backgroundColor === "rgba(0, 0, 0, 0)" && !el.classList.contains("pb-btn"); }));
+  if (await find.count()) check("Erklärung unter dem Knopf zur Erkennung", (await quiet.boundingBox()).y > (await find.boundingBox()).y);
   check("Erklärung zuerst zugeklappt", await how.isHidden());
   await dialog.locator('[data-key="how"]').click();
   check("Erklärung sagt, wann was läuft", (await how.textContent()).includes("danach einmal am Tag") && (await dialog.locator('[data-key="how"]').getAttribute("aria-expanded")) === "true");
@@ -119,14 +123,9 @@ for (const mobile of devices) {
   await top.locator('[data-id="topf4"]').click();
   await dialog.locator('[data-key="device:room"]').click();
   await top.locator('[data-id="klima"]').click();
-  await tab("Erinnerungen").click();
-  await fits("Erinnerungen");
-  await dialog.locator('[data-key="task:feed"]').click();
-  await dialog.locator('[data-task="own"] input.pb-input').fill("Drehen");
-  await dialog.locator('[data-task="water"]').getByRole("button", { name: "Aufgabe entfernen" }).click();
   sent = await save();
   check("Gerät übernommen", sent.plant.sensors.moisture === "sensor.topf_4_feuchte" && sent.plant.sensors.conductivity === "sensor.topf_4_leitwert" && sent.plant.sensors.co2 === "sensor.klima_co2" && sent.plant.battery.includes("sensor.topf_4_akku"), JSON.stringify(sent.plant.sensors));
-  check("Aufgaben", sent.plant.tasks.map((x) => `${x.kind}:${x.every}:${x.name}`).join() === "own:14:Drehen,feed:30:", JSON.stringify(sent.plant.tasks));
+  check("Der Zeitplan bleibt, wie er war", sent.plant.tasks.map((x) => `${x.kind}:${x.every}:${x.name}`).join() === "water:7:,own:14:Blätter <i>abwischen</i>", JSON.stringify(sent.plant.tasks));
 
   // Bild: hochladen, Fehler, Adresse
   await start("Geigenfeige");

@@ -50,6 +50,7 @@ COMMANDS: dict[str, dict] = {
     "learn_threshold": {"entity_id": "sensor.x"},
     "export": {"plant_id": KEY},
     "undo": {"plant_id": KEY, "entry_id": "x"},
+    "save_task": {"task": {"kind": "feed", "every": 30}, "plant_ids": [KEY]},
     "save_house": {"house": {}},
     "follow_design": {"plant_ids": [KEY]},
     "save_group": {"group": {"name": "x", "phones": ["notify.mobile_app_x"]}},

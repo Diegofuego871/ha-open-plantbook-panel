@@ -54,7 +54,7 @@ const BOOK = Object.fromEntries([["monstera erfunden", "Monstera erfunden", "Fen
   pid, latin, common, image: "/local/bild.svg", image_source: "Erfundene Quelle", image_license: "CC0", limits: { moisture, temperature: [12, 32] }, care: { watering: "Wenn die Erde <i>trocken</i> ist.", sunlight: "Hell, ohne Mittagssonne." } }]));
 const from = (n) => ({ moisture: `sensor.topf_${n}_feuchte`, conductivity: `sensor.topf_${n}_leitwert`, illuminance: `sensor.topf_${n}_licht` });
 const ROOM = { temperature: "sensor.klima_temperatur", humidity: "sensor.klima_feuchte" };
-export const task = (letter, kind, every, name = "") => ({ id: letter.repeat(32), kind, every, name });
+export const task = (letter, kind, every, name = "") => ({ id: letter.repeat(32), kind, every, name, pause: false });
 
 export class House {
   constructor() {
@@ -155,11 +155,18 @@ export class House {
     const problems = Object.keys(DEF).filter((k) => ["low", "high"].includes(readings[k]?.is) && rules[k][readings[k].is]).map((k) => `${k}_${readings[k].is}`);
     const lost = Object.keys(readings).filter((k) => readings[k].is === "lost");
     const done = this.done[id] || {};
-    const tasks = p.tasks.map((x) => { const last = done.tasks?.[x.id] || ago(0); const next = new Date(Date.parse(last) + x.every * DAY).toISOString(); return { ...x, last, next, due: Date.parse(next) <= Date.now() }; }).sort((a, b) => a.next.localeCompare(b.next));
+    const tasks = p.tasks.map((x) => { const last = done.tasks?.[x.id] || ago(0); const start = done.starts?.[x.id] || null; const next = this.next(x, last, start); return { ...x, last, start, next, due: Date.parse(next) <= Date.now() }; }).sort((a, b) => a.next.localeCompare(b.next));
     return structuredClone({
       id, name: p.name, area_id: this.seats[id], area: AREAS[this.seats[id]]?.name || null, species: p.species && { ...Object.fromEntries(Object.entries(p.species).filter(([k]) => k !== "limits")), ...(this.translated(p.species) && { translated: this.translated(p.species) }) }, picture: p.picture, show: { ...(p.own.show || this.house.defaults.show), ...p.show }, readings, battery,
       weak: battery.some((b) => b.value !== null && b.value < 15), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks, watered: done.watered || null, fertilized: done.fertilized || null, soaked: this.soaked?.[id] || null, dry: this.dryOf(id, readings.moisture),
     });
+  }
+
+  // Wie next_at in tracker.py, hier in Weltzeit
+  next({ every, pause }, last, start) {
+    const at = start ? Date.parse(start) : Date.parse(last) + every * DAY;
+    const seen = new Date(Math.max(at, Date.now()));
+    return new Date(pause ? Math.max(at, Date.UTC(seen.getUTCFullYear() + (seen.getUTCMonth() >= 10 ? 1 : 0), 2, 1)) : at).toISOString();
   }
 
   // Geschätzte Tage bis zum Giessen: hier einfach fester Verlust je Tag
@@ -246,6 +253,15 @@ export class House {
       // f, g, h und so weiter: Jede neue Pflanze hat eine eigene Kennung, schon im ersten Zeichen (siehe rename)
       add_plant: () => { const id = hex(String.fromCharCode(102 + this.added++)); this.plants[id] = structuredClone(msg.plant); this.order.push(id); this.seats[id] = msg.area_id; return { id }; },
       save_plant: () => { if (this.foreign) { this.foreign = false; throw { code: "conflict" }; } this.plants[msg.plant_id] = structuredClone(msg.plant); if ("area_id" in msg) this.seats[msg.plant_id] = msg.area_id; },
+      save_task: () => {
+        const holders = Object.keys(this.plants).filter((id) => this.plants[id].tasks.some((x) => x.id === msg.task.id));
+        if (this.foreignTask && msg.base) { this.foreignTask = false; throw { code: "conflict" }; }
+        for (const [id, p] of Object.entries(this.plants)) {
+          const had = holders.includes(id);
+          p.tasks = msg.plant_ids.includes(id) ? (had ? p.tasks.map((x) => (x.id === msg.task.id ? { ...msg.task } : x)) : [...p.tasks, { ...msg.task }]) : p.tasks.filter((x) => x.id !== msg.task.id);
+          if (msg.start && msg.plant_ids.includes(id) && (msg.move || !had)) ((this.done[id] ||= {}).starts ||= {})[msg.task.id] = `${msg.start}T00:00:00.000Z`;
+        }
+      },
       remove_plant: () => { delete this.plants[msg.plant_id]; this.order = this.order.filter((id) => id !== msg.plant_id); },
       save_order: () => { this.order = [...this.order.filter((id) => !msg.plant_ids.includes(id)), ...msg.plant_ids]; },
       save_areas: () => { this.areaOrder = [...this.areaOrder.filter((id) => !msg.area_ids.includes(id)), ...msg.area_ids]; },
@@ -253,7 +269,7 @@ export class House {
         const at = msg.at || ago(0);
         const now = (this.done[msg.plant_id] ||= {});
         if (msg.kind === "water") now.watered = at;
-        for (const x of this.plants[msg.plant_id].tasks) if (x.id === msg.task_id || (!msg.task_id && x.kind === msg.kind)) (now.tasks ||= {})[x.id] = at;
+        for (const x of this.plants[msg.plant_id].tasks) if (x.id === msg.task_id || (!msg.task_id && x.kind === msg.kind)) { (now.tasks ||= {})[x.id] = at; delete now.starts?.[x.id]; }
         (this.logs[msg.plant_id] ||= []).push({ id: `n${this.calls.length}`, at: ago(0), kind: { water: "watered", feed: "fertilized" }[msg.kind] || "done", data: { how: "panel", ...(msg.at && { earlier: msg.at }) }, who: "Kim" });
       },
       learn_threshold: () => (this.unknown ? { points: null, count: 0, from: null, to: null, wobble: null, at: null, usual: 10 } : { points: 13, count: 9, from: 26, to: 34, wobble: null, at: ago(msg.again ? 0 : 0.2), usual: 10 }),

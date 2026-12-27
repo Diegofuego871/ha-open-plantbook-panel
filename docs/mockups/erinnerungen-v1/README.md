@@ -2,7 +2,7 @@
 
 Stand 2026-12-27, alle Daten erfunden. [mockup.html](mockup.html) ist eine einzige Datei ohne Netzzugriff, gebaut aus den echten Bausteinen des Panels.
 
-**Stand:** wartet auf den Entscheid des Nutzers. Auslöser: "Nach Zeitplan" war nur eine Reihe Knöpfe, und eine Aufgabe galt immer nur für eine Pflanze.
+**Stand:** umgesetzt ist B (Entscheid des Nutzers, 2026-12-27). Auslöser: "Nach Zeitplan" war nur eine Reihe Knöpfe, und eine Aufgabe galt immer nur für eine Pflanze.
 
 | Variante | Wie | Dafür | Dagegen |
 |---|---|---|---|
