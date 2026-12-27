@@ -260,6 +260,25 @@ for (const mobile of devices) {
   check("Keine Fehler im Browser", !errors.length, errors.join(" | "));
   await ctx.close();
 
+  // Während des Speicherns weiter geändert: Das ist noch nicht gespeichert, erst der nächste Tipp sendet es
+  const quick = await open(browser, { mobile });
+  await quick.page.evaluate(() => { window.__server.slow = 600; });
+  await quick.frame.locator('[data-key="hub"]').click();
+  const hub = quick.frame.getByRole("dialog");
+  await hub.getByRole("tab", { name: "Meldungen" }).click();
+  await hub.getByRole("tab", { name: "Wiederholen", exact: true }).last().click();
+  const times = hub.locator('[data-key="repeat:times"]');
+  const change = async (value) => { await times.fill(value); await times.blur(); };
+  const saved = (value) => quick.page.waitForFunction((n) => window.__server.house.defaults.repeat.times === n, value, { timeout: 5000 }).then(() => true, () => false);
+  await change("5");
+  await hub.locator('[data-key="save"]').click();
+  await change("7");
+  await saved(5);
+  await quick.frame.locator(".pb-toast", { hasText: "Gespeichert" }).waitFor();
+  await hub.locator('[data-key="save"]').click();
+  check("Änderung während des Speicherns geht nicht verloren", await saved(7), await times.inputValue());
+  await quick.ctx.close();
+
   // Ohne Telefon: erklärt, was fehlt. Andere Benutzer sehen nichts davon
   const empty = await open(browser, { mobile, lang: "en", extra: "&phones=0" });
   await empty.frame.locator('[data-key="hub"]').click();

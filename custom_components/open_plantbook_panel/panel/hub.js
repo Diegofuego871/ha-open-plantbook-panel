@@ -161,8 +161,12 @@ export async function openHub(ctx, tab = "people", onDone = null) {
   const save = button(t("save"), { iconName: "check", primary: true, "data-key": "save", onclick: () => ctx.busy(save, async () => {
     try {
       if (!same(house, before)) {
-        await ctx.call("save_house", { house, base });
-        await ctx.settled(() => same(ctx.data().house, house));
+        // Was während des Speicherns noch geändert wird, ist nicht gespeichert: gemerkt wird, was gesendet wurde
+        const sent = structuredClone(house);
+        await ctx.call("save_house", { house: sent, base });
+        base = structuredClone(sent);
+        before = structuredClone(sent);
+        await ctx.settled(() => same(ctx.data().house, sent));
       }
     } catch (err) {
       if (err?.code === "conflict") base = structuredClone(ctx.data().house);
@@ -171,8 +175,6 @@ export async function openHub(ctx, tab = "people", onDone = null) {
     toast(root, t("saved"));
     if (onDone) return void dialog.close();
     // Offen bleiben: wer hier speichert, ist oft noch nicht fertig (Rückmeldung des Nutzers)
-    base = structuredClone(house);
-    before = structuredClone(house);
     refreshCare();
   }) });
   const dialog = openDialog(root, t, {

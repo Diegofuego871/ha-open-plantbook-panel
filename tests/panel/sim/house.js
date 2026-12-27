@@ -296,7 +296,9 @@ export class House {
         send(house.snapshot());
         return () => house.subscribers.delete(send);
       } },
-      async callWS(msg) {
+      async callWS(sent) {
+        // Wie in echt zählt der Stand beim Senden, nicht der bei der Antwort
+        const msg = structuredClone(sent);
         house.calls.push(structuredClone(msg));
         await new Promise((ok) => setTimeout(ok, house.slow || 20));
         const name = msg.type.replace("open_plantbook_panel/", "");
