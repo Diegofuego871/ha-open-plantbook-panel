@@ -30,6 +30,10 @@ for (const mobile of devices) {
   check("Bereich der Schätzung", told[0] === "Am ehesten in 6 bis 13 Tagen | Verliert zurzeit 1 % pro Tag" && told[1] === "Verliert zurzeit 9 % pro Tag"
     && told[2] === "Am ehesten frühestens in 18 Tagen | Verliert zurzeit 0,4 % pro Tag" && told[3] === "Verliert zurzeit 0,1 % pro Tag" && /^Zurzeit keine Schätzung/.test(told[4]), JSON.stringify(told));
   check("Mit Bereich ragt nichts hinaus", !(await overflow(frame)), await overflow(frame));
+  const mean = dialog.locator(".pb-facts span", { hasText: /^Durchschnitt$/ }).first();
+  check("Kein Wort bricht in den Kennzahlen um", (await mean.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))) < 1.5);
+  await estimate(1.4, 34);
+  await dialog.locator(".pb-now2").screenshot({ path: `${outDir}stats-range-${mobile ? "mobile" : "desktop"}.png` });
   await estimate(3.2, 14);
   await dialog.locator(".pb-donut").scrollIntoViewIfNeeded();
   await page.waitForTimeout(1500);

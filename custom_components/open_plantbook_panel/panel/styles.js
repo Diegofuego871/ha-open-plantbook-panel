@@ -107,7 +107,7 @@ b { font-weight: 600; }
 /* Statistik */
 .pb-lines line { stroke: var(--pb-line); }
 .pb-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; margin: 18px 0; }
-.pb-facts > div { min-width: 0; padding: 10px 12px; border: 1px solid var(--pb-line); border-radius: 16px; overflow-wrap: anywhere; }
+.pb-facts > div { min-width: 0; padding: 10px 9px; border: 1px solid var(--pb-line); border-radius: 16px; overflow-wrap: anywhere; }
 .pb-facts b { display: block; font-size: 17px; }
 .pb-facts span { display: block; color: var(--pb-muted); font-size: 13px; line-height: 1.3; }
 .pb-log { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
