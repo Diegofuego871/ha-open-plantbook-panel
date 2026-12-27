@@ -3,6 +3,19 @@ import { calls, check, devices, done, launch, open, overflow, outDir, tooSmall }
 
 const browser = await launch();
 for (const mobile of devices) {
+  // Neustart von Home Assistant: Beim Wiederverbinden ist die Integration noch nicht geladen
+  const again = await open(browser, { mobile });
+  const abos = () => again.page.evaluate(() => [window.__server.subscribers.size, window.__server.most, window.__server.connection.listening()].join());
+  await again.page.evaluate(() => window.__server.connection.restart());
+  await again.page.waitForTimeout(1500);
+  const hint = await again.frame.locator(".pb-empty").count();
+  await again.page.evaluate(() => { window.__server.away = false; window.__server.plants[window.ID.fig].name = "Feige neu"; });
+  const back = await again.frame.locator(".pb-tile", { hasText: "Feige neu" }).waitFor({ timeout: 6000 }).then(() => true, () => false);
+  check("Nach einem Neustart: Hinweis, dann von selbst der neue Stand, mit einem Abonnement", hint === 1 && back && (await abos()) === "1,1,2", `${hint} ${back} ${await abos()}`);
+  await again.page.evaluate(() => document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel").remove());
+  check("Panel weg: kein Abonnement und kein Zuhörer mehr", (await abos()) === "0,1,0", await abos());
+  await again.ctx.close();
+
   const { ctx, page, frame, errors } = await open(browser, { mobile });
   const tile = (name) => frame.locator(".pb-tile", { hasText: name });
   check("Titel und fünf Kacheln", (await frame.locator(".pb-title").textContent()) === "Pflanzen" && (await frame.locator(".pb-tile").count()) === 5);

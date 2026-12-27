@@ -1,9 +1,7 @@
 // Panel: Kopf, Kacheln und die Verbindung zum Server. Der Server schickt bei jeder Änderung den ganzen Stand.
 const V = new URL(import.meta.url).search;
-const [{ STYLES }, { h, icon, button, iconButton, chips }, { createTile }, { panelContext }, { verdict }, { LOGO, DRAWING }, { openAdd, openSettings }, { markDone, mayDo, openDetail }, { sorter }, { openHub }] = await Promise.all(
+const [{ STYLES }, { h, icon, button, iconButton, chips }, { createTile }, { follow, panelContext }, { verdict }, { LOGO, DRAWING }, { openAdd, openSettings }, { markDone, mayDo, openDetail }, { sorter }, { openHub }] = await Promise.all(
   ["styles", "ui", "tiles", "context", "metrics", "pictures", "settings-dialog", "detail", "order", "hub"].map((name) => import(`./${name}.js${V}`)));
-
-const RETRY = 5000;
 
 class OpenPlantbookPanel extends HTMLElement {
   constructor() {
@@ -51,9 +49,8 @@ class OpenPlantbookPanel extends HTMLElement {
     this._sorter.cancel();
     this._areaSorter.cancel();
     clearInterval(this._clock);
-    clearTimeout(this._retry);
-    this._unsubscribe?.();
-    this._unsubscribe = null;
+    this._state?.close();
+    this._state = null;
   }
 
   set hass(hass) {
@@ -98,27 +95,19 @@ class OpenPlantbookPanel extends HTMLElement {
     this._ready.lastChild.textContent = t("ready");
   }
 
-  // Einmal abonnieren; nach einem Verbindungsabbruch erneuert Home Assistant das Abonnement selbst
-  async _subscribe() {
-    if (this._unsubscribe || this._subscribing) return;
-    this._subscribing = true;
-    clearTimeout(this._retry);
-    try {
-      const stop = await this._hass.connection.subscribeMessage((data) => {
-        // Andere Rechte: andere Knöpfe auf den Kacheln
-        if (this._data && (this._data.admin !== data.admin || this._data.water !== data.water)) { this._tiles.clear(); this._sorter.cancel(); this._areaSorter.cancel(); }
-        this._data = data;
-        this._error = null;
-        this._draw();
-      }, { type: "open_plantbook_panel/subscribe" });
-      if (this.isConnected) this._unsubscribe = stop;
-      else stop();
-    } catch (err) {
+  // Einmal abonnieren; steht ein Fehler da, gleich nochmals versuchen
+  _subscribe() {
+    if (this._state) return void (this._error && this._state.now());
+    this._state = follow(this._hass.connection, (data) => {
+      // Andere Rechte: andere Knöpfe auf den Kacheln
+      if (this._data && (this._data.admin !== data.admin || this._data.water !== data.water)) { this._tiles.clear(); this._sorter.cancel(); this._areaSorter.cancel(); }
+      this._data = data;
+      this._error = null;
+      this._draw();
+    }, (err) => {
       this._error = err;
       this._draw();
-      if (this.isConnected) this._retry = setTimeout(() => this._subscribe(), RETRY);
-    }
-    this._subscribing = false;
+    });
   }
 
   _draw() {

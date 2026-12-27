@@ -71,6 +71,8 @@ export class House {
     this.book = { account: params.get("book") !== "0", failed: false, until: null };
     this.loaded = [];
     this.subscribers = new Set();
+    this.most = 0; // so viele Abos gab es höchstens gleichzeitig
+    this.connection = this.connect();
     this.listeners = new Set();
     this.house = structuredClone(HOUSE);
     this.groups = [];
@@ -285,19 +287,47 @@ export class House {
     return result;
   }
 
+  // Verhält sich wie home-assistant-js-websocket 9.9: Nach dem Wiederverbinden abonniert es einmal selbst neu, ein Fehler dabei geht verloren
+  connect() {
+    const house = this;
+    const known = new Set();
+    const events = { ready: new Set(), disconnected: new Set() };
+    const connection = {
+      async subscribeMessage(send, msg, options = {}) {
+        const again = options.resubscribe === false ? null : () => connection.subscribeMessage(send, msg, options);
+        if (house.case === "error") throw { code: "not_loaded", message: "Interner Text" };
+        if (house.away || msg.type !== "open_plantbook_panel/subscribe") throw { code: "unknown_command" };
+        const info = { again, stop: () => { known.delete(info); house.subscribers.delete(send); } };
+        known.add(info);
+        house.subscribers.add(send);
+        house.most = Math.max(house.most, house.subscribers.size);
+        send(house.snapshot());
+        return () => info.stop();
+      },
+      addEventListener: (type, listener) => events[type].add(listener),
+      removeEventListener: (type, listener) => events[type].delete(listener),
+      listening: () => events.ready.size + events.disconnected.size,
+      // Home Assistant startet neu: Die Verbindung steht wieder, bevor die Integration geladen ist
+      restart() {
+        const old = [...known];
+        known.clear();
+        house.subscribers.clear();
+        house.away = true;
+        for (const listener of [...events.disconnected]) listener(connection);
+        for (const info of old) if (info.again) info.again().then((stop) => { info.stop = stop; }, () => {});
+        for (const listener of [...events.ready]) listener(connection);
+      },
+    };
+    return connection;
+  }
+
   hass() {
     const house = this;
     return {
       locale: { language: this.language, time_format: "language", number_format: "language", time_zone: "local" }, language: this.language, dockedSidebar: "docked", kioskMode: false, themes: { darkMode: params.get("theme") === "dark" },
       config: { time_zone: "Europe/Zurich", unit_system: { temperature: this.fahrenheit ? "°F" : "°C" } }, user: { is_admin: this.admin }, areas: this.areas, states: this.states, entities: this.entities, devices: {},
       formatEntityState: (s) => `${{ on: "Ein", off: "Zu" }[s.state] || s.state}${s.attributes.unit_of_measurement ? ` ${s.attributes.unit_of_measurement}` : ""}`,
-      connection: { async subscribeMessage(send, msg) {
-        if (house.case === "error") throw { code: "not_loaded", message: "Interner Text" };
-        if (msg.type !== "open_plantbook_panel/subscribe") throw { code: "unknown_command" };
-        house.subscribers.add(send);
-        send(house.snapshot());
-        return () => house.subscribers.delete(send);
-      } },
+      connection: this.connection,
       async callWS(sent) {
         // Wie in echt zählt der Stand beim Senden, nicht der bei der Antwort
         const msg = structuredClone(sent);

@@ -2,6 +2,54 @@
 const V = new URL(import.meta.url).search;
 const [{ STRINGS }, { toast }, { localContext }] = await Promise.all(["strings", "ui", "metrics"].map((name) => import(`./${name}.js${V}`)));
 
+const FIRST = 1000;
+const LONGEST = 15000;
+
+// Hält genau ein Abonnement des Standes, bis close() kommt. Home Assistant abonniert nach einem Verbindungsabbruch nur einmal neu und verschluckt
+// einen Fehler dabei: Nach einem Neustart steht die Verbindung aber, bevor diese Integration geladen ist, und das Fenster zeigte bis zum Schliessen alte Werte.
+// Darum hier selbst, bei jedem Fehler nach einer längeren Pause. now() wartet die Pause nicht ab.
+export function follow(connection, onData, onError = () => {}) {
+  let stop = null;
+  let asking = false;
+  let closed = false;
+  let pause = FIRST;
+  let timer;
+  const now = async () => {
+    if (stop || asking || closed) return;
+    asking = true;
+    clearTimeout(timer);
+    try {
+      const end = await connection.subscribeMessage((data) => { if (!closed) onData(data); }, { type: "open_plantbook_panel/subscribe" }, { resubscribe: false });
+      if (closed) end();
+      else stop = end;
+      pause = FIRST;
+    } catch (err) {
+      if (closed) return;
+      timer = setTimeout(now, pause);
+      pause = Math.min(pause * 2, LONGEST);
+      onError(err);
+    } finally {
+      asking = false;
+    }
+  };
+  // Mit der Verbindung endet auch das Abonnement auf dem Server
+  const lost = () => { stop = null; };
+  const back = () => { pause = FIRST; now(); };
+  connection.addEventListener("disconnected", lost);
+  connection.addEventListener("ready", back);
+  now();
+  return {
+    now,
+    close: () => {
+      closed = true;
+      clearTimeout(timer);
+      connection.removeEventListener("disconnected", lost);
+      connection.removeEventListener("ready", back);
+      stop?.();
+    },
+  };
+}
+
 // hass und data sind Funktionen: beide sind bei jeder Änderung neu
 export function panelContext({ root, hass, data }) {
   const local = localContext(hass);

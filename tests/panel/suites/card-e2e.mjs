@@ -40,11 +40,19 @@ for (const mobile of devices) {
   await dialog.locator(".pb-reveal").waitFor({ state: "attached" });
   await dialog.getByRole("tab", { name: "Übersicht" }).click();
   check("Antippen öffnet das Fenster über dem Dashboard", (await dialog.locator(".pb-read").count()) === 7);
+  // Neustart von Home Assistant: Die Integration ist beim Wiederverbinden noch nicht geladen
+  await page.evaluate(() => { window.__server.connection.restart(); window.__server.states = { ...window.__server.states, "sensor.topf_1_feuchte": { ...window.__server.states["sensor.topf_1_feuchte"], state: "47" } }; });
+  await page.waitForTimeout(1500);
+  const waiting = await page.evaluate(() => { const count = window.__server.subscribers.size; window.__server.away = false; return count; });
+  await page.waitForFunction(() => window.__server.subscribers.size > 0, null, { timeout: 6000 }).catch(() => {});
+  const fresh = await dialog.locator(".pb-read").first().textContent();
+  check("Nach einem Neustart von Home Assistant folgt das offene Fenster wieder", waiting === 0 && fresh.includes("47") && (await page.evaluate(() => window.__server.subscribers.size === 1 && window.__server.most === 1)), fresh);
+  await page.evaluate(() => window.__server.set("sensor.topf_1_feuchte", 14));
   await dialog.locator('[data-key="gear"]').click();
   await page.getByRole("dialog").last().locator(".pb-idcard").waitFor();
   check("Von dort in die Einstellungen", true);
   await page.evaluate(() => window.dispatchEvent(new Event("location-changed")));
-  check("Eine andere Seite schliesst es", (await page.getByRole("dialog").count()) === 0 && (await page.evaluate(() => window.__server.subscribers.size)) === 0);
+  check("Eine andere Seite schliesst es", (await page.getByRole("dialog").count()) === 0 && (await page.evaluate(() => window.__server.subscribers.size + window.__server.connection.listening())) === 0);
 
   // Editor
   await page.evaluate((c) => { document.getElementById("board").replaceChildren(); return window.__edit(c); }, config);
