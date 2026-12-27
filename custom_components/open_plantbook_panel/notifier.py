@@ -22,7 +22,7 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
 from . import phones
-from .calls import FAILED, MISSING, OK, async_call
+from .calls import FAILED, MISSING, OK, TIMEOUT, async_call
 from .const import DOMAIN, METRICS, PANEL_URL_PATH, PICTURE_URL, SIDES
 from .content import compose
 from .log import Log
@@ -210,12 +210,14 @@ class Notifier:
     @callback
     def _note(self, plan: Plan, results: list[tuple[Message, str]]) -> None:
         now, reached, missed = dt_util.utcnow(), {}, {}
+        # Ohne Antwort kam sie vielleicht doch an: dieses Telefon ist dann nie nochmals dran, auch nicht für eine andere Mitteilung derselben Runde
+        silent = {message.target for message, result in results if message.keys and result == TIMEOUT}
         for message, result in results:
             if not message.keys:
                 continue
             for key in message.keys:
                 (reached if result == OK else missed).setdefault(key, []).append(phones.name_of(self.hass, message.target))
-            if result == OK:
+            if result == OK or message.target in silent:
                 self._again.pop(message.target, None)
             elif result in (FAILED, MISSING) and message.target.startswith(phones.PHONE):
                 tries, _ = self._again.get(message.target, (0, now))

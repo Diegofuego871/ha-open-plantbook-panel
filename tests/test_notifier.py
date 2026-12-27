@@ -13,7 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.open_plantbook_panel import calls
+from custom_components.open_plantbook_panel import calls, notifier
 from custom_components.open_plantbook_panel.notifier import BUNDLE_TAG, EVENT_ACTION, tag
 from custom_components.open_plantbook_panel.settings import GROUP, HOUSE
 
@@ -421,6 +421,25 @@ async def test_a_timeout_is_not_tried_again(garden: Garden, post: Post, monkeypa
     gate.set()
     assert len(tried) == 1
     assert garden.manager.log.entries(key)[-1]["data"] == {"reasons": ["moisture_low"], "targets": [], "missed": ["Anna"], "failed": True}
+
+
+@pytest.mark.parametrize(("pots", "results"), [
+    (["topf"], [calls.FAILED, *[calls.TIMEOUT] * 5]),  # zuerst sicher gescheitert, bei der Wiederholung keine Antwort mehr
+    (["topf", "zwei"], [calls.TIMEOUT, calls.FAILED]),  # beides in derselben Runde: nochmals senden hiesse auch, was vielleicht ankam
+])
+async def test_no_answer_ends_the_retries(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch, pots: list[str], results: list[str]) -> None:
+    left, tried = list(results), []
+
+    async def call(_hass: HomeAssistant, action: str, _data: dict[str, Any]) -> str:
+        tried.append(action)
+        return left.pop(0) if left else calls.OK
+
+    monkeypatch.setattr(notifier, "async_call", call)
+    await house(garden, at=[], bundle=False)
+    for pot in pots:
+        await dry(garden, pot, pot)
+    await garden.wait(hours=4)
+    assert tried == [ANNA] * 2
 
 
 async def test_errors_of_a_service_never_reach_the_log(garden: Garden, post: Post, caplog: pytest.LogCaptureFixture) -> None:
