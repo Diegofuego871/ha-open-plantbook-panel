@@ -15,6 +15,8 @@ export const STYLES = `
   --pb-gap: 28px;
   display: flex; flex-direction: column; box-sizing: border-box; color: var(--pb-text); font-size: 14px; line-height: 1.4;
   font-family: var(--ha-font-family-body, Roboto, system-ui, sans-serif); -webkit-font-smoothing: antialiased;
+  /* Sonst vergrössert Safari am iPhone einzelne Zeilen von sich aus, je nach Augenblick 13 oder 16 px (Rückmeldung des Nutzers) */
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
   /* handle_safe_area: Home Assistant schreibt die Abstände in dieses Dokument, das Panel hält sie selbst frei */
   padding: var(--safe-area-inset-top, 0px) var(--safe-area-inset-right, 0px) 0 var(--safe-area-inset-left, 0px);
 }
@@ -335,7 +337,7 @@ section + .pb-frame { margin-top: 18px; }
 .pb-list { display: grid; }
 /* Sensoren und Grenzwerte */
 .pb-grouphead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 18px 0 8px; }
-.pb-grouphead h3 { flex: 1 1 200px; font-size: 16px; font-weight: 600; }
+.pb-grouphead h3 { overflow-wrap: anywhere; flex: 1 1 200px; font-size: 16px; font-weight: 600; }
 .pb-grouphead h3 span { display: block; color: var(--pb-muted); font-size: 13px; font-weight: 400; }
 .pb-sens { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--pb-line); border-radius: 18px; background: var(--pb-card); }
 .pb-sens + .pb-sens { margin-top: 10px; }
@@ -502,6 +504,9 @@ button.pb-read { cursor: pointer; }
 .pb-compact .pb-ring .pb-sign { right: -3px; bottom: -3px; width: 22px; height: 22px; box-shadow: 0 0 0 2px var(--pb-card); }
 .pb-compact .pb-sign svg { width: 14px; height: 14px; }
 .pb-compact .pb-tl { gap: 8px; }
+/* Das längste Wort des Namens passt immer auf eine Zeile, solange es nicht riesig ist. Dafür bricht der Zustand daneben zwischen Wörtern um */
+.pb-compact .pb-tl .pb-tx { min-width: auto; max-width: 58%; overflow-wrap: break-word; }
+.pb-compact .pb-cr { flex: 0 1 auto; min-width: 0; }
 .pb-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .pb-view > .pb-log { border-top: 1px solid var(--pb-line); }
 .pb-title { margin: 0; }

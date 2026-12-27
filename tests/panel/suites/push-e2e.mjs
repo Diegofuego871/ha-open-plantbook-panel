@@ -142,6 +142,22 @@ for (const mobile of devices) {
   check("Welche KI, was gesendet wird", (await dialog.locator('[data-key="aientity"]').textContent()).includes("Beispiel <b>KI</b>") && (await dialog.textContent()).includes("Gesendet werden nur der Name der Art"));
   await dialog.locator('[data-key="aientity"]').selectOption("ai_task.beispiel");
   await fits("Allgemein");
+
+  // Früheres Giessen bei allen Pflanzen suchen, je Pflanze auswählen
+  await dialog.locator('[data-key="findall"]').click();
+  const search = frame.getByRole("dialog").last();
+  await search.locator('[data-key="add"]').waitFor();
+  const heads = await search.locator(".pb-grouphead h3").allTextContents();
+  check("Suche bei allen: nach Pflanze geordnet", heads.length === 4 && (await search.locator(".pb-line").count()) >= 9 && !heads.includes("Efeutute"), JSON.stringify(heads));
+  await fits("Suche bei allen");
+  await page.screenshot({ path: `${outDir}find-all-${mobile ? "mobile" : "desktop"}.png` });
+  const picks = search.getByRole("switch");
+  const all = await picks.count();
+  await picks.first().click();
+  await search.getByRole("button", { name: `${all - 1} eintragen` }).click();
+  await frame.locator(".pb-toast", { hasText: "Früheres Giessen eingetragen" }).waitFor();
+  const entered = await calls(page, "add_waterings");
+  check("Eingetragen wird je Pflanze nur das Ausgewählte", entered.reduce((sum, c) => sum + c.items.length, 0) === all - 1 && new Set(entered.map((c) => c.plant_id)).size === 4, JSON.stringify(entered.map((c) => c.items.length)));
   await shot("general");
   await page.evaluate(() => { window.__server.foreign = true; });
   await dialog.locator('[data-key="save"]').click();

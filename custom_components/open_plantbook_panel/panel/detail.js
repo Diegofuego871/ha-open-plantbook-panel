@@ -1,7 +1,7 @@
 // Fenster einer Pflanze zum Nachsehen: Statistik, Übersicht, Protokoll, Pflege. Für alle Benutzer; ausser "Gegossen" sehen die Knöpfe nur Administratoren.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, toggle, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, same, verdict }, { bar, batteryIcon, paintFace, reallyWatered }, { picture }, { statsPane }, { info, line }, { careRows, credit }] = await Promise.all(
-  ["ui", "metrics", "tiles", "pictures", "stats", "parts", "species"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, same, verdict }, { bar, batteryIcon, paintFace, reallyWatered }, { picture }, { statsPane }, { info, line }, { careRows, credit }, { openFind }] = await Promise.all(
+  ["ui", "metrics", "tiles", "pictures", "stats", "parts", "species", "past"].map((name) => import(`./${name}.js${V}`)));
 
 const PAGE = 60;
 const GROUPS = { logCare: ["watered", "fertilized", "done", "added"], logProblems: ["start", "end"], logSent: ["sent"] };
@@ -59,37 +59,6 @@ function openEarlier(ctx, plant, onDone = () => {}) {
     footer: [button(t("cancel"), { onclick: () => dialog.close() }), save] });
 }
 
-// Vergangenes Giessen aus den Messwerten: Der Server sucht mit derselben Prüfung wie laufend, eingetragen wird nur, was der Mensch bestätigt
-function openFind(ctx, plant, onDone) {
-  const { t } = ctx;
-  const body = h("div", {}, h("div", { class: "pb-spin", role: "status", "aria-label": t("findTitle") }));
-  const off = new Set();
-  let found = [];
-  const save = button("", { primary: true, iconName: "check", "data-key": "add", onclick: async () => {
-    if (await ctx.busy(save, () => ctx.call("add_waterings", { plant_id: plant.id, items: found.filter((item) => !off.has(item)) }))) { dialog.close(); toast(ctx.root, t("doneToast", { name: plant.name })); onDone(); }
-  } });
-  const count = () => { const n = found.length - off.size; save.disabled = !n; save.querySelector("span").textContent = n === 1 ? t("findAddOne") : t("findAdd", { count: n }); };
-  const cancel = button(t("cancel"), { onclick: () => dialog.close() });
-  save.hidden = true;
-  const dialog = openDialog(ctx.root, t, { title: t("findTitle"), small: true, body, footer: [cancel, save] });
-  (async () => {
-    try {
-      const answer = await ctx.call("find_waterings", { plant_id: plant.id });
-      found = answer.found;
-      const since = answer.since && t("findSince", { date: ctx.date(Date.parse(answer.since), { day: "numeric", month: "long", year: "numeric" }) });
-      if (!found.length) return void body.replaceChildren(info(answer.since ? `${t("findNone")} ${since}` : t("findNoData")));
-      body.replaceChildren(h("p", { class: "pb-sub pb-lead" }, `${t("findText")} ${since}`), ...found.map((item) => {
-        const when = ctx.date(Date.parse(item.at), { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-        return line(badge("can", TASKS.water[1]), when, t("findRise", { from: ctx.value("moisture", item.from), to: ctx.value("moisture", item.to) }), toggle(when, true, (on) => { if (on) off.delete(item); else off.add(item); count(); }));
-      }), info(t("findOther")));
-      save.hidden = false;
-      count();
-    } catch (err) {
-      body.replaceChildren(info(ctx.errorText(err), "alert", true));
-    }
-  })();
-}
-
 export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } = {}) {
   const { t, root } = ctx;
   const live = () => ctx.data().plants.find((x) => x.id === id);
@@ -123,7 +92,7 @@ export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } 
     },
     stats: () => {
       const { el, refresh } = statsPane(ctx, { live, state: choice, alive: () => now === "stats" && pane.contains(el), add: (again) => admin() && h("div", { class: "pb-actions" },
-        live().readings.moisture && button(t("find"), { iconName: "search", "data-key": "find", onclick: () => openFind(ctx, live(), again) }),
+        live().readings.moisture && button(t("find"), { iconName: "search", "data-key": "find", onclick: () => openFind(ctx, [live()], again) }),
         button(t("earlier"), { iconName: "calendar", "data-key": "earlier", onclick: () => openEarlier(ctx, live(), again) })) });
       queueMicrotask(() => { if (now === "stats") pane.refresh = refresh; });
       return el;

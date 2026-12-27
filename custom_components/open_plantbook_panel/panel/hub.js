@@ -1,6 +1,6 @@
 // Fenster "Einstellungen" fürs ganze Haus: Empfänger und Gruppen, Standard der Meldungen, Zeiten, Kartendesign, Allgemeines.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, badge, field, toggle, stepper, tabs, openDialog, confirm, showSaved, toast }, { SHOW, preview, same }, { createTile }, { block, designPart, discard, info, line, origin, slot, withPreview }, push, { timesList }] = await Promise.all(["ui", "metrics", "tiles", "parts", "push", "times"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, button, badge, field, toggle, stepper, tabs, openDialog, confirm, showSaved, toast }, { SHOW, preview, same }, { createTile }, { block, designPart, discard, info, line, origin, slot, withPreview }, push, { timesList }, { openFind }] = await Promise.all(["ui", "metrics", "tiles", "parts", "push", "times", "past"].map((name) => import(`./${name}.js${V}`)));
 const { nameOf, notePreview, openGroup, recipientsEdit, repeatEdit, rulesEdit, textEdit, told, usersOf } = push;
 
 // onDone: das Fenster einer Pflanze darunter zeigt den Standard und muss ihn nachführen. Nur dann schliesst "Speichern": es führt dorthin zurück
@@ -141,6 +141,7 @@ export async function openHub(ctx, tab = "people", onDone = null) {
     const { book } = ctx.data();
     const language = new Intl.DisplayNames([ctx.lang()], { type: "language" }).of(general.translate ? general.lang : ctx.lang());
     const english = !general.translate && ctx.lang() === "en";
+    const wet = ctx.data().plants.filter((plant) => plant.readings.moisture);
     const known = [{ id: "", name: t("aiPreferred") }, ...choices.ai, ...(general.entity && !choices.ai.some((x) => x.id === general.entity) ? [{ id: general.entity, name: t("missing", { name: general.entity }) }] : [])];
     return [
       block(t("aiTitle"), "", english ? info(t("aiEnglish")) : line(badge("text", "#7c3aed"), t("aiOn", { language }), t("aiOnText"), toggle(t("aiOn", { language }), general.translate, (v) => { general.translate = v; general.lang = ctx.lang(); redraw(); }, { "data-key": "ai" })),
@@ -149,6 +150,7 @@ export async function openHub(ctx, tab = "people", onDone = null) {
           field(t("aiWhich"), h("select", { class: "pb-select pb-wide", "aria-label": t("aiWhich"), "data-key": "aientity", onchange: (e) => { general.entity = e.target.value; } }, known.map(({ id, name }) => h("option", { value: id, ...(id === general.entity && { selected: true }) }, name)))),
           info(t("aiInfo")), progress(),
         ]),
+      wet.length > 0 && block(t("findTitle"), t("findAllText"), h("div", { class: "pb-actions" }, button(t(wet.length === 1 ? "find" : "findAll"), { iconName: "search", "data-key": "findall", onclick: () => openFind(ctx, wet) }))),
       block("OpenPlantbook", "", line(badge(book.account ? "link" : "offline"), t(book.account ? "bookLinked" : "bookUnlinked"), t("bookWhere"), h("a", { class: "pb-btn", href: "/config/integrations/integration/open_plantbook_panel", target: "_top" }, t("change")))),
     ];
   });

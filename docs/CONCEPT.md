@@ -132,7 +132,7 @@ Die Prüfung überlebt einen Neustart. Im Protokoll steht: von, auf, und durch w
 
 **Danach:** Erinnerung beendet, Mitteilung auf den Telefonen entfernt, Frist im Zeitplan beginnt neu, Eintrag im Protokoll. "Gegossen" derselben Pflanze innert einer Minute zählt einmal, egal ob im Panel, über die Knopf-Entität, die Aufgabenliste oder eine Mitteilung: Der erste Eintrag gilt, und niemand bekommt einen Fehler. Sonst könnte ein einziger Benutzer das Protokoll verdrängen. Nachgetragenes zählt immer, und nach dem Zurücknehmen geht es sofort wieder. Meldet jemand "Gegossen" und der Sensor bleibt 12 Stunden zu trocken, beginnt das Problem von vorn.
 
-**Nachträglich:** `past.py` spielt die gespeicherten Messwerte durch dieselbe Prüfung, 30 Tage einzeln, davor bis ein Jahr als Stundenmittel. Eingetragen wird erst nach Bestätigung, mit dem Beginn des Anstiegs als Zeitpunkt. Was im Protokoll innert 12 Stunden schon steht, kommt nicht nochmals. Ein älterer Eintrag ändert "Zuletzt" und Zeitplan nicht. Das gilt für jede Aufgabe: Eine noch nie erledigte beginnt mit dem Tag des Anlegens und lässt sich davor nachtragen. Ob sie schon erledigt wurde, sagt das Protokoll; reicht es nicht mehr so weit zurück, gilt sie als erledigt.
+**Nachträglich:** `past.py` spielt die gespeicherten Messwerte durch dieselbe Prüfung, 30 Tage einzeln, davor bis ein Jahr als Stundenmittel. Eingetragen wird erst nach Bestätigung, mit dem Beginn des Anstiegs als Zeitpunkt. Die Suche läuft für eine Pflanze oder nacheinander für alle (Wunsch des Nutzers). Was im Protokoll innert 12 Stunden schon steht, kommt nicht nochmals. Ein älterer Eintrag ändert "Zuletzt" und Zeitplan nicht. Das gilt für jede Aufgabe: Eine noch nie erledigte beginnt mit dem Tag des Anlegens und lässt sich davor nachtragen. Ob sie schon erledigt wurde, sagt das Protokoll; reicht es nicht mehr so weit zurück, gilt sie als erledigt.
 
 ### Tage bis zum Giessen
 
@@ -140,10 +140,10 @@ Eine Gerade durch die letzten Werte genügt nicht: Der Tagesgang vieler Sensoren
 
 1. **Aufräumen:** Stürze (Fühler gezogen, Aussetzer) und kurze Buckel (Sonne auf dem Sensor) fallen heraus. Giessen trennt die Abschnitte: ein deutlicher Anstieg, ein kleiner oder langsamer gegenüber der gleichen Zeit am Vortag, oder ein Eintrag im Protokoll.
 2. **Verluste:** Differenz über je 24 Stunden, in denen nur getrocknet wurde.
-3. **Üblich:** eine Gerade je Topf, Verlust nach Feuchte, dazu freies Wasser nach dem Giessen. Neues zählt mehr als Altes (Halbwertszeit 30 Tage), was nicht passt, zählt wenig.
+3. **Üblich:** eine Gerade je Topf, Verlust nach Feuchte, dazu freies Wasser nach dem Giessen. Neues zählt mehr als Altes (Halbwertszeit 30 Tage), was nicht passt, zählt wenig. Trockener, als der Topf je war, gilt der Verlust an der trockensten bekannten Stelle. Die Gerade dort zu verlängern ergab bei einem Topf des Nutzers 17 Tage für 8 %, obwohl er 0,9 % am Tag verlor. Nur das obere Ende des Bereichs rechnet weiter mit der Geraden.
 4. **Zurzeit:** Verhältnis der letzten Tage zum Üblichen, Halbwertszeit 1,5 Tage, bei langsamen Töpfen bis 6. Darin steckt das Wetter. Im Blick nach vorn verliert es sich über zwei Wochen.
 5. **Heute:** nicht der Messwert dieser Minute, sondern der Stand der letzten 24 Stunden. Bei einem langsamen Topf ist ein Prozent sonst Tage.
-6. **Bereich:** so weit, wie der Verlust dieses Topfs früher vom Erwarteten abwich. Die wahre Dauer soll in vier von fünf Fällen darin liegen. Er steht in der Statistik, Kachel und Karte zeigen nur die Zahl.
+6. **Bereich:** so weit, wie der Verlust dieses Topfs früher vom Erwarteten abwich. Die wahre Dauer soll in vier von fünf Fällen darin liegen. Er steht in der Statistik, wenn beide Enden bekannt sind; Kachel und Karte zeigen nur die Zahl. Der angezeigte Verlust pro Tag ist das Mittel bis zum Giessen, damit Abstand, Tage und Verlust zusammenpassen.
 
 Gelernt wird stündlich und zehn Minuten nach jedem Giessen im Protokoll, gerechnet mit jedem neuen Messwert. Keine Zahl gibt es unter 24 Vergleichen oder 2 Punkten Abfall und solange die Feuchte nach dem Giessen noch steigt. Über 30 Tage heisst es nur "über 30 Tage".
 
@@ -151,8 +151,8 @@ Gelernt wird stündlich und zehn Minuten nach jedem Giessen im Protokoll, gerech
 
 | | 0.3.0 | jetzt |
 |---|---|---|
-| nachgestellt: höchstens um die Hälfte daneben (Faktor 1,5) | 64 bis 66 % | 82 bis 84 % |
-| nachgestellt: um Faktor 2 oder mehr daneben | 14 bis 15 % | 3 bis 4 % |
+| nachgestellt: höchstens um die Hälfte daneben (Faktor 1,5) | 64 bis 66 % | 81 % |
+| nachgestellt: um Faktor 2 oder mehr daneben | 14 bis 15 % | 4 % |
 | gemessen, je Trocknung: höchstens Faktor 1,5 daneben | 51 % | 73 % |
 | gemessen, je Trocknung: Faktor 2 oder mehr daneben | 14 % | 14 % |
 | langsame Töpfe: Schwanken der Zahl innert eines Tages | rund 40 % | rund 5 % |

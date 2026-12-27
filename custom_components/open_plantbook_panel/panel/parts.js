@@ -338,7 +338,8 @@ export const limitCard = (ctx, p, k, changed) => {
 const chosenOf = (p) => NAMES.filter((k) => p.sensors[k]);
 
 // Entscheid "Sensoren und Grenzwerte B": zuerst alle Sensoren, darunter getrennt die Grenzwerte
-export function sensorsPart(ctx, choices, p, { withLimits = true, changed } = {}) {
+// find: sucht nach früherem Giessen, erst wenn der Sensor gespeichert ist
+export function sensorsPart(ctx, choices, p, { withLimits = true, changed, find } = {}) {
   const { t } = ctx;
   return slot((redraw) => {
     const done = () => { redraw(); changed?.(); };
@@ -354,18 +355,18 @@ export function sensorsPart(ctx, choices, p, { withLimits = true, changed } = {}
       h("div", { class: "pb-grouphead" }, h("h3", {}, t("battery"), h("span", {}, t("batteryText")))),
       h("div", { class: `pb-sens${p.battery.length ? "" : " pb-none"}` }, h("button", { type: "button", class: "pb-choice", "data-key": "battery", onclick: () => openBattery(ctx, choices, p, done) }, badge(levels.length ? batteryIcon(Math.min(...levels)) : "battery", "#16a34a"),
         h("span", { class: "pb-tx" }, h("b", {}, t("battery")), h("span", { class: "pb-sub" }, p.battery.length ? p.battery.map((id) => `${titleOf(known(choices, id))} ${valueNow(ctx, id, null)}`).join(", ") : t("chooseBattery"))), icon("next"))),
-      withLimits && [h("div", { class: "pb-grouphead" }, h("h3", {}, t("limits"))), chosenOf(p).length ? chosenOf(p).map((k) => limitCard(ctx, p, k, changed)) : info(t("limitsNone")), p.sensors.moisture && detectPart(ctx, p)]];
+      withLimits && [h("div", { class: "pb-grouphead" }, h("h3", {}, t("limits"))), chosenOf(p).length ? chosenOf(p).map((k) => limitCard(ctx, p, k, changed)) : info(t("limitsNone")), p.sensors.moisture && detectPart(ctx, p, find)]];
   });
 }
 export function limitsPart(ctx, p, changed) {
   const book = p.species && Object.keys(p.species.limits).length > 0;
   return chosenOf(p).length ? [h("p", { class: "pb-sub pb-lead" }, book ? ctx.t("limitsBookText", { name: p.species.latin }) : ctx.t("limitsText")), ...chosenOf(p).map((k) => limitCard(ctx, p, k, changed))] : [info(ctx.t("limitsSkip"))];
 }
-function detectPart(ctx, p) {
+function detectPart(ctx, p, find) {
   const { t } = ctx;
   const count = (key, title, min, max, unit) => h("div", { class: "pb-line pb-wrap" }, h("div", { class: "pb-tx" }, title), stepper(t, { label: title, value: p[key], min, max, unit, key, onChange: (v) => { p[key] = v; } }));
   const more = h("div", { hidden: !p.detect }, count("detect_points", t("detectPoints"), 5, 50, t("points")), count("detect_confirm", t("detectConfirm"), 2, 10, t("detectReports")), h("p", { class: "pb-sub pb-lead" }, t("detectCheck")));
-  return h("div", { class: "pb-sens" }, line(badge("can", "#2563eb"), t("detectTitle"), t("detectText"), toggle(t("detectTitle"), p.detect, (v) => { p.detect = v; more.hidden = !v; }, { "data-key": "detect" })), more);
+  return h("div", { class: "pb-sens" }, line(badge("can", "#2563eb"), t("detectTitle"), t("detectText"), toggle(t("detectTitle"), p.detect, (v) => { p.detect = v; more.hidden = !v; }, { "data-key": "detect" })), more, find && h("div", { class: "pb-actions" }, button(t("find"), { iconName: "search", "data-key": "find", onclick: find })));
 }
 
 /* ---------- Anzeige: was auf der Karte steht. show ist der Entwurf ---------- */

@@ -27,8 +27,10 @@ for (const mobile of devices) {
     return (await dialog.locator(".pb-now2 .pb-sub").allTextContents()).slice(1).join(" | ").replace(/\u00a0/g, " ");
   };
   const told = [await estimate(1), await estimate(9, 24), await estimate(0.35), await estimate(0.1), await estimate(0)];
-  check("Bereich der Schätzung", told[0] === "Giessen am ehesten in 6 bis 13 Tagen | Verliert zurzeit 1 % pro Tag" && told[1] === "Verliert zurzeit 9 % pro Tag"
-    && told[2] === "Giessen frühestens in etwa 18 Tagen | Verliert zurzeit 0,4 % pro Tag" && told[3] === "Verliert zurzeit 0,1 % pro Tag" && /^Zurzeit keine Schätzung/.test(told[4]), JSON.stringify(told));
+  check("Bereich der Schätzung", told[0] === "Je nach Wetter 6 bis 13 Tage | Gerechnet mit 1 % Verlust pro Tag" && told[1] === "Gerechnet mit 9 % Verlust pro Tag"
+    && told[2] === "Gerechnet mit 0,4 % Verlust pro Tag" && told[3] === "Gerechnet mit 0,1 % Verlust pro Tag" && /^Zurzeit keine Schätzung/.test(told[4]), JSON.stringify(told));
+  // Ohne das vergrössert Safari am iPhone einzelne Zeilen von sich aus
+  check("Schrift bleibt gleich gross", (await dialog.locator(".pb-now2 .pb-sub").first().evaluate((el) => getComputedStyle(el).webkitTextSizeAdjust)) === "100%");
   check("Mit Bereich ragt nichts hinaus", !(await overflow(frame)), await overflow(frame));
   const mean = dialog.locator(".pb-facts span", { hasText: /^Durchschnitt$/ }).first();
   // Auch mit breiterer Schrift: welche installiert ist, weiss niemand
@@ -36,7 +38,7 @@ for (const mobile of devices) {
   check("Kein Wort bricht in den Kennzahlen um", (await lines()).join() === "1,1", (await lines()).join());
   await page.evaluate(() => { window.__server.older = true; });
   const older = await estimate(1);
-  check("Nach dem Update, vor dem Neustart: Schätzung ohne Bereich", older === "Verliert zurzeit 1 % pro Tag", older);
+  check("Nach dem Update, vor dem Neustart: Schätzung ohne Bereich", older === "Gerechnet mit 1 % Verlust pro Tag", older);
   await page.evaluate(() => { window.__server.older = false; });
   await estimate(1.4, 34);
   await dialog.locator(".pb-now2").screenshot({ path: `${outDir}stats-range-${mobile ? "mobile" : "desktop"}.png` });

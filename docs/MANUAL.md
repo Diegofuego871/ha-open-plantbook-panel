@@ -125,18 +125,19 @@ Then the reminder ends, the message disappears from the phones, the schedule sta
 
 ### Search past watering
 
-In the statistics of a plant under "Watering", the button "Search past watering" applies the same check to the stored readings, up to one year back. You see every find with its time and values, switch off what is wrong and add the rest. Next to it you can add a single watering by hand. Both are for administrators only. A date before the last time only appears in the log and changes neither "last" nor the schedule; the same goes for repotting, pruning and your own tasks.
+The button "Search past watering" applies the same check to the stored readings, up to one year back. For all plants at once it is under the gear > "General", for one plant in its settings under "Sensors" and in its statistics under "Watering". You see every find with its time and values, switch off what is wrong and add the rest. In the statistics, next to it, you can add a single watering by hand. Both are for administrators only. A date before the last time only appears in the log and changes neither "last" nor the schedule; the same goes for repotting, pruning and your own tasks.
 
 - Home Assistant keeps single readings for ten days by default, before that only an hourly mean. Older watering is therefore detected less reliably.
 - If the sensor was in another pot before, those finds do not belong to this plant.
 
 ## Days until watering
 
-Tile, card and statistics show in how many days the soil moisture will probably reach the minimum. The statistics also give the range in which it most likely lies. The calculation uses the readings of the last 60 days:
+Tile, card and statistics show in how many days the soil moisture will probably reach the minimum. The statistics also give the daily loss it is based on and, if it can be narrowed down, the range in which it most likely lies. The calculation uses the readings of the last 60 days:
 
 - How much does this pot lose per day, depending on how moist the soil is? Recent days count more than old ones.
 - Has it been faster or slower than usual in the last days? This is where the weather comes in.
 - Watering does not count as drying, including small amounts and log entries. Neither does a sensor that was pulled out or stood in the sun.
+- If the soil has never been as dry as the minimum, the unknown stretch uses the loss at the driest known level.
 
 The number is based on the level of the last day, so it does not jump with every single percent. Learning happens every hour and shortly after each watering. When the weather turns, the estimate needs a few days to catch up. No weather forecast is used.
 

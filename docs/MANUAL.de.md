@@ -125,18 +125,19 @@ Danach endet die Erinnerung, die Meldung verschwindet von den Telefonen, der Zei
 
 ### Früheres Giessen suchen
 
-In der Statistik einer Pflanze unter "Giessen" sucht der Knopf "Früheres Giessen suchen" mit derselben Prüfung in den gespeicherten Messwerten, höchstens ein Jahr zurück. Du siehst jeden Fund mit Zeitpunkt und Werten, schaltest Falsches aus und trägst den Rest ein. Daneben trägst du mit "Nachtragen" ein einzelnes Giessen von Hand ein. Beides können nur Administratoren. Ein Datum vor der letzten Erledigung steht nur im Protokoll und ändert weder "Zuletzt" noch den Zeitplan, auch bei Umtopfen, Zurückschneiden und eigenen Aufgaben.
+Der Knopf "Früheres Giessen suchen" sucht mit derselben Prüfung in den gespeicherten Messwerten, höchstens ein Jahr zurück. Für alle Pflanzen auf einmal steht er unter Zahnrad > "Allgemein", für eine in ihren Einstellungen unter "Sensoren" und in ihrer Statistik unter "Giessen". Du siehst jeden Fund mit Zeitpunkt und Werten, schaltest Falsches aus und trägst den Rest ein. In der Statistik daneben trägst du mit "Nachtragen" ein einzelnes Giessen von Hand ein. Beides können nur Administratoren. Ein Datum vor der letzten Erledigung steht nur im Protokoll und ändert weder "Zuletzt" noch den Zeitplan, auch bei Umtopfen, Zurückschneiden und eigenen Aufgaben.
 
 - Einzelne Messwerte bewahrt Home Assistant ab Werk zehn Tage auf, davor nur ein Mittel je Stunde. Älteres Giessen wird darum weniger sicher erkannt.
 - Steckte der Sensor früher in einem anderen Topf, gehören diese Funde nicht zu dieser Pflanze.
 
 ## Tage bis zum Giessen
 
-Kachel, Karte und Statistik zeigen, in wie vielen Tagen die Bodenfeuchte voraussichtlich den Mindestwert erreicht. Die Statistik nennt dazu den Bereich, in dem es am ehesten liegt. Gerechnet wird mit den Messwerten der letzten 60 Tage:
+Kachel, Karte und Statistik zeigen, in wie vielen Tagen die Bodenfeuchte voraussichtlich den Mindestwert erreicht. Die Statistik nennt dazu, mit wie viel Verlust pro Tag gerechnet wird, und wenn er sich eingrenzen lässt den Bereich, in dem es am ehesten liegt. Gerechnet wird mit den Messwerten der letzten 60 Tage:
 
 - Wie viel verliert dieser Topf am Tag, je nachdem, wie feucht die Erde ist? Neues zählt mehr als Altes.
 - Geht es in den letzten Tagen schneller oder langsamer als üblich? Darin steckt das Wetter.
 - Giessen gilt nicht als Trocknen, auch kleine Mengen und Einträge im Protokoll. Ebenso wenig ein gezogener Sensor oder Sonne darauf.
+- War die Erde noch nie so trocken wie der Mindestwert, gilt für das unbekannte Stück der Verlust an der trockensten bekannten Stelle.
 
 Die Zahl rechnet mit dem Stand des letzten Tages, darum springt sie nicht mit jedem einzelnen Prozent. Gelernt wird jede Stunde und kurz nach jedem Giessen. Schlägt das Wetter um, braucht die Schätzung einige Tage, bis sie nachkommt. Eine Wettervorhersage fliesst nicht ein.
 

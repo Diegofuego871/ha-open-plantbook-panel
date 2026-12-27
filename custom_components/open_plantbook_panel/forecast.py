@@ -404,25 +404,34 @@ def learn(points: list[Point], now: datetime, watered: Iterable[datetime] = ()) 
     return Model(now, base, slope, centre, floor, factor, free, tau, calm, spread, COARSE * (SHARP if calm is not None else 1), min(item[1] for item in known))
 
 
-def _days(model: Model, level: float, free: float, limit: float, pace: float) -> float | None:
-    """Tage, bis `level` (darin `free` freies Wasser) auf `limit` gefallen ist, wenn der Verlust das `pace`-Fache des Erwarteten ist. None: über LONGEST."""
+def _days(model: Model, level: float, free: float, limit: float, pace: float, slows: bool = False) -> float | None:
+    """
+    Tage, bis `level` (darin `free` freies Wasser) auf `limit` gefallen ist, wenn der Verlust das `pace`-Fache des Erwarteten ist.
+    Trockener, als der Topf je war, verliert er gleich viel wie dort. Nur mit `slows` auch dort immer weniger. None: über LONGEST.
+    """
     if level <= limit:
         return 0.0
     free = min(free, level - limit)
-    bound, hours, keep, lasting = level - free, 0, math.exp(-1 / model.tau), math.log(model.factor)
+    bound, hours, drained, lasting = level - free, 0, math.exp(-1 / model.tau), math.log(model.factor)
     # Stunde um Stunde, solange freies Wasser abläuft: es geht, wie auch das Wetter ist
     while free > 0.05:
         bound -= model.rate(bound + free, model.factor) * pace / 24
-        free *= keep
+        free *= drained
         hours += 1
         if bound + free <= limit:
             return hours / 24
     days, at = hours / 24, bound + free
+    # Die Gerade weiter zu verlängern ergab doppelt so viele Tage, wie der jetzige Verlust erwarten lässt. Bei drei von vier gemessenen Töpfen
+    # wurde trockene Erde gar nicht langsamer
+    driest = min(at, model.lowest)
     while at > limit:
         step = min(0.5, at - limit)
         # Das Wetter der letzten Tage bleibt nicht: je weiter voraus, desto eher gilt wieder das Übliche
         weather = math.exp(lasting * math.exp(-days / PERSIST))
-        if (rate := model.rate(at - step / 2, weather) * pace) <= 0 or (days := days + step / rate) > LONGEST:
+        rate = model.rate(at - step / 2, weather)
+        if not slows and at - step / 2 < driest:
+            rate = max(rate, model.rate(driest, weather))
+        if (rate := rate * pace) <= 0 or (days := days + step / rate) > LONGEST:
             return None
         at -= step
     return days
@@ -431,7 +440,8 @@ def _days(model: Model, level: float, free: float, limit: float, pace: float) ->
 def ahead(model: Model, value: float, limit: float, now: datetime) -> dict[str, float | None] | None:
     """
     {"days", "low", "high", "rate"}: Tage, bis die Feuchte von `value` auf `limit` gefallen ist, der Bereich, in dem es in vier von fünf Fällen
-    liegt, und der Verlust je Tag jetzt. None bei days, low oder high: länger als LONGEST, das wäre geraten. None statt allem: schon fällig.
+    liegt, und der Verlust je Tag im Mittel bis dahin, damit Abstand, Tage und Verlust zusammenpassen. None bei days, low oder high: länger als LONGEST,
+    das wäre geraten. None statt allem: schon fällig.
     """
     if value <= limit:
         return None
@@ -447,8 +457,8 @@ def ahead(model: Model, value: float, limit: float, now: datetime) -> dict[str, 
     spread = model.spread + FAR * min(1.0, max(0.0, model.lowest - limit) / (level - limit))
     days = _days(model, level, free, limit, 1.0)
     low = _days(model, level - model.doubt, free, limit, math.exp(spread))
-    high = _days(model, level + model.doubt, free, limit, math.exp(-spread))
-    return {"days": days, "low": low, "high": high, "rate": model.rate(level, model.factor)}
+    high = _days(model, level + model.doubt, free, limit, math.exp(-spread), slows=True)
+    return {"days": days, "low": low, "high": high, "rate": (value - limit) / days if days else None}
 
 
 def estimate(points: list[Point], now: datetime, value: float, limit: float, watered: Iterable[datetime] = ()) -> dict[str, float | None] | None:
@@ -540,7 +550,7 @@ class Forecast:
     def of(self, plant: dict[str, Any], reading: dict[str, Any] | None) -> dict[str, float | None] | None:
         """
         {"days", "low", "high", "rate"}: Tage bis zum Mindestwert, der Bereich, in dem es in vier von fünf Fällen liegt (None: mehr als LONGEST), und
-        der Verlust je Tag bei der jetzigen Feuchte. None: nicht zu schätzen.
+        der Verlust je Tag im Mittel bis dahin. None: nicht zu schätzen.
         """
         if not reading or reading["value"] is None or reading["value"] <= reading["min"] or not (model := self._models.get(plant["sensors"]["moisture"])):
             return None

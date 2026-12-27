@@ -20,6 +20,7 @@ for (const mobile of devices) {
   const tile = (name) => frame.locator(".pb-tile", { hasText: name });
   check("Titel und fünf Kacheln", (await frame.locator(".pb-title").textContent()) === "Pflanzen" && (await frame.locator(".pb-tile").count()) === 5);
   check("Bereiche in der Reihenfolge von Home Assistant, ohne Bereich zuletzt", (await frame.locator(".pb-frame h2").allTextContents()).join("|") === "Wohnzimmer|Balkon <u>oben</u>|Ohne Bereich", (await frame.locator(".pb-frame h2").allTextContents()).join("|"));
+  check("Kopf: hinzufügen, ordnen, ganz rechts die Einstellungen", (await frame.locator(".pb-headacts button:visible").evaluateAll((all) => all.map((el) => el.dataset.key))).join() === "add,order,hub");
   const fonts = await page.evaluate(() => [...document.querySelector("#panel-frame").contentDocument.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule instanceof CSSFontFaceRule || rule.constructor.name === "CSSFontFaceRule").map((rule) => rule.cssText).join());
   check("Schrift von Home Assistant gilt auch im Rahmen", /Nachbau/.test(fonts) && /127\.0\.0\.1:\d+\/local\/nachbau\.woff2/.test(fonts), fonts);
   check("Namen bleiben Text", (await frame.locator(".pb-tile h3 *, .pb-tile .pb-sub *, h2 *").count()) === 0 && (await tile("Monstera <b>EG</b>").count()) === 1);

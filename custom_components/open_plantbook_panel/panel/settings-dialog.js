@@ -1,6 +1,6 @@
 // Fenster einer Pflanze mit ihren Einstellungen, und der geführte Ablauf für eine neue (Entscheid "Schritt für Schritt").
 const V = new URL(import.meta.url).search;
-const [{ h, button, iconButton, field, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, { openSpecies }, parts, { designBlock, pushPart, recipientsBlock, repeatBlock, rulesBlock }] = await Promise.all(["ui", "metrics", "tiles", "species", "parts", "push"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, button, iconButton, field, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, { openSpecies }, parts, { designBlock, pushPart, recipientsBlock, repeatBlock, rulesBlock }, { openFind }] = await Promise.all(["ui", "metrics", "tiles", "species", "parts", "push", "past"].map((name) => import(`./${name}.js${V}`)));
 const { areaSelect, discard, input, limitsPart, openPicture, ownPart, photoButton, sensorsPart, slot, tasksPart, withPreview } = parts;
 
 // Der Entwurf ohne das, was nicht zur Pflanze gehört
@@ -37,7 +37,7 @@ export async function openSettings(ctx, id, tab = "look") {
   };
   const panes = {
     look: () => withPreview(t("preview"), [identity(ctx, p, paint), h("div", { class: "pb-gap" }), designBlock(ctx, p, view, paint), ownPart(ctx, p.show, paint)], tile.el),
-    sensors: () => sensorsPart(ctx, choices, p, { changed: paint }),
+    sensors: () => sensorsPart(ctx, choices, p, { changed: paint, find: live()?.options.sensors.moisture && (() => openFind(ctx, [live()])) }),
     push: () => {
       const { body, side } = pushPart(ctx, choices, p, () => ({ plant: draftOf(ctx, p), area_id: p.area_id, plant_id: id }), paint);
       return withPreview(t("notePreview"), body, side);

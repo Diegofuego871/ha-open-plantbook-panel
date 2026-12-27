@@ -107,6 +107,28 @@ def test_right_after_watering_the_past_helps() -> None:
     assert until(points) == pytest.approx(math.log(50 / 15) / 0.08, rel=0.3)
 
 
+def test_drier_than_ever_is_not_ever_slower() -> None:
+    """
+    Rückmeldung des Nutzers: 8 % bis zur Grenze, 0,9 % am Tag, aber 17 Tage. Die Erde war noch nie so trocken wie die Grenze, und die verlängerte
+    Gerade liess sie dort fast stehen. Hier: über Tage immer langsamer, gegossen, und seither wieder ein Verlust wie zu Beginn.
+    """
+
+    def seen(day: float) -> float:
+        if day < 4:
+            return 28 - 1.4 * day
+        if day < 5.6:
+            return 22.4 - 0.3 * (day - 4)
+        since = day - 5.95
+        return 22 + 13 * (day - 5.6) / 0.35 if since < 0 else 26.3 - 3.2 * since + 8.7 * math.exp(-since * 8)
+
+    points = [(NOW - timedelta(hours=168 - i), float(round(seen(i / 24)))) for i in range(169)]
+    model = learn(points, NOW)
+    now = model.rate(model.calm, model.factor)
+    found = ahead(model, 23.0, 15.0, NOW)
+    assert found["days"] < (model.calm - 15) / now / 0.75
+    assert found["rate"] == pytest.approx(8 / found["days"]), "Abstand, Tage und Verlust passen zusammen"
+
+
 def test_too_little_is_no_number() -> None:
     assert learn([], NOW) is None
     assert until(pot(1)[0]) is None, "ein Tag"

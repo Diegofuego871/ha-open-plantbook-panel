@@ -26,7 +26,7 @@ class OpenPlantbookPanel extends HTMLElement {
     this._areaSorter = sorter(this._content, (frames) => this._saveAreas(frames));
     const style = document.createElement("style");
     style.textContent = STYLES;
-    this._head = h("header", { class: "pb-head" }, this._menu, this._logo, this._title, h("span", { class: "pb-headacts" }, this._order, this._gear, this._add, this._ready));
+    this._head = h("header", { class: "pb-head" }, this._menu, this._logo, this._title, h("span", { class: "pb-headacts" }, this._add, this._order, this._gear, this._ready));
     this.shadowRoot.append(style, this._head, this._content);
     this._ctx = panelContext({ root: this.shadowRoot, hass: () => this._hass, data: () => this._data });
   }

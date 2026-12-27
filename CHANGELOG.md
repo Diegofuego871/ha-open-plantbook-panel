@@ -7,14 +7,18 @@
 ### Added
 
 - The ring around the picture has three styles: "Level", "Days" and "Arc". Set it for all cards under "Cards" or per plant under "Display".
+- The search for past watering is now also in the settings: for all plants under "General", for one plant under "Sensors".
 
 ### Changed
 
 - The ring now uses the same scale and colour as the bar: full at the maximum, empty at the minimum. Until now it showed the moisture from 0 to 100 %.
 - When a window stays open after saving, the "Save" button turns green and says "Saved".
+- The buttons at the top of the panel are now in the order add, arrange, settings.
 
 ### Fixed
 
+- The days until watering were too many for a pot whose soil has never been as dry as its minimum. Distance, days and daily loss now match, and the statistics no longer show two different numbers of days.
+- On the iPhone, some lines of text changed their size while a window was open.
 - Short names no longer break in the middle of a word on narrow compact cards.
 
 ## [0.4.0] - 2026-12-27

@@ -54,6 +54,7 @@ for (const mobile of devices) {
   // Eigener Grenzwert bleibt beim Wechsel der Art, der übernommene wechselt mit
   await frame.locator(".pb-tile", { hasText: "Geigenfeige" }).locator('[data-key="settings"]').click();
   await dialog.getByRole("tab", { name: "Sensoren" }).click();
+  check("Früheres Giessen lässt sich auch hier suchen", (await dialog.getByRole("button", { name: "Früheres Giessen suchen" }).count()) === 1);
   await dialog.locator('[data-key="limit:moisture:0"]').fill("30");
   await dialog.locator('[data-key="limit:moisture:0"]').blur();
   await dialog.getByRole("tab", { name: "Anzeige" }).click();

@@ -90,8 +90,10 @@ for (const mobile of devices) {
   if (!mobile) {
     // Drei schmale Spalten: ein Name aus einem Wort bricht nicht mitten darin um
     await page.setViewportSize({ width: 1120, height: 900 });
-    const rows = await tile("Geigenfeige").locator("h3").evaluate((el) => Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)));
-    check("Kurzer Name bleibt auf einer Zeile", rows === 1, String(rows));
+    // Auch mit breiterer Schrift: welche installiert ist, weiss niemand
+    const rows = await tile("Geigenfeige").locator("h3").evaluate((el) => ["", ".08em"].map((space) => { el.closest(".pb-tile").style.letterSpacing = space; return Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)); }));
+    check("Kurzer Name bleibt auf einer Zeile", rows.join() === "1,1", rows.join());
+    check("Schmale Spalten: nichts ragt hinaus", !(await overflow(frame)), await overflow(frame));
   }
   check("Nichts Ungespeichertes übrig", (await frame.getByRole("dialog").count()) === 0);
   check("Keine Fehler im Browser", !errors.length, errors.join(" | "));
