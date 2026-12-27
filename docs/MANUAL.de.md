@@ -121,12 +121,15 @@ In der Statistik einer Pflanze unter "Giessen" sucht der Knopf "Früheres Giesse
 
 ## Tage bis zum Giessen
 
-Kachel, Karte und Statistik zeigen, in wie vielen Tagen die Bodenfeuchte voraussichtlich den Mindestwert erreicht. Gerechnet wird mit den Messwerten der letzten 60 Tage:
+Kachel, Karte und Statistik zeigen, in wie vielen Tagen die Bodenfeuchte voraussichtlich den Mindestwert erreicht. Die Statistik nennt dazu den Bereich, in dem es am ehesten liegt. Gerechnet wird mit den Messwerten der letzten 60 Tage:
 
-- Wie viel verliert dieser Topf am Tag, je nachdem, wie feucht die Erde ist?
-- Geht es in den letzten Tagen schneller oder langsamer als üblich? Darin steckt das Wetter. Die neusten Tage zählen am meisten.
+- Wie viel verliert dieser Topf am Tag, je nachdem, wie feucht die Erde ist? Neues zählt mehr als Altes.
+- Geht es in den letzten Tagen schneller oder langsamer als üblich? Darin steckt das Wetter.
+- Giessen gilt nicht als Trocknen, auch kleine Mengen und Einträge im Protokoll. Ebenso wenig ein gezogener Sensor oder Sonne darauf.
 
-Jeder neue Messwert ändert die Zahl sofort, gelernt wird jede Stunde. Schlägt das Wetter um, braucht die Schätzung einige Tage, bis sie ganz nachkommt. Eine Wettervorhersage fliesst nicht ein. Bei einer neuen Pflanze erscheint die Zahl nach etwa zwei bis drei Tagen, sobald die Feuchte deutlich gefallen ist. Bis dahin steht in der Statistik, dass noch Messwerte fehlen.
+Die Zahl rechnet mit dem Stand des letzten Tages, darum springt sie nicht mit jedem einzelnen Prozent. Gelernt wird jede Stunde und kurz nach jedem Giessen. Schlägt das Wetter um, braucht die Schätzung einige Tage, bis sie nachkommt. Eine Wettervorhersage fliesst nicht ein.
+
+Keine Zahl gibt es in den ersten zwei bis drei Tagen einer neuen Pflanze und solange die Feuchte nach dem Giessen noch steigt. Ein breiter Bereich heisst: Dieser Topf trocknet unregelmässig oder ist noch wenig bekannt.
 
 ## Mitteilungen
 

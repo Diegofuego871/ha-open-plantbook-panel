@@ -13,7 +13,7 @@ from unittest.mock import patch
 from homeassistant.util import dt as dt_util
 import pytest
 
-from custom_components.open_plantbook_panel.forecast import days_until, hourly, learn
+from custom_components.open_plantbook_panel.forecast import SOON, Model, ahead, estimate, hourly, learn
 
 from .common import Garden
 
@@ -41,8 +41,26 @@ def pot(days: float, weather: Callable[[float], float] = lambda ago: 1.0, *, sta
     return points, left
 
 
-def estimate(points: list) -> float | None:
-    return None if (table := learn(points, NOW)) is None else days_until(table, points[-1][1], LIMIT)
+def until(points: list, now: datetime = NOW, limit: float = LIMIT, watered: tuple = ()) -> float | None:
+    """Geschätzte Tage. None: keine Zahl, sei es zu wenig bekannt oder mehr als 60 Tage."""
+    found = estimate([(at, value) for at, value in points if at <= now], now, [value for at, value in points if at <= now][-1], limit, watered)
+    return found and found["days"]
+
+
+def soil(
+    hours: int, drink: Callable[[int, float], float] = lambda i, value: 0.0, *, start: float = 45.0, loss: float = 1.0, wobble: float = 1.0,
+    seen: Callable[[int, float], float] = lambda i, value: value,
+) -> tuple[list, float]:
+    """
+    Ein Topf, der am Tag `loss` Punkte verliert. `drink(i, value)`: so viel Wasser kommt in Stunde i dazu. `seen(i, value)`: was der Fühler daraus
+    macht. Der Sensor meldet stündlich ganze Prozente und schwankt mit dem Tag um `wobble`. Liefert die Messwerte und die wahre Feuchte jetzt.
+    """
+    value, points = start, []
+    for i in range(hours + 1):
+        value += drink(i, value)
+        points.append((NOW - timedelta(hours=hours - i), float(round(seen(i, value) + wobble * math.sin(i / 24 * 2 * math.pi)))))
+        value -= loss / 24 if i < hours else 0
+    return points, value
 
 
 def compare(weather: Callable[[float], float], noise: float = 0) -> list[float]:
@@ -51,10 +69,11 @@ def compare(weather: Callable[[float], float], noise: float = 0) -> list[float]:
     for days in range(18, 46):
         points, left = pot(days, weather)
         value = points[-1][1]
-        if left < 2 or value <= LIMIT:
+        # Eben gegossen: solange die Feuchte steigt, gibt es keine Zahl. Das prüft ein eigener Test
+        if left < 2 or value <= LIMIT or value - points[-2][1] >= 5:
             continue
-        table = learn([(at, float(round(seen + chance.gauss(0, noise)))) for at, seen in points], NOW)
-        found.append(days_until(table, value, LIMIT) / left)
+        model = learn([(at, float(round(seen + chance.gauss(0, noise)))) for at, seen in points], NOW)
+        found.append(ahead(model, value, LIMIT, NOW)["days"] / left)
     assert len(found) > 20
     return sorted(found)
 
@@ -77,7 +96,7 @@ def test_the_weather_changed_four_days_ago(factor: float) -> None:
 
 def test_a_new_plant_without_any_watering() -> None:
     points, left = pot(4, start=50)
-    assert estimate(points) == pytest.approx(left, rel=0.35)
+    assert until(points) == pytest.approx(left, rel=0.35)
 
 
 def test_right_after_watering_the_past_helps() -> None:
@@ -85,25 +104,121 @@ def test_right_after_watering_the_past_helps() -> None:
     points, _ = pot(30)
     points = [(at, value) for at, value in points if at <= NOW - timedelta(hours=10)]
     points += [(NOW - timedelta(hours=i), 55.0) for i in range(9, -1, -1)]
-    assert estimate(points) == pytest.approx(math.log(50 / 15) / 0.08, rel=0.3)
+    assert until(points) == pytest.approx(math.log(50 / 15) / 0.08, rel=0.3)
 
 
 def test_too_little_is_no_number() -> None:
     assert learn([], NOW) is None
-    assert estimate(pot(1)[0]) is None, "ein Tag"
+    assert until(pot(1)[0]) is None, "ein Tag"
     assert learn([(NOW - timedelta(hours=i), 40.0) for i in range(200, -1, -1)], NOW) is None, "fällt nicht"
     assert learn([(NOW - timedelta(hours=i), None) for i in range(200, -1, -1)], NOW) is None, "ausgefallen"
 
 
 def test_very_slow_drying_is_no_number_of_days() -> None:
-    assert days_until([0.2] * 101, 50, 20) is None
-    assert days_until([0.0] * 101, 50, 20) is None
-    assert days_until([2.0] * 101, 50, 20) == 15 and days_until([2.0] * 101, 20.5, 20) == 0.25
+    assert ahead(Model(NOW, 0.2), 50, 20, NOW)["days"] is None
+    assert ahead(Model(NOW, 0.0), 50, 20, NOW)["days"] is None
+    assert ahead(Model(NOW, 2.0), 50, 20, NOW)["days"] == 15 and ahead(Model(NOW, 2.0), 20.5, 20, NOW)["days"] == 0.25
+    # Schon fällig ist keine Schätzung mehr
+    assert ahead(Model(NOW, 2.0), 20, 20, NOW) is None
 
 
 def test_a_value_holds_until_the_next_and_not_through_a_failure() -> None:
     points = [(NOW - timedelta(hours=6), 30.0), (NOW - timedelta(hours=3), None), (NOW - timedelta(hours=1), 28.0)]
     assert hourly(points, NOW) == [30, 30, 30, 30, None, 28, 28]
+
+
+def test_small_waterings_are_waterings() -> None:
+    # Alle vier Tage ein Schluck von vier Punkten: weniger als die fünf, die als Giessen gelten. Als Trocknen gezählt, verlöre der Topf fast nichts
+    points, value = soil(40 * 24, lambda i, value: 4.0 if i % 96 == 58 else 0.0, start=32)
+    assert until(points, limit=26) == pytest.approx(value - 26, rel=0.25)
+
+
+def test_water_that_arrives_slowly() -> None:
+    # Das Wasser erreicht den Fühler über 16 Stunden: nie fünf Punkte in vier Stunden, und doch wurde gegossen
+    points, value = soil(45 * 24, lambda i, value: 14 / 16 if i % 192 < 16 else 0.0, start=40, loss=1.75)
+    assert until(points, limit=38) == pytest.approx((value - 38) / 1.75, rel=0.25)
+
+
+def test_a_known_watering_counts() -> None:
+    # Anderthalb Punkte jeden dritten Tag gehen im Tagesgang unter. Wer "Gegossen" drückt, sagt es der Schätzung
+    points, value = soil(40 * 24, lambda i, value: 1.5 if i % 72 == 30 else 0.0, start=50)
+    watered = tuple(NOW - timedelta(hours=40 * 24 - i) for i in range(30, 40 * 24, 72))
+    assert until(points, watered=watered) == pytest.approx(value - LIMIT, rel=0.25)
+
+
+def test_no_number_while_the_soil_still_soaks() -> None:
+    points = pot(24)[0][:-3] + [(NOW - timedelta(hours=2), 34.0), (NOW - timedelta(hours=1), 41.0), (NOW, 47.0)]
+    assert estimate(points, NOW, 47.0, LIMIT) is None, "wohin die Feuchte steigt, weiss noch niemand"
+    # Drei Stunden später steht sie, und es gibt wieder eine Zahl
+    later = NOW + timedelta(hours=3)
+    points += [(NOW + timedelta(hours=i), 47.0) for i in (1, 2, 3)]
+    assert estimate(points, later, 47.0, LIMIT)["days"] == pytest.approx(math.log(42 / 15) / 0.08, rel=0.3)
+
+
+def test_free_water_runs_off_by_itself() -> None:
+    # Ein kleiner Topf: zwölf Punkte Wasser, und nach dem Giessen zeigt der Fühler zwölf Punkte mehr, die in Stunden von selbst ablaufen
+    points, value = soil(
+        50 * 24 + 3, lambda i, value: 12.0 if i and i % 288 == 0 else 0.0, start=42,
+        seen=lambda i, value: value + (12 * math.exp(-(i % 288) / 8) if i >= 288 else 0),
+    )
+    assert until(points, limit=30) == pytest.approx(value - 30, rel=0.1)
+
+
+def test_a_pulled_probe_is_not_drying() -> None:
+    # Vor anderthalb Tagen steckte der Fühler drei Stunden lang nicht in der Erde und meldete 0
+    points, left = pot(24)
+    points = [(at, 0.0 if timedelta(hours=33) <= NOW - at < timedelta(hours=36) else value) for at, value in points]
+    assert until(points) == pytest.approx(left, rel=0.2)
+
+
+def test_sun_on_the_sensor_is_no_watering() -> None:
+    # Jeden Nachmittag scheint die Sonne drei Stunden auf den Sensor: fünf Punkte mehr, die mit dem Schatten wieder verschwinden
+    points, left = pot(24)
+    points = [(at, value + (5 if at.hour in (14, 15, 16) else 0)) for at, value in points]
+    assert until(points) == pytest.approx(left, rel=0.25)
+
+
+def test_a_standstill_is_not_forever() -> None:
+    # Richtig gegossen wird bei 22 %, dazwischen gibt es alle sechs Tage einen Schluck, der über drei Stunden ankommt: Die Feuchte steht tagelang
+    # fast still. Als Trocknen gezählt, käme ein Vielfaches der wahren Dauer heraus
+    points, value = soil(
+        53 * 24, lambda i, value: 16.0 if value <= 22 else 1.0 if i % 144 in (100, 101, 102) and value > 24 else 0.0, start=30, loss=0.8, wobble=0.5
+    )
+    assert until(points) == pytest.approx((value - LIMIT) / 0.8, rel=0.3)
+
+
+def test_the_number_holds_still_within_a_day() -> None:
+    # Ein langsamer Topf: ein Prozent sind zwei Tage. Der Tagesgang des Sensors darf die Zahl nicht um Tage hin und her werfen
+    points, value = soil(58 * 24, lambda i, value: 10.0 if value <= 20.5 else 0.0, start=26, loss=0.5)
+    asks = [NOW - timedelta(hours=3 * n) for n in range(9)]
+    found = [until(points, now) + (now - asks[-1]) / timedelta(days=1) for now in asks]
+    assert max(found) - min(found) < 0.1 * (value - LIMIT) / 0.5
+
+
+def test_more_moisture_is_never_fewer_days() -> None:
+    model = learn(pot(24)[0], NOW)
+    found = [ahead(model, LIMIT + step / 2, LIMIT, NOW)["days"] for step in range(1, 80)]
+    assert found == sorted(found)
+
+
+def test_the_range_holds_the_truth() -> None:
+    # Wechselndes Wetter: die wahre Dauer muss meist zwischen "von" und "bis" liegen, und der Bereich darf nicht beliebig weit sein
+    inside, wide = [], []
+    for length in range(18, 46):
+        points, left = pot(length, lambda ago: 1 + 0.35 * math.sin(ago / 3))
+        if left < 2 or points[-1][1] <= LIMIT or points[-1][1] - points[-2][1] >= 5:
+            continue
+        found = estimate(points, NOW, points[-1][1], LIMIT)
+        assert found["low"] <= found["days"] <= found["high"]
+        inside.append(found["low"] <= left <= found["high"])
+        wide.append(found["high"] / found["low"])
+    assert len(inside) > 20 and sum(inside) >= 0.7 * len(inside) and statistics.median(wide) < 3
+
+
+def test_readings_after_now_do_no_harm() -> None:
+    # Die Uhr des Rechners ging vor, oder der Verlauf wurde einen Augenblick nach `now` gelesen
+    points, left = pot(24)
+    assert hourly([*points, (NOW + timedelta(minutes=5), 80.0)], NOW) == hourly(points, NOW)
 
 
 async def test_the_tile_gets_the_estimate(recorder_mock, garden: Garden) -> None:
@@ -115,11 +230,40 @@ async def test_the_tile_gets_the_estimate(recorder_mock, garden: Garden) -> None
         await garden.hass.async_block_till_done(wait_background_tasks=True)
         first = garden.manager.view(key)["dry"]
         assert 5 < first["days"] < 14 and 1.5 < first["rate"] < 4.5
+        assert set(first) == {"days", "low", "high", "rate"} and first["low"] < first["days"] < first["high"]
         # Ein neuer Wert zählt sofort, ohne neu zu lernen
         await garden.sense("moisture", 25)
         assert garden.manager.view(key)["dry"]["days"] < first["days"] / 2
         await garden.sense("moisture", 18)
         assert garden.manager.view(key)["dry"] is None, "schon fällig"
+
+
+async def test_waterings_from_the_log_reach_the_estimate(recorder_mock, garden: Garden) -> None:
+    now = dt_util.utcnow()
+    points, calls = [(at - NOW + now, value) for at, value in pot(20)[0]], []
+
+    def spy(points: list, now: datetime, watered: list) -> Model | None:
+        calls.append(sorted(watered))
+        return learn(points, now, watered)
+
+    with patch("custom_components.open_plantbook_panel.forecast.load", return_value=points), patch("custom_components.open_plantbook_panel.forecast.learn", side_effect=spy):
+        key = await garden.plant(sensors={"moisture": await garden.sense("moisture", 40)})
+        await garden.hass.async_block_till_done(wait_background_tasks=True)
+        assert calls == [[]]
+        # "Gegossen" gedrückt und ein früheres Giessen nachgetragen: das zählt mit seiner eigenen Zeit
+        earlier = now - timedelta(days=3)
+        garden.manager.tracker.async_done(key, "water")
+        garden.manager.tracker.async_done(key, "water", at=earlier)
+        await garden.hass.async_block_till_done(wait_background_tasks=True)
+        assert len(calls) == 1, "nicht sofort: der Sensor meldet den Anstieg oft erst nach Minuten"
+        await garden.wait(seconds=SOON.total_seconds() + 60)
+        await garden.hass.async_block_till_done(wait_background_tasks=True)
+        assert calls[1:] == [[earlier, now]], "einmal neu gelernt, mit beiden Zeiten"
+        # Zurückgenommen: auch das ändert die Abschnitte
+        garden.manager.tracker.async_undo(key, garden.manager.log.entries(key)[-1]["id"])
+        await garden.wait(seconds=SOON.total_seconds() + 60)
+        await garden.hass.async_block_till_done(wait_background_tasks=True)
+        assert calls[2:] == [[now]]
 
 
 async def test_a_failure_stays_quiet(recorder_mock, garden: Garden, caplog: pytest.LogCaptureFixture) -> None:

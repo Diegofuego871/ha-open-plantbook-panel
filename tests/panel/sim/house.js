@@ -163,7 +163,8 @@ export class House {
   // Geschätzte Tage bis zum Giessen: hier einfach fester Verlust je Tag
   dryOf(id, r) {
     const rate = this.rates?.[id] ?? 3.2;
-    return r && r.value > r.min && rate ? { days: Math.round(((r.value - r.min) / rate) * 10) / 10, rate } : null;
+    const days = (share) => Math.round(((r.value - r.min) / rate) * share * 10) / 10;
+    return r && r.value > r.min && rate ? { days: days(1), low: days(0.7), high: days(1.4) > 60 ? null : days(1.4), rate } : null;
   }
 
   // Wie der Server: übersetzt wird je Art einmal, sobald es eingeschaltet ist

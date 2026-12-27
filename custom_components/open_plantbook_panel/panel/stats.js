@@ -1,7 +1,7 @@
 // Statistik einer Pflanze: Verlauf, Anteil im guten Bereich, tiefster und höchster Wert, Giessen. Öffnet sich beim Antippen einer Pflanze, für alle
 // Benutzer. Jede Grafik baut sich bei jeder Auswahl neu auf (play in chart.js).
 const V = new URL(import.meta.url).search;
-const [{ h, icon, chips, tabs }, { METRICS, NAMES, DAY }, { HOUR, PERIODS, chart, factsOf, gridOf, highest, load, lowest, play, plot, scaleOf, showTip, words }, { lead }, { block, info }] = await Promise.all(
+const [{ h, icon, chips, tabs }, { METRICS, NAMES, DAY }, { HOUR, PERIODS, chart, factsOf, gridOf, highest, load, lowest, play, plot, scaleOf, showTip, words }, { dryRange, lead }, { block, info }] = await Promise.all(
   ["ui", "metrics", "chart", "tiles", "parts"].map((name) => import(`./${name}.js${V}`)));
 
 const WATER = "#2563eb";
@@ -155,7 +155,7 @@ export function statsPane(ctx, { live, state, alive, add }) {
     const r = plant.readings[k];
     if (!r) return undefined;
     const source = ctx.hass().states[r.entity]?.attributes.friendly_name || r.entity;
-    head.replaceChildren(h("div", { class: "pb-now2" }, h("div", {}, h("div", { class: "pb-big" }, ctx.plain(k, r.value), h("small", {}, ` ${ctx.unit(k)}`)), h("div", { class: "pb-sub" }, source), k === "moisture" && r.value > r.min && h("div", { class: "pb-sub" }, plant.dry ? t("dryRate", { value: `${ctx.number(plant.dry.rate, 1)}\u00a0%` }) : t("dryUnknown"))), r.value === null ? h("div", { class: "pb-sub" }, t("no_data")) : lead(ctx, k, r, plant.dry)));
+    head.replaceChildren(h("div", { class: "pb-now2" }, h("div", {}, h("div", { class: "pb-big" }, ctx.plain(k, r.value), h("small", {}, ` ${ctx.unit(k)}`)), h("div", { class: "pb-sub" }, source), k === "moisture" && r.value > r.min && (plant.dry ? [dryRange(ctx, plant.dry), t("dryRate", { value: `${ctx.number(plant.dry.rate, 1)}\u00a0%` })] : [t("dryUnknown")]).filter(Boolean).map((text) => h("div", { class: "pb-sub" }, text))), r.value === null ? h("div", { class: "pb-sub" }, t("no_data")) : lead(ctx, k, r, plant.dry)));
   };
   const draw = async () => {
     const mine = (turn += 1);

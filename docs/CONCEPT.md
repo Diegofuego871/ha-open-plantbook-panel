@@ -134,15 +134,28 @@ Die Prüfung überlebt einen Neustart. Im Protokoll steht: von, auf, und durch w
 
 ### Tage bis zum Giessen
 
-Eine Gerade durch die letzten Werte genügt nicht: Der Tagesgang vieler Sensoren ist grösser als der Verlust eines Tages, nasse Erde trocknet schneller als trockene, und kurz nach dem Giessen gibt es noch keine Gerade. Darum in drei Schritten (`forecast.py`):
+Eine Gerade durch die letzten Werte genügt nicht: Der Tagesgang vieler Sensoren ist grösser als der Verlust eines Tages, viele melden nur ganze Prozente, und kurz nach dem Giessen läuft Wasser von selbst ab. Darum in Schritten (`forecast.py`):
 
-1. **Verluste:** Differenz über je 24 Stunden, ohne Giessen, Ausfall und die ersten 12 Stunden nach dem Giessen.
-2. **Üblich:** Verlust je Tag bei jeder Feuchte, aus 60 Tagen. Unter der tiefsten bekannten Feuchte sinkt er im Verhältnis zur Feuchte.
-3. **Zurzeit:** Verhältnis der letzten Tage zum Üblichen bei gleicher Feuchte, Halbwertszeit anderthalb Tage. Es gilt nach dem Giessen weiter. Fiel die Feuchte kaum, zählt eher das Übliche.
+1. **Aufräumen:** Stürze (Fühler gezogen, Aussetzer) und kurze Buckel (Sonne auf dem Sensor) fallen heraus. Giessen trennt die Abschnitte: ein deutlicher Anstieg, ein kleiner oder langsamer gegenüber der gleichen Zeit am Vortag, oder ein Eintrag im Protokoll.
+2. **Verluste:** Differenz über je 24 Stunden, in denen nur getrocknet wurde.
+3. **Üblich:** eine Gerade je Topf, Verlust nach Feuchte, dazu freies Wasser nach dem Giessen. Neues zählt mehr als Altes (Halbwertszeit 30 Tage), was nicht passt, zählt wenig.
+4. **Zurzeit:** Verhältnis der letzten Tage zum Üblichen, Halbwertszeit 1,5 Tage, bei langsamen Töpfen bis 6. Darin steckt das Wetter. Im Blick nach vorn verliert es sich über zwei Wochen.
+5. **Heute:** nicht der Messwert dieser Minute, sondern der Stand der letzten 24 Stunden. Bei einem langsamen Topf ist ein Prozent sonst Tage.
+6. **Bereich:** so weit, wie der Verlust dieses Topfs früher vom Erwarteten abwich. Die wahre Dauer soll in vier von fünf Fällen darin liegen. Er steht in der Statistik, Kachel und Karte zeigen nur die Zahl.
 
-Gelernt wird stündlich, gerechnet mit jedem neuen Messwert. Unter 24 Vergleichen oder 2 Punkten Abfall gibt es keine Zahl, über 30 Tage nur "über 30 Tage".
+Gelernt wird stündlich und zehn Minuten nach jedem Giessen im Protokoll, gerechnet mit jedem neuen Messwert. Keine Zahl gibt es unter 24 Vergleichen oder 2 Punkten Abfall und solange die Feuchte nach dem Giessen noch steigt. Über 30 Tage heisst es nur "über 30 Tage".
 
-**Geprüft nur an nachgestellten Töpfen:** Bei gleichbleibendem Wetter liegt die Schätzung meist auf 10 % genau, vier Tage nach einem Umschlag auf das 0,5- oder 1,8-Fache rund ein Viertel bis ein Drittel daneben. An echten Töpfen ist sie nicht gemessen. Die Schätzung löst keine Mitteilung aus.
+**Geprüft** gegen das Verfahren von 0.3.0, an nachgestellten Töpfen und an vier gemessenen aus einem Sommer (69 Tage):
+
+| | 0.3.0 | jetzt |
+|---|---|---|
+| nachgestellt: höchstens um die Hälfte daneben (Faktor 1,5) | 64 bis 66 % | 82 bis 84 % |
+| nachgestellt: um Faktor 2 oder mehr daneben | 14 bis 15 % | 3 bis 4 % |
+| gemessen, je Trocknung: höchstens Faktor 1,5 daneben | 51 % | 73 % |
+| gemessen, je Trocknung: Faktor 2 oder mehr daneben | 14 % | 14 % |
+| langsame Töpfe: Schwanken der Zahl innert eines Tages | rund 40 % | rund 5 % |
+
+Grenzen: Vier gemessene Töpfe sind wenig, und langsame Töpfe im Winter sind nur nachgestellt. Ein Topf, der von Woche zu Woche ganz verschieden viel verliert, bleibt schlecht zu schätzen. Die Schätzung löst keine Mitteilung aus.
 
 ### Erinnerungen
 

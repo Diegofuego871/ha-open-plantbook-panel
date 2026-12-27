@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 import logging
 from typing import Any
@@ -44,6 +45,8 @@ class Log:
         self._store: Store[dict[str, list[dict[str, Any]]]] = Store(hass, 1, STORE_LOG)
         self._entries: dict[str, list[dict[str, Any]]] = {}
         self._pruned: datetime | None = None
+        # Nach jedem Giessen, das dazukommt oder wieder verschwindet; die Schätzung der Tage hört hier zu
+        self.on_watered: Callable[[str], None] = lambda key: None
 
     async def async_load(self) -> None:
         for key, items in (await self._store.async_load() or {}).items():
@@ -70,6 +73,8 @@ class Log:
         entry = {"id": uuid4().hex, "at": dt_util.utcnow().isoformat(), "kind": kind, "data": data, "user": user}
         self._entries[key] = [*self.entries(key), entry][-LOG_MAX:]
         self._save()
+        if kind == "watered":
+            self.on_watered(key)
         return entry["id"]
 
     def get(self, key: str, entry_id: str) -> dict[str, Any] | None:
@@ -77,8 +82,11 @@ class Log:
 
     @callback
     def async_drop(self, key: str, entry_id: str) -> None:
+        gone = self.get(key, entry_id)
         self._entries[key] = [item for item in self.entries(key) if item["id"] != entry_id]
         self._save()
+        if gone and gone["kind"] == "watered":
+            self.on_watered(key)
 
     @callback
     def async_forget(self, key: str) -> None:

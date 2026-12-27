@@ -21,6 +21,16 @@ for (const mobile of devices) {
   await page.waitForTimeout(900);
   check("Am Ende steht sie ganz da", (await wide()) === full);
   check("Oben der jetzige Wert und der Abstand", /14\s*%/.test(await dialog.locator(".pb-now2 .pb-big").textContent()) && /unter der Grenze/.test(await dialog.locator(".pb-now2 .pb-far").textContent()));
+  // Die Schätzung mit ihrem Bereich, bei jeder Länge in Worten, die stimmen
+  const estimate = async (rate, value = 29) => {
+    await page.evaluate(([plant, r, v]) => { window.__server.rates = { [plant]: r }; window.__server.set("sensor.topf_1_feuchte", v); }, [id, rate, value]);
+    return (await dialog.locator(".pb-now2 .pb-sub").allTextContents()).slice(1).join(" | ").replace(/\u00a0/g, " ");
+  };
+  const told = [await estimate(1), await estimate(9, 24), await estimate(0.35), await estimate(0.1), await estimate(0)];
+  check("Bereich der Schätzung", told[0] === "Am ehesten in 6 bis 13 Tagen | Verliert zurzeit 1 % pro Tag" && told[1] === "Verliert zurzeit 9 % pro Tag"
+    && told[2] === "Am ehesten frühestens in 18 Tagen | Verliert zurzeit 0,4 % pro Tag" && told[3] === "Verliert zurzeit 0,1 % pro Tag" && /^Zurzeit keine Schätzung/.test(told[4]), JSON.stringify(told));
+  check("Mit Bereich ragt nichts hinaus", !(await overflow(frame)), await overflow(frame));
+  await estimate(3.2, 14);
   await dialog.locator(".pb-donut").scrollIntoViewIfNeeded();
   await page.waitForTimeout(1500);
   const parts = (await dialog.locator(".pb-share b").allTextContents()).map((x) => parseInt(x, 10));

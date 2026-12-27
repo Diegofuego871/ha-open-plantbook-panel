@@ -121,12 +121,15 @@ In the statistics of a plant under "Watering", the button "Search past watering"
 
 ## Days until watering
 
-Tile, card and statistics show in how many days the soil moisture will probably reach the minimum. The calculation uses the readings of the last 60 days:
+Tile, card and statistics show in how many days the soil moisture will probably reach the minimum. The statistics also give the range in which it most likely lies. The calculation uses the readings of the last 60 days:
 
-- How much does this pot lose per day, depending on how moist the soil is?
-- Has it been faster or slower than usual in the last days? This is where the weather comes in. The latest days count most.
+- How much does this pot lose per day, depending on how moist the soil is? Recent days count more than old ones.
+- Has it been faster or slower than usual in the last days? This is where the weather comes in.
+- Watering does not count as drying, including small amounts and log entries. Neither does a sensor that was pulled out or stood in the sun.
 
-Every new reading changes the number at once, learning happens every hour. When the weather turns, the estimate needs a few days to catch up fully. No weather forecast is used. For a new plant the number appears after about two to three days, once the moisture has fallen clearly. Until then the statistics say that readings are still missing.
+The number is based on the level of the last day, so it does not jump with every single percent. Learning happens every hour and shortly after each watering. When the weather turns, the estimate needs a few days to catch up. No weather forecast is used.
+
+There is no number during the first two to three days of a new plant and while the moisture is still rising after watering. A wide range means: this pot dries irregularly or is not well known yet.
 
 ## Notifications
 

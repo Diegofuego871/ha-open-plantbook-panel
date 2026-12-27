@@ -1,63 +1,169 @@
 """
 Schätzt, in wie vielen Tagen die Erde den Mindestwert erreicht. Reine Rechnung am Anfang, der Umgang mit Home Assistant am Ende.
 
-1. Verluste: um wie viel fiel die Feuchte jeweils in 24 Stunden? Über einen ganzen Tag hinweg heben sich Tag und Nacht auf, viele Sensoren
+1. Stunden: ein Wert je Stunde. Stürze (Fühler gezogen, Aussetzer) fallen heraus.
+2. Abschnitte zwischen zwei Giessen. Giessen ist ein Anstieg um 5 Punkte in 4 Stunden, der bleibt (sonst war es Sonne auf dem Sensor), ein
+   kleinerer oder langsamerer Anstieg, der grösser ist als zur gleichen Zeit am Vortag, oder ein Eintrag im Protokoll.
+3. Verluste: um wie viel fiel die Feuchte jeweils in 24 Stunden? Über einen ganzen Tag hinweg heben sich Tag und Nacht auf, viele Sensoren
    schwanken mit der Temperatur um mehr, als ein Topf an einem Tag verliert.
-2. Üblich: wie viel verliert dieser Topf bei welcher Feuchte? Nasse Erde trocknet schneller als fast trockene.
-3. Zurzeit: das Verhältnis der letzten Tage zum Üblichen bei gleicher Feuchte. Darin steckt das Wetter, und es gilt nach dem Giessen weiter.
+4. Üblich: eine Gerade je Topf, Verlust = Grundwert + Steigung * Feuchte, dazu freies Wasser, das in den Stunden nach dem Giessen von selbst
+   abläuft. Neues zählt mehr als Altes, was nicht passt, zählt wenig.
+5. Zurzeit: das Verhältnis der letzten Tage zum Üblichen. Darin steckt das Wetter. Es gilt nach dem Giessen weiter und verliert sich über Wochen.
+6. Heute: nicht der Messwert dieser Minute, sondern der Stand der letzten 24 Stunden, auf jetzt gerechnet. Bei einem langsamen Topf sind ein
+   Prozent sonst Tage.
+7. Bereich: so weit der Verlust dieses Topfs früher vom Erwarteten abwich, so weit reicht "von" bis "bis".
 
-Zu wenig Werte ergeben keine Zahl statt einer geratenen.
+Zu wenig Werte ergeben keine Zahl statt einer geratenen, und solange die Feuchte nach dem Giessen noch steigt, ebenfalls.
 """
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import logging
 import math
+import statistics
 from typing import Any
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from .judge import SOAK_SMALL, SOAK_WINDOW
-from .past import Point, load
+from .log import Log
+from .past import SAME as SAME_WATERING, Point, load
 from .settings import Settings
+from .state import parse
 
 _LOGGER = logging.getLogger(__name__)
 
 SPAN = timedelta(days=60)
 EVERY = timedelta(hours=1)
-# Stunden nach dem Giessen, in denen Wasser nur abläuft und sich verteilt
-SETTLE = 12
-# So weit zurück gilt ein Anstieg als Giessen, in Stunden
-RISE = SOAK_WINDOW // timedelta(hours=1)
-# So viele Stunden darf ein Wert fehlen, bevor der Abschnitt endet
-HOLE = 12
-# Halbwertszeit des Einflusses, in Tagen: nach anderthalb Tagen zählt ein Wert noch halb
-RECENT = 1.5
-# Umkreis in Prozentpunkten, in dem ein früherer Verlust als "gleiche Feuchte" zählt. Grösser läge die Schätzung nahe am Mindestwert zu tief
-NEAR = 4.0
+HOUR = timedelta(hours=1)
+# So lange nach einem Eintrag "gegossen" wird neu gelernt: der Sensor meldet den Anstieg oft erst nach Minuten
+SOON = timedelta(minutes=10)
+LONGEST = 60
 # Darunter lässt sich über den Verlust nichts sagen: ein Tag voller Vergleiche und zwei Punkte Abfall
 ENOUGH_HOURS, ENOUGH_LOSS = 24, 2.0
 # Ungenauigkeit eines Sensors mit ganzen Prozenten
 COARSE = 0.5
-LONGEST = 60
 
-type Loss = tuple[float, float, float]
+# ----- Abschnitte -----
+# So weit zurück gilt ein Anstieg als Giessen, in Stunden
+RISE = SOAK_WINDOW // HOUR
+# So viele Stunden darf ein Wert fehlen, bevor der Abschnitt endet
+HOLE = 12
+# So nahe beieinander ist es dasselbe Giessen, in Stunden
+SAME = SAME_WATERING // HOUR
+# So lange nach dem Beginn des Giessens kann der höchste Stand noch kommen, in Stunden: Wasser, das langsam zum Fühler sickert
+PEAK = 18
+# Stunden nach dem höchsten Stand, die nicht als Trocknen zählen: was dann abläuft, lässt sich von der Gerade des freien Wassers noch nicht trennen
+SKIP = 4
+# Sturz: so viele Punkte in einer Stunde verliert kein Topf. Kehrt der Wert innert BACK Stunden bis auf BACK_SHARE des Sturzes (oder 2 Punkte)
+# zurück, war es ein Aussetzer; 30 Stunden decken einen Fühler, der über Nacht neben dem Topf lag
+DROP, BACK, BACK_SHARE = 5.0, 30, 0.3
+# Buckel: ein Anstieg, von dem nach so vielen Stunden höchstens dieser Teil bleibt, war kein Giessen. Sonne steht selten länger auf einem Sensor
+BUMP, BUMP_SHARE = 6, 0.3
+# Ein Schluck: über GAP Stunden so viele Punkte mehr als am Vortag, davon mindestens TINY_RISE als wirklicher Anstieg (sonst trocknete es nur
+# langsamer als gestern), und mindestens NOISY mal so viel, wie der Sensor von Stunde zu Stunde springt. Unter 2 Punkten ist es der Tagesgang
+TINY, TINY_RISE, GAP, NOISY = 2.0, 0.75, 6, 3.5
+# Ein Verlust in 24 Stunden unter minus so vielen Punkten ist kein Trocknen: dazwischen kam Wasser, das niemand bemerkt hat
+RISEN = 1.5
+
+# ----- Üblich und zurzeit -----
+# Halbwertszeiten in Tagen. AGE: so schnell veraltet das Übliche, derselbe Topf verliert im Sommer anders als im Winter. TYPICAL: daraus der
+# Verlust, an dem FLOOR misst. RECENT bis SLOW: so weit zurück reicht "zurzeit". Länger bei langsamen Töpfen, bis in dieser Zeit WORTH Punkte
+# verloren gehen: sonst entscheiden die ganzen Prozente des Sensors
+AGE, TYPICAL, RECENT, SLOW, WORTH = 30.0, 14.0, 1.5, 6.0, 3.0
+# Die letzten Tage fehlen im Üblichen, wenn davor genug bleibt: sonst vergliche sich das Wetter mit sich selbst
+LEAVE = 4.0
+# So schnell läuft freies Wasser ab: mögliche Zeiten in Stunden, die passendste gilt
+TAUS = (4.0, 8.0, 16.0, 32.0)
+# Die Steigung der Geraden neigt zu "der Verlust wächst mit der Feuchte, von null an", so stark, als lägen die Messwerte PRIOR Punkte auseinander.
+# Wenige Tage oder ein Topf, der immer bei derselben Feuchte gegossen wird, sagen über die Steigung nichts
+PRIOR = 3.0
+# Ab so vielen Streuungen zählt ein Vergleich weniger: ein unbemerktes Giessen, ein verschobener Fühler
+CLIP = 2.5
+# Die Gerade gilt nur, wo der Topf schon war, und kann über dem Mindestwert null erreichen. Mindestens dieser Teil des Verlusts der letzten
+# Wochen bleibt: sonst käme "über 60 Tage" heraus. Mehr wäre zu viel bei Töpfen, die unten wirklich kaum noch verlieren
+FLOOR = 0.3
+# Nach so vielen Tagen ist vom Wetter der letzten Tage noch gut ein Drittel übrig, danach gilt wieder das Übliche. An gemessenen Töpfen hielt
+# kein Wetter über Wochen; 14 Tage lassen die Schätzung einer Änderung noch folgen
+PERSIST = 14.0
+
+# ----- Heute -----
+# Beruhigen: aus mindestens so vielen Stunden des letzten Tages, sonst hebt sich der Tagesgang nicht auf. Bis WOBBLE Punkte neben dem
+# Erwarteten ist ein Messwert Tagesgang und Rundung, ab dem Doppelten ist etwas geschehen und er zählt selbst
+CALM, WOBBLE = 20, 3.0
+# Liegt der beruhigte Stand unter dem Mindestwert und der Messwert darüber, bleibt dieser Teil des Abstands: fällig ist erst, was der Sensor zeigt
+ABOVE = 0.5
+
+# ----- Bereich -----
+# Der Verlust über je BLOCK Stunden wich früher um ein Verhältnis vom Erwarteten ab; dessen Logarithmus, höchstens EDGE, streut um s. Bis zum
+# 10. und 90. Perzentil der Tage sind es dann NARROW + WIDER * s, höchstens WIDEST: an nachgestellten und gemessenen Töpfen so bestimmt, dass
+# vier von fünf wahren Dauern im Bereich liegen. SPREAD gilt, solange es keine drei solchen Stücke gibt
+BLOCK, EDGE, NARROW, WIDER, WIDEST, SPREAD = 96, 1.6, 0.05, 1.3, 0.55, 0.45
+# Unter KNOWN Vergleichen ist der Topf noch wenig bekannt: der Bereich wächst um bis zu THIN
+KNOWN, THIN = 600, 0.3
+# Beruhigt ist die Feuchte um diesen Teil von COARSE unsicher, sonst um das Ganze
+SHARP = 0.5
+# Führt der ganze Weg durch Feuchte, bei der der Topf noch nie war, wächst der Bereich um so viel, anteilig bei einem Teil des Wegs
+FAR = 0.12
+
+
+@dataclass(slots=True)
+class Part:
+    """Stunden zwischen zwei Giessen. `wet`: beginnt mit einem Giessen, `low`: Feuchte davor, `peak`: Stunde des höchsten Stands, `jump`: Anstieg."""
+
+    wet: bool
+    low: float
+    at: list[int] = field(default_factory=list)
+    values: list[float] = field(default_factory=list)
+    peak: int = 0
+    jump: float = 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class Model:
+    """
+    Was über einen Topf gelernt wurde. Üblicher Verlust je Tag bei Feuchte m: base + slope * (m - centre), mal `factor` für das Wetter der letzten
+    Tage, mindestens `floor`. Dazu `free` Punkte freies Wasser vom letzten Giessen, das mit der Zeit `tau` (Stunden) von selbst abläuft.
+    """
+
+    at: datetime
+    base: float
+    slope: float = 0.0
+    centre: float = 0.0
+    floor: float = 0.0
+    factor: float = 1.0
+    free: float = 0.0
+    tau: float = TAUS[0]
+    # Feuchte ohne Tagesgang und Rundung zum Zeitpunkt `at`. None: nicht zu beruhigen, etwa kurz nach dem Giessen
+    calm: float | None = None
+    # Unsicherheit: beim Verlust als Logarithmus des Verhältnisses bis zum 10. und 90. Perzentil, bei der Feuchte in Punkten
+    spread: float = SPREAD
+    doubt: float = COARSE
+    # So trocken war die Erde beim Lernen schon: darunter ist die Gerade nur verlängert
+    lowest: float = 0.0
+
+    def rate(self, level: float, weather: float) -> float:
+        """Verlust je Tag bei diesem Wetter. Nie weniger als `floor`: die Gerade gilt nur, wo der Topf schon war."""
+        return max(self.floor, (self.base + self.slope * (level - self.centre)) * weather)
 
 
 def hourly(points: list[Point], now: datetime) -> list[float | None]:
     """Ein Wert je Stunde, der letzte ist die laufende. Ein Wert gilt, bis der nächste kommt: manche Sensoren melden nur Änderungen."""
+    points = [(at, value) for at, value in points if at <= now]
     if not points:
         return []
-    count = int((now - points[0][0]) / timedelta(hours=1)) + 1
+    count = int((now - points[0][0]) / HOUR) + 1
     sums: list[list[float]] = [[] for _ in range(count)]
     out = [False] * count
     for at, value in points:
-        i = count - 1 - int((now - at) / timedelta(hours=1))
+        i = count - 1 - int((now - at) / HOUR)
         if value is None:
             out[i] = True
         else:
@@ -71,91 +177,320 @@ def hourly(points: list[Point], now: datetime) -> list[float | None]:
     return found
 
 
-def losses(hours: list[float | None]) -> list[Loss]:
-    """(Tage her, Feuchte dazwischen, Verlust in 24 Stunden) für jede Stunde, vor der 24 Stunden lang nur getrocknet wurde."""
-    parts: list[list[tuple[int, float]]] = [[]]
-    for i, value in enumerate(hours):
+def steady(hours: list[float | None]) -> tuple[list[float | None], set[int]]:
+    """
+    Ohne Stürze. Kein Topf verliert in einer Stunde fünf Punkte: der Fühler wurde gezogen oder hatte einen Aussetzer. Kommt der alte Stand zurück,
+    fehlen diese Stunden wie bei einem Ausfall. Bleibt es dabei (umgesteckt), beginnt dort ein neuer Abschnitt: die zweite Rückgabe.
+    """
+    found, shifts, last = list(hours), set(), None
+    for i, value in enumerate(found):
         if value is None:
             continue
-        # Giessen steigt innert Stunden an. Verglichen mit dem Tiefstwert von gestern sähe auch der Tagesgang eines Sensors so aus
-        if parts[-1] and (i - parts[-1][-1][0] > HOLE or value - min(before for _, before in parts[-1][-RISE:]) >= SOAK_SMALL):
-            parts.append([])
-        parts[-1].append((i, value))
-    found = []
-    for n, part in enumerate(parts):
-        part = part[SETTLE:] if n else part
-        # Mittel über fünf Stunden: ein Sensor mit ganzen Prozenten springt sonst
-        smooth = {part[j][0]: sum(value for _, value in part[max(0, j - 2) : j + 3]) / len(part[max(0, j - 2) : j + 3]) for j in range(len(part))}
-        found += [((len(hours) - 1 - i) / 24, (smooth[i - 24] + value) / 2, smooth[i - 24] - value) for i, value in smooth.items() if i - 24 in smooth]
+        if last is not None and i - last <= 2 and (before := found[last]) - value >= DROP:
+            # Kurz nach dem Giessen läuft Wasser ab, das ist kein Sturz
+            if before - min(x for x in found[max(0, last - HOLE) : last + 1] if x is not None) < SOAK_SMALL:
+                enough = before - max(2.0, BACK_SHARE * (before - value))
+                back = next((j for j in range(i + 1, min(len(found), i + BACK + 1)) if (x := found[j]) is not None and x >= enough), None)
+                if back is None:
+                    shifts.add(i)
+                else:
+                    found[i:back] = [None] * (back - i)
+                    continue
+        last = i
+    return found, shifts
+
+
+def split(hours: list[float | None], shifts: set[int], marks: list[int]) -> list[Part]:
+    """Abschnitte zwischen zwei Giessen. `marks`: Stunden, in denen laut Protokoll gegossen wurde, aufsteigend."""
+    parts, skip, marks = [Part(False, 0.0)], -1, list(marks)
+    for i, value in enumerate(hours):
+        if value is None or i < skip:
+            continue
+        part, told = parts[-1], False
+        while marks and marks[0] <= i:
+            # Vor dem ersten Messwert eingetragen: dazu gibt es keinen Abschnitt
+            told = marks.pop(0) >= 0 or told
+        if part.at:
+            # Ein einzelner tiefer Wert ist ein Ausreisser: verglichen wird mit dem zweittiefsten
+            low = sorted(part.values[-RISE:])[:2][-1]
+            if i - part.at[-1] > HOLE or i in shifts:
+                parts.append(Part(False, value))
+            elif value - low >= SOAK_SMALL:
+                # Giessen steigt innert Stunden an und bleibt. Was nach wenigen Stunden wieder weg ist, war Sonne auf dem Sensor oder ein Ausreisser
+                top, over = value, None
+                for j in range(i + 1, min(len(hours), i + BUMP + 1)):
+                    if (later := hours[j]) is None:
+                        continue
+                    if later - low <= BUMP_SHARE * (top - low):
+                        over = j
+                        break
+                    top = max(top, later)
+                if over is not None:
+                    skip = over
+                    continue
+                parts.append(Part(True, low))
+            elif told and not (part.wet and i - part.at[0] <= SAME):
+                # Von Hand eingetragen und am Sensor kaum zu sehen: ein Schluck
+                parts.append(Part(True, low))
+        parts[-1].at.append(i)
+        parts[-1].values.append(value)
+    # Wie stark der Sensor von Stunde zu Stunde springt. Was beim einen ein Schluck Wasser ist, ist beim andern Rauschen
+    steps = [min(9.0, (b - a) ** 2) for a, b in zip(hours, hours[1:]) if a is not None and b is not None]
+    tiny = max(TINY, NOISY * math.sqrt(sum(steps) / len(steps) / 2)) if steps else TINY
+    found: list[Part] = []
+    for part in parts:
+        found += sips(part, tiny) if part.at else [part]
+    for part in found:
+        if part.wet:
+            head = part.values[: PEAK + 1]
+            part.peak, part.jump = part.at[head.index(max(head))], max(0.0, max(head) - part.low)
     return found
 
 
-def learn(points: list[Point], now: datetime) -> list[float] | None:
-    """Verlust je Tag bei 0, 1, … 100 % Feuchte, so wie er zurzeit zu erwarten ist. None: zu wenig Werte."""
-    known = losses(hourly(points, now))
-    if len(known) < ENOUGH_HOURS or sum(loss for _, _, loss in known) / 24 < ENOUGH_LOSS:
+def sips(part: Part, tiny: float) -> list[Part]:
+    """
+    Trennt einen Abschnitt bei kleinen und langsamen Anstiegen. Gegen den Tagesgang eines Sensors ist ein Schluck Wasser klein. Deshalb zählt
+    nicht der Anstieg allein, sondern um wie viel er grösser ist als zur gleichen Zeit am Vortag.
+    """
+    by = dict(zip(part.at, part.values, strict=True))
+    cuts, wait, end = [], part.at[0] + 24 + GAP + 2, part.at[-1]
+    for i in part.at:
+        if i < wait or i == end:
+            continue
+        try:
+            late = [j for j in (i, i + 1, i + 2) if j <= end]
+            rise = sum(by[j] for j in late) / len(late) - (by[i - GAP] + by[i - GAP - 1] + by[i - GAP - 2]) / 3
+            if rise < TINY_RISE * tiny:
+                continue
+            usual = sum(by[j - 24] for j in late) / len(late) - (by[i - GAP - 24] + by[i - GAP - 25] + by[i - GAP - 26]) / 3
+        except KeyError:
+            continue
+        if rise - usual >= tiny:
+            # Begonnen hat es beim tiefsten Stand kurz davor
+            low, start = min((by[j], -j) for j in range(i - GAP, i + 1) if j in by)
+            cuts.append((-start, low))
+            wait = i + SAME
+    found, first, wet, base = [], 0, part.wet, part.low
+    for start, low in [*cuts, (end + 1, 0.0)]:
+        n = next((n for n, i in enumerate(part.at) if i >= start), len(part.at))
+        found.append(Part(wet, base, part.at[first:n], part.values[first:n]))
+        first, wet, base = n, True, low
+    return found
+
+
+type Loss = tuple[float, float, float, float, float]
+
+
+def losses(parts: list[Part], count: int) -> list[Loss]:
+    """
+    (Tage her, Feuchte dazwischen, Verlust in 24 Stunden, Stunden seit dem höchsten Stand am Anfang der 24 Stunden oder -1, Anstieg jenes Giessens)
+    für jede Stunde, vor der 24 Stunden lang nur getrocknet wurde.
+    """
+    found = []
+    for part in parts:
+        first = next((n for n, i in enumerate(part.at) if i >= part.peak + SKIP), len(part.at)) if part.wet else 0
+        at, values = part.at[first:], part.values[first:]
+        # Mittel über fünf Stunden: ein Sensor mit ganzen Prozenten springt sonst
+        smooth = {at[j]: sum(window := values[max(0, j - 2) : j + 3]) / len(window) for j in range(len(at))}
+        for i, value in smooth.items():
+            if (before := smooth.get(i - 24)) is not None and before - value > -RISEN:
+                found.append(((count - 1 - i) / 24, (before + value) / 2, before - value, float(i - 24 - part.peak) if part.wet else -1.0, part.jump))
+    return found
+
+
+def _left(since: float, tau: float) -> float:
+    """Anteil des freien Wassers, der in den 24 Stunden ab `since` Stunden nach dem höchsten Stand abläuft."""
+    return 0.0 if since < 0 else math.exp(-since / tau) - math.exp(-(since + 24) / tau)
+
+
+def fit(known: list[Loss], weights: list[float]) -> tuple[float, float, float, float, float, float]:
+    """
+    Verlust in 24 Stunden = base + slope * (Feuchte - centre) + share * Anstieg * _left(seit dem Giessen, tau). Kleinste Quadrate, in einer zweiten
+    Runde zählt weniger, was nicht passt. Liefert (base, slope, centre, share, tau, Streuung in Punkten).
+    """
+    total = sum(weights)
+    centre = sum(w * item[1] for w, item in zip(weights, known, strict=True)) / total
+    mean = sum(w * item[2] for w, item in zip(weights, known, strict=True)) / total
+    levels, target = [item[1] - centre for item in known], [item[2] for item in known]
+    # Wenige Tage decken kaum Feuchte ab. Dann gilt eher, was für die meisten Töpfe stimmt: der Verlust wächst mit der Feuchte, von null an
+    lean, pull = (max(0.0, mean) / centre if centre > 0 else 0.0), PRIOR**2
+    found: list[tuple[float, tuple[float, float, float, float, float, float]]] = []
+    for tau in TAUS:
+        free = [item[4] * _left(item[3], tau) for item in known]
+        if found and not any(free):
+            break
+        w, base, slope, share, scale, rest = weights, mean, 0.0, 0.0, 0.1, [0.0]
+        for _ in range(2):
+            s = sx = sf = sxx = sxf = sff = sy = sxy = sfy = 0.0
+            for wi, x, f, y in zip(w, levels, free, target, strict=True):
+                wx, wf = wi * x, wi * f
+                s, sx, sf, sy = s + wi, sx + wx, sf + wf, sy + wi * y
+                sxx, sxf, sff, sxy, sfy = sxx + wx * x, sxf + wx * f, sff + wf * f, sxy + wx * y, sfy + wf * y
+            sxx, sxy = sxx + pull * s, sxy + pull * s * lean
+            # Drei Unbekannte, nach Cramer. Giessen hält kein Wasser zurück, und mehr freies Wasser als den ganzen Anstieg gibt es nicht
+            det = s * (sxx * sff - sxf * sxf) - sx * (sx * sff - sxf * sf) + sf * (sx * sxf - sxx * sf)
+            solvable = sff > 1e-9 and abs(det) > 1e-9 * s * sxx * sff
+            share = (s * (sxx * sfy - sxf * sxy) - sx * (sx * sfy - sxf * sy) + sy * (sx * sxf - sxx * sf)) / det if solvable else 0.0
+            share = min(1.0, max(0.0, share))
+            # Mit festem Anteil bleiben zwei Unbekannte. Die Steigung darf negativ sein: manche Fühler zeigen trockene Erde gestaucht an
+            slope = (s * (sxy - share * sxf) - sx * (sy - share * sf)) / (s * sxx - sx * sx)
+            base = (sy - share * sf - slope * sx) / s
+            rest = [abs(y - base - slope * x - share * f) for x, f, y in zip(levels, free, target, strict=True)]
+            scale = 1.48 * statistics.median(rest) + 0.1
+            edge = CLIP * scale
+            w = [wi if r <= edge else wi * edge / r for wi, r in zip(weights, rest, strict=True)]
+        found.append((sum(wi * min(r, CLIP * scale) ** 2 for wi, r in zip(weights, rest, strict=True)), (base, slope, centre, share, tau, scale)))
+    return min(found, key=lambda item: item[0])[1]
+
+
+def scatter(known: list[Loss], expected: list[float]) -> float | None:
+    """Wie weit der Verlust über je vier Tage früher neben dem Erwarteten lag, als Logarithmus des Verhältnisses. None: zu wenige solche Stücke."""
+    found, lost, due, size, last = [], 0.0, 0.0, 0, 0.0
+    for item, usual in [*zip(known, expected, strict=True), (None, 0.0)]:
+        if size and (item is None or abs(last - item[0]) > 1.5 / 24 or size >= BLOCK):
+            if size >= BLOCK // 2 and due > 0:
+                found.append(min(EDGE, max(-EDGE, math.log(max(lost / due, 1e-3)))))
+            lost, due, size = 0.0, 0.0, 0
+        if item is not None:
+            lost, due, size, last = lost + item[2], due + usual, size + 1, item[0]
+    return math.sqrt(sum(ratio * ratio for ratio in found) / len(found)) if len(found) >= 3 else None
+
+
+def learn(points: list[Point], now: datetime, watered: Iterable[datetime] = ()) -> Model | None:
+    """
+    Was sich aus dem Verlauf über den Topf sagen lässt. `points` wie von past.load, `watered`: Giesszeiten aus dem Protokoll.
+    None: zu wenig Werte, oder die Feuchte steigt gerade.
+    """
+    hours, shifts = steady(hourly(points, now))
+    count = len(hours)
+    parts = split(hours, shifts, sorted(count - 1 - int((now - at) / HOUR) for at in watered if at <= now))
+    known = losses(parts, count)
+    if len(known) < ENOUGH_HOURS or sum(item[2] for item in known) / 24 < ENOUGH_LOSS:
         return None
-
-    lowest = min(at for _, at, _ in known)
-
-    def usual(level: float) -> float:
-        # Fern von allem Bekannten gilt das Nächstliegende: der kleinste Abstand wird abgezogen, damit nie alle Gewichte verschwinden
-        gap = min(abs(at - level) for _, at, _ in known)
-        weights = [math.exp(-(((abs(at - level) - gap) / NEAR) ** 2)) for _, at, _ in known]
-        # So trocken war es noch nie, etwa bei einer neuen Pflanze: Je weniger Wasser in der Erde ist, desto langsamer geht es weg
-        drier = min(1.0, level / lowest) if lowest > 0 else 1.0
-        return drier * sum(w * loss for w, (_, _, loss) in zip(weights, known, strict=True)) / sum(weights)
-
-    table = [max(0.0, usual(level)) for level in range(101)]
-    weights = [0.5 ** (ago / RECENT) for ago, _, _ in known]
-    expected = sum(w * table[round(min(100.0, max(0.0, level)))] for w, (_, level, _) in zip(weights, known, strict=True))
-    measured = sum(w * loss for w, (_, _, loss) in zip(weights, known, strict=True))
-    if expected <= 0:
+    last = parts[-1]
+    if last.wet and last.peak == count - 1:
+        # Die laufende Stunde ist die bisher höchste seit dem Giessen: wohin die Feuchte noch steigt, weiss niemand
         return None
+    # Das Übliche ohne die letzten Tage, wenn dann genug bleibt
+    old = [item for item in known if item[0] > LEAVE]
+    usual = old if len(old) >= 5 * ENOUGH_HOURS and sum(item[2] for item in old) / 24 >= ENOUGH_LOSS else known
+    aged = [0.5 ** (item[0] / AGE) for item in usual]
+    base, slope, centre, share, tau, scale = fit(usual, aged)
+    fresh = [0.5 ** (item[0] / TYPICAL) for item in known]
+    typical = max(0.05, sum(w * item[2] for w, item in zip(fresh, known, strict=True)) / sum(fresh))
+    floor = FLOOR * typical
+
+    def expect(item: Loss) -> float:
+        return max(floor, base + slope * (item[1] - centre)) + share * item[4] * _left(item[3], tau)
+
+    # Zurzeit. Ein langsamer Topf braucht mehr Tage, bis sein Verlust grösser ist als die Stufen des Sensors
+    half = min(SLOW, max(RECENT, WORTH / typical / 1.44))
+    weights = [0.5 ** (item[0] / half) for item in known]
+    expected = [expect(item) for item in known]
+    usually = sum(w * e for w, e in zip(weights, expected, strict=True))
+    measured = sum(w * item[2] for w, item in zip(weights, known, strict=True))
     # Viele Sensoren melden ganze Prozente. Fiel die Feuchte zuletzt kaum, wäre das Verhältnis Zufall: dann zählt eher das Übliche
-    sure = (seen := expected / 24) / (seen + COARSE)
-    factor = min(3.0, max(0.33, measured / expected)) ** sure
-    return [loss * factor for loss in table]
+    sure = (seen := usually / 24) / (seen + COARSE)
+    factor = min(3.0, max(0.33, measured / usually)) ** sure
+    free = share * last.jump * math.exp(-(count - 1 - last.peak) / tau) if last.wet else 0.0
+    model = Model(now, base, slope, centre, floor, factor, free, tau)
+    # Heute. Der Messwert dieser Minute schwankt mit der Tageszeit und springt in ganzen Prozenten. Jede Stunde des letzten Tages sagt, wo die Feuchte
+    # jetzt stehen müsste. Ihr Mittel hebt den Tagesgang auf
+    day = [(i, value) for i, value in zip(last.at[-24:], last.values[-24:], strict=True) if i > count - 25 and (not last.wet or i >= last.peak + SKIP)]
+    calm = None
+    if len(day) >= CALM:
+        calm = sum(value - model.rate(value, factor) * (count - 1 - i) / 24 - free * (math.exp((count - 1 - i) / tau) - 1) for i, value in day) / len(day)
+    spread = (SPREAD if (wide := scatter(known, expected)) is None else min(WIDEST, NARROW + WIDER * wide)) + THIN * max(0.0, 1 - len(known) / KNOWN)
+    return Model(now, base, slope, centre, floor, factor, free, tau, calm, spread, COARSE * (SHARP if calm is not None else 1), min(item[1] for item in known))
 
 
-def days_until(table: list[float], value: float, limit: float) -> float | None:
-    """Tage, bis die Feuchte von `value` auf `limit` gefallen ist. None: länger als LONGEST, das wäre geraten."""
-    days, at = 0.0, value
+def _days(model: Model, level: float, free: float, limit: float, pace: float) -> float | None:
+    """Tage, bis `level` (darin `free` freies Wasser) auf `limit` gefallen ist, wenn der Verlust das `pace`-Fache des Erwarteten ist. None: über LONGEST."""
+    if level <= limit:
+        return 0.0
+    free = min(free, level - limit)
+    bound, hours, keep, lasting = level - free, 0, math.exp(-1 / model.tau), math.log(model.factor)
+    # Stunde um Stunde, solange freies Wasser abläuft: es geht, wie auch das Wetter ist
+    while free > 0.05:
+        bound -= model.rate(bound + free, model.factor) * pace / 24
+        free *= keep
+        hours += 1
+        if bound + free <= limit:
+            return hours / 24
+    days, at = hours / 24, bound + free
     while at > limit:
-        step = min(1.0, at - limit)
-        loss = table[round(min(100.0, max(0.0, at - step / 2)))]
-        if loss <= 0 or (days := days + step / loss) > LONGEST:
+        step = min(0.5, at - limit)
+        # Das Wetter der letzten Tage bleibt nicht: je weiter voraus, desto eher gilt wieder das Übliche
+        weather = math.exp(lasting * math.exp(-days / PERSIST))
+        if (rate := model.rate(at - step / 2, weather) * pace) <= 0 or (days := days + step / rate) > LONGEST:
             return None
         at -= step
     return days
 
 
-class Forecast:
-    """Lernt stündlich aus dem Verlauf. Dazwischen rechnet jede neue Feuchte sofort mit dem Gelernten."""
+def ahead(model: Model, value: float, limit: float, now: datetime) -> dict[str, float | None] | None:
+    """
+    {"days", "low", "high", "rate"}: Tage, bis die Feuchte von `value` auf `limit` gefallen ist, der Bereich, in dem es in vier von fünf Fällen
+    liegt, und der Verlust je Tag jetzt. None bei days, low oder high: länger als LONGEST, das wäre geraten. None statt allem: schon fällig.
+    """
+    if value <= limit:
+        return None
+    gone = max(0.0, (now - model.at) / HOUR)
+    free, level = model.free * math.exp(-gone / model.tau), value
+    if model.calm is not None:
+        expected = model.calm - model.rate(model.calm, model.factor) * gone / 24 - (model.free - free)
+        # Bis WOBBLE Punkte daneben ist es der Tagesgang, ab dem Doppelten ist etwas geschehen. Dazwischen gleitend, damit mehr Feuchte nie weniger Tage gibt
+        off = value - expected
+        level = expected if abs(off) <= WOBBLE else value if abs(off) >= 2 * WOBBLE else expected + math.copysign(2 * (abs(off) - WOBBLE), off)
+        level = max(level, limit + ABOVE * (value - limit))
+    # So trocken wie der Mindestwert war die Erde vielleicht noch nie. Ob sie dort schneller oder langsamer trocknet, zeigt erst das erste Mal
+    spread = model.spread + FAR * min(1.0, max(0.0, model.lowest - limit) / (level - limit))
+    days = _days(model, level, free, limit, 1.0)
+    low = _days(model, level - model.doubt, free, limit, math.exp(spread))
+    high = _days(model, level + model.doubt, free, limit, math.exp(-spread))
+    return {"days": days, "low": low, "high": high, "rate": model.rate(level, model.factor)}
 
-    def __init__(self, hass: HomeAssistant, settings: Settings, changed: CALLBACK_TYPE) -> None:
-        self.hass, self.settings, self._changed = hass, settings, changed
-        self._tables: dict[str, list[float] | None] = {}
+
+def estimate(points: list[Point], now: datetime, value: float, limit: float, watered: Iterable[datetime] = ()) -> dict[str, float | None] | None:
+    """Lernen und rechnen in einem. None: nichts Ehrliches zu sagen."""
+    return None if (model := learn(points, now, watered)) is None else ahead(model, value, limit, now)
+
+
+class Forecast:
+    """Lernt stündlich aus dem Verlauf und bald nach jedem eingetragenen Giessen. Dazwischen rechnet jede neue Feuchte sofort mit dem Gelernten."""
+
+    def __init__(self, hass: HomeAssistant, settings: Settings, log: Log, changed: CALLBACK_TYPE) -> None:
+        self.hass, self.settings, self.log, self._changed = hass, settings, log, changed
+        self._models: dict[str, Model | None] = {}
+        # Sensoren, bei denen seit dem Lernen ein Giessen ins Protokoll kam oder daraus verschwand
+        self._stale: set[str] = set()
         self._unsubs: list[CALLBACK_TYPE] = []
         self._task: asyncio.Task[None] | None = None
+        self._soon: CALLBACK_TYPE | None = None
         self._running = self._again = False
 
     @callback
     def async_start(self) -> None:
+        self.log.on_watered = self._on_watered
         self._unsubs = [async_track_time_interval(self.hass, self._again_now, EVERY)]
         # Erst danach: Läuft Home Assistant schon, lernt das sofort, und async_wake() tut ohne _unsubs nichts
         self._unsubs.append(async_at_started(self.hass, self._again_now))
 
     @callback
     def async_stop(self) -> None:
-        for unsub in self._unsubs:
+        for unsub in [*self._unsubs, *([self._soon] if self._soon else [])]:
             unsub()
-        self._unsubs = []
+        self._unsubs, self._soon = [], None
         if self._task:
             self._task.cancel()
 
     def _sensors(self) -> set[str]:
         return {entity_id for plant in self.settings.plants.values() if (entity_id := plant["sensors"].get("moisture"))}
+
+    def _watered(self, entity_id: str) -> list[datetime]:
+        """Wann laut Protokoll gegossen wurde, von Hand eingetragen oder vom Sensor erkannt. Nachgetragenes zählt mit seiner eigenen Zeit."""
+        keys = [key for key, plant in self.settings.plants.items() if plant["sensors"].get("moisture") == entity_id]
+        return [at for key in keys for item in self.log.entries(key) if item["kind"] == "watered" and (at := parse(item["data"].get("earlier") or item["at"]))]
 
     @callback
     def _again_now(self, _: Any) -> None:
@@ -163,33 +498,51 @@ class Forecast:
         self.async_wake(again=True)
 
     @callback
+    def _on_watered(self, key: str) -> None:
+        """Ein Giessen kam ins Protokoll oder verschwand daraus. Etwas später lernen: der Sensor meldet den Anstieg oft erst nach Minuten."""
+        if self._unsubs and "recorder" in self.hass.config.components and (plant := self.settings.plants.get(key)) and (entity_id := plant["sensors"].get("moisture")):
+            self._stale.add(entity_id)
+            if self._soon is None:
+                self._soon = async_call_later(self.hass, SOON, self._soon_now)
+
+    @callback
+    def _soon_now(self, _: Any) -> None:
+        self._soon = None
+        self.async_wake()
+
+    @callback
     def async_wake(self, *, again: bool = False) -> None:
-        """Neue Sensoren sofort lernen, mit `again` alle."""
+        """Neue Sensoren und solche mit neuem Giessen sofort lernen, mit `again` alle."""
         self._again |= again
-        if self._unsubs and not self._running and "recorder" in self.hass.config.components and (self._again or self._sensors() - set(self._tables)):
+        todo = self._again or (self._stale and self._soon is None) or self._sensors() - set(self._models)
+        if self._unsubs and not self._running and "recorder" in self.hass.config.components and todo:
             self._running = True
             self._task = self.hass.async_create_background_task(self._run(), "open_plantbook_panel forecast", eager_start=False)
 
     async def _run(self) -> None:
         wanted, again, self._again = self._sensors(), self._again, False
+        stale, self._stale = (self._stale, set()) if self._soon is None else (set(), self._stale)
         try:
-            self._tables = {entity_id: table for entity_id, table in self._tables.items() if entity_id in wanted}
-            for entity_id in sorted(wanted if again else wanted - set(self._tables)):
+            self._models = {entity_id: model for entity_id, model in self._models.items() if entity_id in wanted}
+            for entity_id in sorted(wanted if again else (wanted & stale) | (wanted - set(self._models))):
                 now = dt_util.utcnow()
                 try:
                     points = await load(self.hass, entity_id, now, detailed=timedelta(days=3), span=SPAN)
-                    self._tables[entity_id] = await self.hass.async_add_executor_job(learn, points, now)
+                    self._models[entity_id] = await self.hass.async_add_executor_job(learn, points, now, self._watered(entity_id))
                 except Exception as err:  # noqa: BLE001 - eine Schätzung darf nie etwas anderes stören
-                    self._tables[entity_id] = None
+                    self._models[entity_id] = None
                     _LOGGER.warning("The drying of the soil could not be estimated: %s", type(err).__name__)
         finally:
             self._running = False
         self._changed()
-        self.async_wake()  # inzwischen kam vielleicht eine Pflanze dazu
+        self.async_wake()  # inzwischen kam vielleicht eine Pflanze oder ein Giessen dazu
 
     def of(self, plant: dict[str, Any], reading: dict[str, Any] | None) -> dict[str, float | None] | None:
-        """{"days", "rate"}: Tage bis zum Mindestwert (None: mehr als LONGEST) und Verlust je Tag bei der jetzigen Feuchte. None: nicht zu schätzen."""
-        if not reading or reading["value"] is None or reading["value"] <= reading["min"] or not (table := self._tables.get(plant["sensors"]["moisture"])):
+        """
+        {"days", "low", "high", "rate"}: Tage bis zum Mindestwert, der Bereich, in dem es in vier von fünf Fällen liegt (None: mehr als LONGEST), und
+        der Verlust je Tag bei der jetzigen Feuchte. None: nicht zu schätzen.
+        """
+        if not reading or reading["value"] is None or reading["value"] <= reading["min"] or not (model := self._models.get(plant["sensors"]["moisture"])):
             return None
-        days = days_until(table, reading["value"], reading["min"])
-        return {"days": None if days is None else round(days, 1), "rate": round(table[round(reading["value"])], 1)}
+        found = ahead(model, reading["value"], reading["min"], dt_util.utcnow())
+        return found and {name: None if value is None else round(value, 1) for name, value in found.items()}

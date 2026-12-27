@@ -23,6 +23,14 @@ export function dryTime(ctx, dry) {
   if (dry.days === null || dry.days > 30) return t("dryLong");
   return dry.days < 0.75 ? t("dryLess") : dry.days < 1.5 ? t("dryOne") : t("dryDays", { count: Math.round(dry.days) });
 }
+// Der Bereich, in dem es in vier von fünf Fällen liegt. Leer, wenn er nichts Neues sagt: weiter als 30 Tage oder auf den Tag genau
+export function dryRange(ctx, { low, high }) {
+  const { t } = ctx;
+  const [from, to] = [low, high].map((days) => (days === null || days > 30 ? null : Math.round(days)));
+  if (from === null || from === to || (to === null && from < 2)) return "";
+  if (to === null) return t("dryFrom", { from });
+  return from < 1 ? (to > 1 ? t("dryWithin", { to }) : "") : t("dryBetween", { from, to });
+}
 function distance(ctx, k, r, dry) {
   const { t } = ctx;
   const gap = (a, b) => `${ctx.number(Math.abs(ctx.shown(k, a) - ctx.shown(k, b)), METRICS[k].digits)}\u00a0${ctx.unit(k)}`;

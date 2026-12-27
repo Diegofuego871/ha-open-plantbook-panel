@@ -33,7 +33,7 @@ class Manager:
         self.book = Book(hass, entry, self.async_changed)
         self.notifier = Notifier(hass, self.settings, self.states, self.tracker, self.log, lambda key: area.name if (area := self.area(key)) else None)
         self.translator = Translator(hass, self.settings, self.async_changed)
-        self.forecast = Forecast(hass, self.settings, self.async_changed)
+        self.forecast = Forecast(hass, self.settings, self.log, self.async_changed)
         self._panels: set[Callable[[dict[str, Any]], None]] = hass.data.setdefault(DATA_PANELS, set())
         self._unsubs: list[CALLBACK_TYPE] = []
         self._scheduled = False
@@ -204,7 +204,7 @@ class Manager:
             "problems": tracker.problems(key),
             "lost": tracker.lost(key),
             "tasks": tracker.tasks(key),
-            # Geschätzt: Tage bis zum Giessen und Verlust je Tag
+            # Geschätzt: Tage bis zum Giessen mit Bereich (low bis high) und Verlust je Tag
             "dry": self.forecast.of(plant, tracker.readings.get(key, {}).get("moisture")),
             "watered": state["watered"],
             "fertilized": state["fertilized"],
