@@ -54,9 +54,9 @@ const run = async (viewport) => {
   ok("Übersetzen aus: keine Auswahl der KI", await page.locator("select").count() === 0);
   await close();
   await click('[data-view="care"]');
-  ok("Pflege auf Deutsch", /Im Winter weniger giessen/.test(await text(".pb-care")));
+  ok("Pflege auf Deutsch", /nach einer halben Stunde leeren/.test(await text(".pb-care")));
   await click('[data-key="original"]');
-  ok("Original", /reduce watering/.test(await text(".pb-care")));
+  ok("Original", /Lift the pot/.test(await text(".pb-care")));
 };
 await run({ width: 1280, height: 900 });
 await run({ width: 390, height: 844 });

@@ -154,11 +154,11 @@ const general = () => slot((redraw) => [
   block("OpenPlantbook", "", line(badge("link"), "Verbunden", "Ändern unter Einstellungen > Geräte & Dienste")),
 ]);
 const CARE = [
-  ["can", "Giessen", "Likes wet envs; sprays water for moisture; reduce watering in winter.", "Mag es feucht. Für mehr Luftfeuchte mit Wasser besprühen. Im Winter weniger giessen."],
-  ["sun", "Licht", "Relatively shade-tolerant, prefers half-shade; leaves stay fresh and green in winter with some sun.", "Verträgt Schatten, mag am liebsten Halbschatten. Mit etwas Sonne bleiben die Blätter auch im Winter frisch und grün."],
-  ["soil", "Erde", "Peat mixed with coarse sand or hydroponics", "Torf mit grobem Sand gemischt oder Hydrokultur."],
-  ["feed", "Düngen", "Dilute fertilizers as instructed; apply once every 15 days from April to September.", "Dünger nach Anleitung verdünnen. Von April bis September alle 15 Tage düngen."],
-  ["cut", "Schneiden", "Timely remove dead andyellowish leaves.", "Welke und gelbe Blätter bald entfernen."],
+  ["can", "Giessen", "Lift the pot: if it feels light, it needs water. Empty the saucer after half an hour.", "Topf kurz anheben: Fühlt er sich leicht an, braucht er Wasser. Den Untersetzer nach einer halben Stunde leeren."],
+  ["sun", "Licht", "An east-facing window suits it well. Give the pot a quarter turn once a month so it does not lean.", "Ein Fenster nach Osten passt gut. Den Topf einmal im Monat um ein Viertel drehen, sonst wächst die Pflanze schief."],
+  ["soil", "Erde", "Ordinary potting mix will do. Two handfuls of bark chips let the water run through faster.", "Gewöhnliche Blumenerde genügt. Mit zwei Handvoll Rindenstücken läuft das Wasser rascher durch."],
+  ["feed", "Düngen", "Liquid plant food with every fourth watering. None for two months after repotting.", "Flüssigdünger bei jedem vierten Giessen. Nach dem Umtopfen zwei Monate lang keinen."],
+  ["cut", "Schneiden", "Shorten long shoots just above a node, with clean scissors.", "Zu lange Triebe mit einer sauberen Schere knapp über einem Knoten kürzen."],
 ];
 let original = false;
 const care = () => slot((redraw) => [CARE.map(([sign, title, en, de]) => h("div", { class: "pb-care" }, icon(sign), h("div", {}, h("b", {}, title), h("div", {}, original ? en : de)))),
