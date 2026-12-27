@@ -66,11 +66,13 @@ for (const mobile of devices) {
   await page.screenshot({ path: `${outDir}stats-${mobile ? "mobile" : "desktop"}.png` });
   await dialog.getByRole("radio", { name: "Helligkeit" }).click();
   await dialog.locator(".pb-curve").waitFor({ state: "attached" });
+  await dialog.locator(".pb-col").first().waitFor({ state: "attached" });
   check("Helligkeit ohne Anteil: nachts ist es immer dunkel", (await dialog.locator(".pb-donut").count()) === 0 && (await dialog.locator(".pb-col").count()) > 0);
   await dialog.getByRole("radio", { name: "Giessen" }).click();
   await dialog.getByText("Tage zwischen dem Giessen").waitFor();
   await dialog.locator(".pb-facts").scrollIntoViewIfNeeded();
   await dialog.locator(".pb-facts b", { hasText: /^9\sTage$/ }).waitFor();
+  await dialog.locator(".pb-col").first().waitFor({ state: "attached" });
   check("Giessen: ein Mal, seither 9 Tage", (await dialog.locator(".pb-col").count()) === 1);
   // Kommt ein Giessen dazu, zeichnet sich die Grafik neu
   await page.evaluate((key) => { const at = (d) => new Date(Date.now() - d * 86400000).toISOString(); window.__server.logs[key].push(...[30, 24, 17].map((d, i) => ({ id: `w${i}`, at: at(d), kind: "watered", data: { how: "panel" } })), { id: "w9", at: at(2), kind: "watered", data: { how: "panel" } }); window.__server.done[key].watered = at(2); window.__server.publish(); }, id);
@@ -147,6 +149,8 @@ for (const mobile of devices) {
     const asked = await page.evaluate(() => window.__server.calls.length);
     await tab(name).click();
     await dialog.getByText("Je Woche").waitFor();
+    // Die Säulen entstehen erst, wenn die Breite feststeht: ein Bild nach dem Text
+    await dialog.locator(".pb-col").first().waitFor({ state: "attached" });
     const call = await page.evaluate((n) => window.__server.calls.slice(n).find((c) => c.type === "recorder/statistics_during_period"), asked);
     check(`${name}: ein Wert je Stunde`, call.period === "hour" && Math.abs((Date.now() - Date.parse(call.start_time)) / 86400000 - days) < 0.1, JSON.stringify(call));
     check(`${name}: eine Säule je Woche`, columns.includes(await dialog.locator(".pb-col").count()), String(await dialog.locator(".pb-col").count()));
