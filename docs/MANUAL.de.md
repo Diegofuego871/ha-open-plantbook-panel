@@ -221,6 +221,7 @@ Beide Integrationen laufen nebeneinander, diese ändert nichts an fremden Entit�
 ## Grenzen
 
 - **Zustellung:** Die Integration erfährt, ob die Mitteilung übergeben wurde, nicht ob sie ankam. Einen Fehler beim Push-Dienst schreibt Home Assistant nur ins Log.
+- **Telefon nicht erreichbar:** Scheitert die Übergabe sicher, versucht es die Integration nach 5 Minuten, 15 Minuten und einer Stunde nochmals. Ohne Sammelmeldung kommt nur wieder, was selbst scheiterte. Antwortet das Telefon gar nicht, kam die Mitteilung vielleicht an, und sie wird nicht wiederholt.
 - **iPhone:** Laut Doku der App lassen sich Meldungen nur entfernen, wenn die App vor Kurzem benutzt wurde.
 - **Absturz beim Senden:** Zuerst wird gespeichert, dann gesendet. Im Zweifel fällt eine Mitteilung aus, statt doppelt zu kommen. Die nächste Erinnerung kommt trotzdem.
 - **Leitfähigkeit** wird nur beurteilt, wenn die Erde feucht genug ist. In trockener Erde messen die Sensoren zu tief.

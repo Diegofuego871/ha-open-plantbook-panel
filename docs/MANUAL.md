@@ -221,6 +221,7 @@ Both integrations run side by side; this one changes nothing on other entities. 
 ## Limits
 
 - **Delivery:** the integration learns whether a notification was handed over, not whether it arrived. Home Assistant only logs an error of the push service.
+- **Phone not reachable:** if the handover clearly fails, the integration tries again after 5 minutes, 15 minutes and one hour. Without the combined message, only what failed itself comes again. If the phone does not answer at all, the notification may have arrived, and it is not repeated.
 - **iPhone:** according to the app's documentation, messages can only be removed if the app was used recently.
 - **Crash while sending:** saved first, then sent. In doubt a notification is dropped rather than sent twice. The next reminder still comes.
 - **Conductivity** is only judged when the soil is moist enough. In dry soil the sensors read too low.

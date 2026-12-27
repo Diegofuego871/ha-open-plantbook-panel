@@ -423,12 +423,9 @@ async def test_a_timeout_is_not_tried_again(garden: Garden, post: Post, monkeypa
     assert garden.manager.log.entries(key)[-1]["data"] == {"reasons": ["moisture_low"], "targets": [], "missed": ["Anna"], "failed": True}
 
 
-@pytest.mark.parametrize(("pots", "results"), [
-    (["topf"], [calls.FAILED, *[calls.TIMEOUT] * 5]),  # zuerst sicher gescheitert, bei der Wiederholung keine Antwort mehr
-    (["topf", "zwei"], [calls.TIMEOUT, calls.FAILED]),  # beides in derselben Runde: nochmals senden hiesse auch, was vielleicht ankam
-])
-async def test_no_answer_ends_the_retries(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch, pots: list[str], results: list[str]) -> None:
-    left, tried = list(results), []
+async def test_no_answer_ends_the_retries(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Zuerst sicher gescheitert, bei der Wiederholung keine Antwort mehr."""
+    left, tried = [calls.FAILED, *[calls.TIMEOUT] * 5], []
 
     async def call(_hass: HomeAssistant, action: str, _data: dict[str, Any]) -> str:
         tried.append(action)
@@ -436,10 +433,197 @@ async def test_no_answer_ends_the_retries(garden: Garden, post: Post, monkeypatc
 
     monkeypatch.setattr(notifier, "async_call", call)
     await house(garden, at=[], bundle=False)
-    for pot in pots:
-        await dry(garden, pot, pot)
+    await dry(garden)
     await garden.wait(hours=4)
     assert tried == [ANNA] * 2
+
+
+class Phone:
+    """Ein Telefon, das je Pflanze antwortet, wie es der Test will, und sich jeden Versuch mit seiner Zeit merkt. Ohne Vorgabe kommt alles an."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.tried: list[tuple[int, str]] = []
+        self.answers: dict[str, list[str]] = {}
+        self.begin = dt_util.utcnow()
+        monkeypatch.setattr(notifier, "async_call", self.call)
+
+    async def call(self, _hass: HomeAssistant, _action: str, data: dict[str, Any]) -> str:
+        if data["message"] == "clear_notification":
+            return calls.OK
+        name = data["title"].partition(":")[0]
+        self.tried.append((round((dt_util.utcnow() - self.begin).total_seconds() / 60), name))
+        left = self.answers.get(name, [])
+        return left.pop(0) if left else calls.OK
+
+    def of(self, name: str) -> list[int]:
+        """In welcher Minute nach dem ersten Versuch überhaupt diese Pflanze dran war."""
+        return [at - self.tried[0][0] for at, plant in self.tried if plant == name]
+
+
+async def pots(garden: Garden, *names: str) -> dict[str, str]:
+    return {name: await dry(garden, name, name.lower()) for name in names}
+
+
+ONCE = {"repeat": {"on": False}}
+
+
+@pytest.mark.parametrize("answers", [[calls.OK, calls.FAILED], [calls.FAILED, calls.OK]])
+async def test_without_a_bundle_only_what_failed_comes_again(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch, answers: list[str]) -> None:
+    """Eine gelungene Mitteilung verdrängt die Wiederholung einer anderen nicht und kommt selbst nie nochmals."""
+    phone = Phone(monkeypatch)
+    phone.answers = {name: [answer] for name, answer in zip("AB", answers, strict=True)}
+    await house(garden, at=[], quiet=False, bundle=False, defaults=ONCE)
+    keys = await pots(garden, "A", "B")
+    await garden.wait(hours=4)
+    failed, good = ("B", "A") if answers[0] == calls.OK else ("A", "B")
+    assert phone.of(good) == [0] and phone.of(failed) == [0, 5]
+    assert [item["data"].get("missed", item["data"]["targets"]) for item in garden.manager.log.entries(keys[failed]) if item["kind"] == "sent"] == [["Anna"], ["Anna"]]
+    assert garden.log(keys[good]).count("sent:") == 1
+
+
+@pytest.mark.parametrize("names", ["A", "ABCD", "ABCDE"])
+async def test_the_retries_do_not_depend_on_the_number_of_plants(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch, names: str) -> None:
+    phone = Phone(monkeypatch)
+    phone.answers = {name: [calls.FAILED] * 9 for name in names}
+    await house(garden, at=[], quiet=False, bundle=False, defaults=ONCE)
+    await pots(garden, *names)
+    await garden.wait(hours=6)
+    # Nach 5 Minuten, 15 Minuten und einer Stunde, dann ist Schluss
+    assert {name: phone.of(name) for name in names} == {name: [0, 5, 20, 80] for name in names}
+
+
+async def test_what_arrived_yesterday_does_not_come_with_a_retry(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch) -> None:
+    phone = Phone(monkeypatch)
+    await house(garden, at=[], quiet=False, bundle=False, defaults=ONCE)
+    await pots(garden, "A")
+    await garden.wait(hours=20, step=timedelta(minutes=30), alive=("sensor.a_moisture",))
+    phone.answers = {"B": [calls.FAILED]}
+    await pots(garden, "B")
+    await garden.wait(hours=3, alive=("sensor.a_moisture",))
+    assert [name for _, name in phone.tried] == ["A", "B", "B"]
+
+
+async def test_no_answer_is_final_for_this_message_alone(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A ohne Antwort, B in derselben Runde sicher gescheitert, C eine Stunde später: A kommt nie nochmals, B und C schon."""
+    phone = Phone(monkeypatch)
+    phone.answers = {"A": [calls.TIMEOUT], "B": [calls.FAILED], "C": [calls.FAILED]}
+    await house(garden, at=[], quiet=False, bundle=False, defaults=ONCE)
+    await pots(garden, "A", "B")
+    await garden.wait(hours=1)
+    await pots(garden, "C")
+    await garden.wait(hours=4)
+    assert (phone.of("A"), phone.of("B"), phone.of("C")) == ([0], [0, 5], [60, 65])
+
+
+async def test_a_retry_looks_at_what_is_still_true(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Erledigt, gelöscht, kein Empfänger mehr oder verschoben: davon kommt nichts nach."""
+    phone = Phone(monkeypatch)
+    names = ("Gut", "Weg", "Ben", "Schlaf", "Trocken")
+    phone.answers = {name: [calls.FAILED] for name in names}
+    await house(garden, at=[], quiet=False, bundle=False, snooze=1, defaults=ONCE)
+    keys = await pots(garden, *names)
+    await garden.wait(minutes=122)
+    assert len(phone.tried) == 5
+    await garden.sense("moisture", 40, "gut")
+    await garden.manager.async_remove_plant(keys["Weg"])
+    await garden.change(keys["Ben"], own={"recipients": {"list": [BEN]}})
+    await press(garden, f"OPBP_LATER_{keys['Schlaf']}", "Anna")
+    phone.tried = phone.tried[:1]
+    await garden.wait(hours=3)
+    assert (phone.of("Weg"), phone.of("Ben"), phone.of("Trocken")) == ([], [], [5]) and len(phone.of("Gut")) <= 1
+    # Verschoben ist nicht vergessen: nach einer Stunde kommt alles Offene, und zwar einmal
+    assert len(phone.of("Schlaf")) == 1 and phone.of("Schlaf")[0] >= 60
+
+
+async def test_a_retry_waits_for_the_quiet_hours(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch) -> None:
+    phone = Phone(monkeypatch)
+    phone.answers = {"A": [calls.FAILED]}
+    await house(garden, at=[], quiet_from="14:03", quiet_to="16:00", bundle=False, defaults=ONCE)
+    await pots(garden, "A", "B")
+    await garden.wait(hours=6)
+    assert phone.of("B") == [0] and len(phone.of("A")) == 2 and 118 <= phone.of("A")[1] <= 121
+
+
+async def test_what_was_said_does_not_come_again_for_a_reason_that_is_over(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Trocken kam an, "Zu kalt" scheiterte und hat sich erledigt: "Trocken" allein nochmals zu senden wäre doppelt."""
+    phone = Phone(monkeypatch)
+    phone.answers = {"A": [calls.OK, calls.FAILED]}
+    await house(garden, at=[], quiet=False, bundle=False, defaults=ONCE)
+    key = (await pots(garden, "A"))["A"]
+    await garden.wait(minutes=125)
+    await garden.change(key, sensors={"moisture": "sensor.a_moisture", "temperature": await garden.sense("temperature", 2, "a")}, limits={"moisture": [20, 60], "temperature": [5, 30]})
+    while len(phone.tried) < 2:
+        await garden.wait(minutes=1)
+    await garden.sense("temperature", 20, "a")
+    await garden.wait(hours=3)
+    assert len(phone.tried) == 2
+
+
+async def test_a_retry_waits_while_the_sensor_is_gone(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch) -> None:
+    phone = Phone(monkeypatch)
+    phone.answers = {"A": [calls.FAILED]}
+    await house(garden, at=[], quiet=False, bundle=False, defaults={**ONCE, "rules": {"lost": {"on": False}}})
+    await pots(garden, "A")
+    await garden.wait(minutes=122)
+    garden.hass.states.async_set("sensor.a_moisture", "unavailable")
+    await garden.wait(hours=1)
+    assert len(phone.tried) == 1
+    await garden.sense("moisture", 12, "a")
+    await garden.wait(hours=1)
+    assert len(phone.tried) == 2
+
+
+async def test_a_reminder_starts_the_retries_anew(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch) -> None:
+    phone = Phone(monkeypatch)
+    phone.answers = {"A": [calls.FAILED] * 20}
+    await house(garden, at=[], quiet=False, bundle=False, defaults={"repeat": {"on": True, "hours": 24, "times": 1}})
+    await pots(garden, "A")
+    await garden.wait(hours=30, alive=("sensor.a_moisture",))
+    first, second = phone.of("A")[:4], phone.of("A")[4:]
+    assert first == [0, 5, 20, 80] and [at - second[0] for at in second] == [0, 5, 20, 80] and second[0] >= 1439
+
+
+async def test_with_a_bundle_the_whole_phone_comes_again(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Mit Sammelmeldung steht höchstens eine Mitteilung auf dem Telefon: sie kommt als Ganzes wieder, auch mit dem, was gestern ankam."""
+    sent = []
+
+    async def call(_hass: HomeAssistant, _action: str, data: dict[str, Any]) -> str:
+        if data["message"] == "clear_notification":
+            return calls.OK
+        sent.append((dt_util.utcnow(), data["message"]))
+        return calls.OK if len(sent) == 1 else calls.FAILED
+
+    monkeypatch.setattr(notifier, "async_call", call)
+    await house(garden, at=[], quiet=False, defaults=ONCE)
+    await pots(garden, "A")
+    await garden.wait(hours=5)
+    await pots(garden, "B", "C")
+    await garden.wait(hours=6)
+    assert [round((at - sent[1][0]).total_seconds() / 60) for at, _ in sent[1:]] == [0, 5, 20, 80]
+    assert all(sorted(line[0] for line in message.splitlines()) == ["A", "B", "C"] for _, message in sent[1:])
+
+
+@pytest.mark.parametrize("bundle", [True, False])
+async def test_switching_the_bundle_keeps_what_failed(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch, bundle: bool) -> None:
+    """Die Sammelmeldung wird ein- oder ausgeschaltet, während eine Wiederholung wartet: sie fällt nicht aus."""
+    sent = []
+
+    async def call(_hass: HomeAssistant, _action: str, data: dict[str, Any]) -> str:
+        if data["message"] == "clear_notification":
+            return calls.OK
+        sent.append(data["data"]["tag"])
+        return calls.FAILED if dt_util.utcnow() < broken else calls.OK
+
+    broken = dt_util.utcnow() + timedelta(minutes=122)
+    monkeypatch.setattr(notifier, "async_call", call)
+    await house(garden, at=[], quiet=False, bundle=bundle, defaults=ONCE)
+    keys = await pots(garden, "A", "B")
+    await garden.wait(minutes=122)
+    single, whole = [tag(key) for key in keys.values()], [BUNDLE_TAG]
+    assert sent == (whole if bundle else single)
+    await house(garden, at=[], quiet=False, bundle=not bundle, defaults=ONCE)
+    await garden.wait(hours=3)
+    assert sent == (whole + single if bundle else single + whole)
 
 
 async def test_a_plant_removed_while_retrying_leaves_no_log(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch) -> None:
