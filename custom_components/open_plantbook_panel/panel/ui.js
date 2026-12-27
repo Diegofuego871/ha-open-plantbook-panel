@@ -41,15 +41,6 @@ export function toggle(label, value, onChange, props = {}) {
   return el;
 }
 
-// Schalter mit Titel und Erklärung; extra erscheint nur, wenn er an ist
-export function toggleRow({ iconName, color, title, text, value, onChange, extra, key }) {
-  if (extra) extra.hidden = !value;
-  const row = h("div", { class: "pb-row" }, badge(iconName, color),
-    toggle(title, value, (next) => { if (extra) extra.hidden = !next; onChange(next); }, { "data-key": key }),
-    h("div", { class: "pb-tx" }, h("b", {}, title), h("span", { class: "pb-sub" }, text)));
-  return extra ? h("div", { class: "pb-block" }, row, h("div", { class: "pb-extra" }, extra)) : row;
-}
-
 // items: [{id, label, iconName, missing}]. Ein Wert, oder mit multi eine Liste
 export function chips({ label, items, value, multi, onChange }) {
   let current = value;
@@ -129,11 +120,6 @@ export function stepper(t, { label, value, min, max, step = 1, unit, onChange, k
   return h("div", { class: "pb-stepper" },
     iconButton("minus", `${label}: ${t("less")}`, () => set(value - (value <= 10 ? 1 : step))), input, h("span", { class: "pb-sub" }, unit), iconButton("plus", `${label}: ${t("more")}`, () => set(value + (value < 10 ? 1 : step))));
 }
-
-export const phoneItems = (services) => services.map((id) => {
-  const name = id.replace(/^notify\.(mobile_app_)?/, "").replaceAll("_", " ");
-  return { id, name: name.charAt(0).toUpperCase() + name.slice(1), iconName: id.startsWith("notify.mobile_app_") ? "phone" : "bell" };
-});
 
 export const field = (label, control) => h("label", { class: "pb-field" }, h("span", { class: "pb-ch" }, label), control);
 export const section = (title, ...content) => h("div", { class: "pb-section" }, h("div", { class: "pb-ch" }, title), ...content);

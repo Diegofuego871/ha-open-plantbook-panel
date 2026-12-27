@@ -6,8 +6,7 @@ const [{ STRINGS }, { toast }, { localContext }] = await Promise.all(["strings",
 export function panelContext({ root, hass, data }) {
   const local = localContext(hass);
   const { t } = local;
-  const [listeners, watchers] = [new Set(), new Set()];
-  const join = (set) => (listener) => { set.add(listener); return () => set.delete(listener); };
+  const listeners = new Set();
   const ctx = {
     ...local, root, hass, data,
     call: (type, values = {}) => hass().callWS({ type: `open_plantbook_panel/${type}`, ...values }),
@@ -16,8 +15,7 @@ export function panelContext({ root, hass, data }) {
       const key = `err_${err?.translation_domain === "open_plantbook_panel" ? err.translation_key : err?.code}`;
       return t(key in STRINGS.en ? key : "err_unknown", err?.translation_placeholders || {});
     },
-    onData: join(listeners),
-    onHass: join(watchers),
+    onData: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
     // Die Antwort auf einen Befehl kann vor dem neuen Stand eintreffen: warten, bis er da ist, höchstens zwei Sekunden
     settled: (ready) => new Promise((resolve) => {
       if (ready()) return void resolve();
@@ -26,7 +24,6 @@ export function panelContext({ root, hass, data }) {
       const timer = setTimeout(end, 2000);
     }),
     changed: () => { for (const listener of listeners) listener(); },
-    hassChanged: () => { for (const listener of watchers) listener(); },
     // Knopf während eines Aufrufs sperren (kein doppeltes Speichern), Fehler anzeigen; true bei Erfolg
     busy: async (el, action) => {
       if (el?.disabled) return false;

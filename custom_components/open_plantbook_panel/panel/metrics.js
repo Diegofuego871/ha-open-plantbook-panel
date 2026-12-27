@@ -67,10 +67,6 @@ export function localContext(hass) {
       const days = local.until(value);
       return days < -1 ? t("overdue", { count: -days }) : days === -1 ? t("overdueOne") : days === 0 ? t("today") : days === 1 ? t("tomorrow") : t("inDays", { count: days });
     },
-    since(value) {
-      const minutes = Math.max(0, Math.round((Date.now() - Date.parse(value)) / 60000));
-      return minutes < 60 ? t("minutesAgo", { count: minutes }) : minutes < 1440 ? t("hoursAgo", { count: Math.round(minutes / 60) }) : t("daysAgo", { count: Math.round(minutes / 1440) });
-    },
     // Gespeichert ist Temperatur immer in °C; gezeigt und eingegeben wird sie wie im Haus eingestellt
     unit: (k) => (fahrenheit(k) ? "°F" : METRICS[k].unit),
     shown: (k, value) => (fahrenheit(k) ? Math.round((value * 1.8 + 32) * 10) / 10 : value),

@@ -70,7 +70,6 @@ class OpenPlantbookPanel extends HTMLElement {
       this._tiles.clear();
       this._draw();
     } else if (this._data && before && this._data.plants.some((p) => p.show.extra.some((id) => before.states[id] !== hass.states[id]))) this._patch();
-    this._ctx.hassChanged();
   }
 
   get hass() {
