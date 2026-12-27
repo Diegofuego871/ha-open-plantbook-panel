@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+from homeassistant.helpers.storage import Store
 
 from custom_components.open_plantbook_panel.const import DOMAIN
 
@@ -40,8 +43,27 @@ async def test_limits_as_entities(garden: Garden) -> None:
     await garden.hass.async_block_till_done()
     assert garden.manager.settings.plants[key]["limits"]["moisture"] == [30, 60]
     assert garden.state("sensor.plant_monstera_status") == "problem"
-    with pytest.raises(ServiceValidationError):
+    with pytest.raises(ServiceValidationError) as err:
         await call("number", "set_value", {"entity_id": "number.plant_monstera_moisture_min", "value": 60}, blocking=True)
+    assert err.value.translation_key == "limits_crossed" and garden.manager.settings.plants[key]["limits"]["moisture"] == [30, 60]
+
+
+async def test_a_scene_sets_both_limits_at_once(garden: Garden, monkeypatch: pytest.MonkeyPatch) -> None:
+    from homeassistant.setup import async_setup_component
+
+    key = await garden.plant(sensors={"moisture": await garden.sense("moisture", 40)}, limits={"moisture": [20, 60]})
+    entities = {"number.plant_monstera_moisture_min": "30", "number.plant_monstera_moisture_max": "70"}
+    assert await async_setup_component(garden.hass, "scene", {"scene": [{"name": "Sommer", "entities": entities}]})
+    await garden.hass.async_block_till_done()
+    write = Store._async_write_data
+
+    async def slow(store: Store, data: dict) -> None:
+        await asyncio.sleep(0)  # wie auf einer echten Platte: der zweite Aufruf kommt, bevor der erste geschrieben hat
+        await write(store, data)
+
+    monkeypatch.setattr(Store, "_async_write_data", slow)
+    await garden.hass.services.async_call("scene", "turn_on", {"entity_id": "scene.sommer"}, blocking=True)
+    assert garden.manager.settings.plants[key]["limits"]["moisture"] == [30, 70]
 
 
 async def test_entities_come_and_go_with_the_sensors(garden: Garden) -> None:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
@@ -43,8 +45,11 @@ class LimitNumber(PlantEntity, NumberEntity):
         return self.manager.settings.plants[self.key]["limits"][self.metric][self.index]
 
     async def async_set_native_value(self, value: float) -> None:
-        limits = list(self.manager.settings.plants[self.key]["limits"][self.metric])
-        limits[self.index] = value
-        if limits[0] >= limits[1]:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="limits_crossed")
-        await self.manager.settings.async_change(self.key, lambda plant: plant["limits"].update({self.metric: limits}))
+        def change(plant: dict[str, Any]) -> None:
+            # Erst hier lesen, unter der Sperre: eine Szene setzt Minimum und Maximum gleichzeitig
+            limits = plant["limits"][self.metric]
+            limits[self.index] = value
+            if limits[0] >= limits[1]:
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="limits_crossed")
+
+        await self.manager.settings.async_change(self.key, change)
