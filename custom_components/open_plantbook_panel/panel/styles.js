@@ -487,6 +487,8 @@ div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-
   .pb-line.pb-wrap { flex-wrap: wrap; }
   .pb-line.pb-wrap > .pb-tx { flex: 1 0 calc(100% - 48px); }
   .pb-line.pb-wrap > .pb-stepper { flex: 1; padding: 0 0 8px 48px; }
+  /* Ohne Symbol davor gibt es nichts, worunter es einrücken müsste */
+  .pb-sens .pb-line.pb-wrap > .pb-stepper { padding-left: 0; }
   .pb-ring { width: 122px; height: 122px; }
   .pb-steps button { font-size: 12.5px; }
 }
@@ -494,6 +496,11 @@ div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-
 @media (max-width: 374px) { .pb-tabs button { font-size: 11px; } }
 .pb-tabs.pb-sub2 { padding-top: 0; }
 .pb-sub2 .pb-seg button { gap: 5px; }
+.pb-how { display: grid; gap: 10px; margin-top: 12px; padding: 14px; border-radius: 14px; background: var(--pb-soft); line-height: 1.5; }
+.pb-how[hidden] { display: none; }
+.pb-how b { color: var(--pb-text); }
+.pb-times6 .pb-seg button { padding: 0 2px; }
+@media (max-width: 374px) { .pb-times6 .pb-seg button { font-size: 11px; } }
 @media (max-width: 700px) {
   .pb-sub2 .pb-seg button { min-height: 44px; }
   .pb-sub2 .pb-seg button .pb-i { display: none; }

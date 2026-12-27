@@ -256,8 +256,8 @@ export class House {
         for (const x of this.plants[msg.plant_id].tasks) if (x.id === msg.task_id || (!msg.task_id && x.kind === msg.kind)) (now.tasks ||= {})[x.id] = at;
         (this.logs[msg.plant_id] ||= []).push({ id: `n${this.calls.length}`, at: ago(0), kind: { water: "watered", feed: "fertilized" }[msg.kind] || "done", data: { how: "panel", ...(msg.at && { earlier: msg.at }) }, who: "Kim" });
       },
-      learn_threshold: () => (this.unknown ? { points: null, count: 0, from: null, to: null, wobble: null, usual: 10 } : { points: 13, count: 9, from: 26, to: 34, wobble: null, usual: 10 }),
-      find_waterings: () => ({ since: ago(60), found: this.unknown ? [] : [[14, 22, 51], [20.4, 18, 47], [29, 21, 38]].filter(([d]) => !(this.logs[msg.plant_id] || []).some((e) => e.kind === "watered" && Math.abs(Date.parse(e.data.earlier || e.at) - Date.parse(ago(d))) < DAY / 2)).map(([d, from, to]) => ({ at: ago(d), from, to })) }),
+      learn_threshold: () => (this.unknown ? { points: null, count: 0, from: null, to: null, wobble: null, at: null, usual: 10 } : { points: 13, count: 9, from: 26, to: 34, wobble: null, at: ago(msg.again ? 0 : 0.2), usual: 10 }),
+      find_waterings: () => ({ points: 13, auto: true, learned: true, since: ago(60), found: this.unknown ? [] : [[14, 22, 51], [20.4, 18, 47], [29, 21, 38]].filter(([d]) => !(this.logs[msg.plant_id] || []).some((e) => e.kind === "watered" && Math.abs(Date.parse(e.data.earlier || e.at) - Date.parse(ago(d))) < DAY / 2)).map(([d, from, to]) => ({ at: ago(d), from, to })) }),
       export: () => {
         const at = (days) => Math.round(Date.parse(ago(days)) / 1000);
         const known = (this.logs[msg.plant_id] || []).filter((e) => e.kind === "watered");

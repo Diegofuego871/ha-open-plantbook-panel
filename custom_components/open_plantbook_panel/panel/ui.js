@@ -109,6 +109,7 @@ export function picker(t, { label, items, value, multi, groups = [], onChange })
     filters.length > 1 && h("div", { class: "pb-groups" }, chips({ label: `${label}: ${t("filter")}`, value: "", items: [{ id: "", label: t("filterAll") }, ...filters], onChange: (id) => { group = id; list.scrollTop = 0; draw(); } })), top, list);
 }
 
+// Plus gleich neben dem Feld, die Einheit dahinter: dazwischen rückte ein langer Text es weit weg (Rückmeldung des Nutzers)
 export function stepper(t, { label, value, min, max, step = 1, unit, onChange, key }) {
   const input = h("input", { type: "number", inputmode: "numeric", min, max, value, "aria-label": label, "data-key": key });
   const set = (next) => {
@@ -118,7 +119,7 @@ export function stepper(t, { label, value, min, max, step = 1, unit, onChange, k
   };
   input.addEventListener("change", () => set(input.value));
   return h("div", { class: "pb-stepper" },
-    iconButton("minus", `${label}: ${t("less")}`, () => set(value - (value <= 10 ? 1 : step))), input, h("span", { class: "pb-sub" }, unit), iconButton("plus", `${label}: ${t("more")}`, () => set(value + (value < 10 ? 1 : step))));
+    iconButton("minus", `${label}: ${t("less")}`, () => set(value - (value <= 10 ? 1 : step))), input, iconButton("plus", `${label}: ${t("more")}`, () => set(value + (value < 10 ? 1 : step))), h("span", { class: "pb-sub" }, unit));
 }
 
 export const field = (label, control) => h("label", { class: "pb-field" }, h("span", { class: "pb-ch" }, label), control);

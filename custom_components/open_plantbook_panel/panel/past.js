@@ -36,8 +36,10 @@ export function openFind(ctx, plants, onDone = () => {}) {
     return line(badge("can", TASKS.water[1]), when, t("findRise", { from: ctx.value("moisture", item.from), to: ctx.value("moisture", item.to) }),
       toggle(many ? `${plant.name}, ${when}` : when, true, (on) => { if (on) off.delete(item); else off.add(item); count(); }));
   };
+  // Ab welchem Anstieg gezählt wurde und woher der Wert kommt
+  const usedOf = ({ points, auto, learned }) => t(!auto ? "findOwn" : learned ? "findLearned" : "findLowest", { points });
   (async () => {
-    let oldest = null;
+    let [oldest, last] = [null, null];
     try {
       // Nacheinander: ein Jahr Messwerte je Pflanze soll die Datenbank nicht auf einmal belasten
       for (const [i, plant] of plants.entries()) {
@@ -45,15 +47,16 @@ export function openFind(ctx, plants, onDone = () => {}) {
         const answer = await ctx.call("find_waterings", { plant_id: plant.id });
         if (!open) return;
         if (answer.since && (!oldest || answer.since < oldest)) oldest = answer.since;
-        if (answer.found.length) found.push({ plant, items: answer.found });
+        if (answer.found.length) found.push({ plant, items: answer.found, used: usedOf(answer) });
+        last = answer;
       }
     } catch (err) {
       return void body.replaceChildren(info(ctx.errorText(err), "alert", true));
     }
     const since = oldest && t("findSince", { date: ctx.date(Date.parse(oldest), { day: "numeric", month: "long", year: "numeric" }) });
-    if (!found.length) return void body.replaceChildren(info(oldest ? `${t("findNone")} ${since}` : t("findNoData")));
-    body.replaceChildren(h("p", { class: "pb-sub pb-lead" }, `${t("findText")} ${since}`),
-      ...found.flatMap(({ plant, items }) => [many && h("div", { class: "pb-grouphead" }, h("h3", {}, plant.name)), ...items.map((item) => row(plant, item))]).filter(Boolean), info(t("findOther")));
+    if (!found.length) return void body.replaceChildren(info(oldest ? [t("findNone"), since, !many && usedOf(last)].filter(Boolean).join(" ") : t("findNoData")));
+    body.replaceChildren(h("p", { class: "pb-sub pb-lead" }, [t("findText"), since, !many && found[0].used].filter(Boolean).join(" ")),
+      ...found.flatMap(({ plant, items, used }) => [many && h("div", { class: "pb-grouphead" }, h("h3", {}, plant.name, h("span", {}, used))), ...items.map((item) => row(plant, item))]).filter(Boolean), info(t("findOther")));
     save.hidden = false;
     count();
   })();

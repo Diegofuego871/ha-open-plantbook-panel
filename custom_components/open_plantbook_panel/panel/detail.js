@@ -92,7 +92,7 @@ export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } 
     },
     stats: () => {
       const { el, refresh } = statsPane(ctx, { live, state: choice, alive: () => now === "stats" && pane.contains(el), add: (again) => admin() && h("div", { class: "pb-actions" },
-        live().readings.moisture && button(t("find"), { iconName: "search", "data-key": "find", onclick: () => openFind(ctx, [live()], again) }),
+        live().readings.moisture && button(t("find"), { iconName: "detect", "data-key": "find", onclick: () => openFind(ctx, [live()], again) }),
         button(t("earlier"), { iconName: "calendar", "data-key": "earlier", onclick: () => openEarlier(ctx, live(), again) })) });
       queueMicrotask(() => { if (now === "stats") pane.refresh = refresh; });
       return el;

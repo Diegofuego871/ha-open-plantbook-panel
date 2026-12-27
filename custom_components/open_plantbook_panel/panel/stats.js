@@ -1,11 +1,11 @@
 // Statistik einer Pflanze: Verlauf, Anteil im guten Bereich, tiefster und höchster Wert, Giessen. Öffnet sich beim Antippen einer Pflanze, für alle
 // Benutzer. Jede Grafik baut sich bei jeder Auswahl neu auf (play in chart.js).
 const V = new URL(import.meta.url).search;
-const [{ h, icon, chips, tabs }, { METRICS, NAMES, DAY }, { HOUR, PERIODS, chart, factsOf, gridOf, highest, load, lowest, play, plot, scaleOf, showTip, words }, { dryRange, lead }, { block, info }] = await Promise.all(
+const [{ h, icon, chips, tabs }, { METRICS, NAMES, DAY }, { DAILY, HOUR, PERIODS, chart, factsOf, gridOf, highest, load, lowest, play, plot, scaleOf, showTip, words }, { dryRange, lead }, { block, info }] = await Promise.all(
   ["ui", "metrics", "chart", "tiles", "parts"].map((name) => import(`./${name}.js${V}`)));
 
 const WATER = "#2563eb";
-const WATER_PERIODS = [[30, "days30"], [90, "days90"], [365, "days365"]];
+const WATER_PERIODS = PERIODS.slice(2);
 const GOOD = [["good", "check"], ["low", "minus"], ["high", "plus"]];
 
 // Wie lange der Wert im guten Bereich lag, darunter oder darüber. Jeder Wert gilt bis zum nächsten, eine Lücke zählt nicht
@@ -86,20 +86,24 @@ function columns(color, list, { rows, zone, y0, y1, step, digits, number, unit, 
   return wrap;
 }
 
-// Tiefster und höchster Wert je Stunde, Tag oder Monat
+// Tiefster und höchster Wert je Stunde, Tag, Woche oder Monat, damit es überall etwa gleich viele Säulen gibt
+const spanOf = (days) => (days === 1 ? "spanHour" : days > DAILY ? "spanMonth" : days > 60 ? "spanWeek" : "spanDay");
+// Mittag, damit es auch in einer benachbarten Zeitzone noch derselbe Montag ist
+const monday = (at) => { const day = new Date(at); day.setHours(12, 0, 0, 0); return day.setDate(day.getDate() - ((day.getDay() + 6) % 7)); };
 function spans(ctx, k, points, limits, days) {
   const { t } = ctx;
-  const key = (at) => (days === 1 ? Math.floor(at / HOUR) : days > 60 ? ctx.date(at, { year: "numeric", month: "numeric" }) : ctx.dayOf(at));
-  const names = days === 1 ? { hour: "2-digit", minute: "2-digit" } : days > 60 ? { month: "short" } : days > 7 ? { day: "numeric", month: "numeric" } : { weekday: "short" };
-  const full = days > 60 ? { month: "long", year: "numeric" } : { weekday: "long", day: "numeric", month: "long" };
+  const [week, month] = [spanOf(days) === "spanWeek", spanOf(days) === "spanMonth"];
+  const key = (at) => (days === 1 ? Math.floor(at / HOUR) : week ? monday(at) : month ? ctx.date(at, { year: "numeric", month: "numeric" }) : ctx.dayOf(at));
+  const names = days === 1 ? { hour: "2-digit", minute: "2-digit" } : month ? { month: "short" } : days > 7 ? { day: "numeric", month: "numeric" } : { weekday: "short" };
+  const full = month ? { month: "long", year: "numeric" } : week ? { day: "numeric", month: "long" } : { weekday: "long", day: "numeric", month: "long" };
   const found = new Map();
   const [start, end] = [Date.now() - days * DAY, Date.now()];
-  for (let at = start; at < end; at += days === 1 ? HOUR : DAY / 4) if (!found.has(key(at))) found.set(key(at), { at, list: [] });
-  if (!found.has(key(end))) found.set(key(end), { at: end, list: [] });
+  for (let at = start; at < end; at += days === 1 ? HOUR : DAY / 4) if (!found.has(key(at))) found.set(key(at), { at: week ? monday(at) : at, list: [] });
+  if (!found.has(key(end))) found.set(key(end), { at: week ? monday(end) : end, list: [] });
   for (const p of points) if (p.y !== null) found.get(key(p.at))?.list.push(p.low ?? p.y, p.high ?? p.y);
   const list = [...found.values()].map(({ at, list: values }) => {
     const hour = Math.floor(at / HOUR) * HOUR;
-    const item = { tick: ctx.date(days === 1 ? hour : at, names), name: days === 1 ? ctx.when(hour) : ctx.date(at, full), title: t("noValue") };
+    const item = { tick: ctx.date(days === 1 ? hour : at, names), name: days === 1 ? ctx.when(hour) : week ? t("weekOf", { date: ctx.date(at, full) }) : ctx.date(at, full), title: t("noValue") };
     if (!values.length) return item;
     const [low, high] = [lowest(values), highest(values)];
     return { ...item, from: ctx.shown(k, low), to: ctx.shown(k, high), title: low === high ? ctx.value(k, low) : ctx.range(k, [low, high]) };
@@ -133,7 +137,7 @@ function rhythm(ctx, events, days) {
 export function statsPane(ctx, { live, state, alive, add }) {
   const { t } = ctx;
   const head = h("div");
-  const bar = h("div");
+  const bar = h("div", { class: "pb-times6" });
   const spot = h("div", { class: "pb-stats" });
   let turn = 0; // eine späte Antwort gehört nicht mehr zur gewählten Grafik
   let watered = live().watered;
@@ -184,7 +188,7 @@ export function statsPane(ctx, { live, state, alive, add }) {
     // Nachts ist es immer zu dunkel: bei der Helligkeit sagte der Anteil nichts
     const share = k === "illuminance" ? null : shares(points, limits);
     spot.replaceChildren(block("", t("chartOf", { name: ctx.metric(k) }), null, chart(ctx, k, points, limits, days, drops)),
-      h("div", { class: "pb-halves" }, share && block("", t("shareTitle"), t("shareText"), donut(ctx, share)), block("", t("spanTitle"), t(days === 1 ? "spanHour" : days > 60 ? "spanMonth" : "spanDay"), spans(ctx, k, points, limits, days))));
+      h("div", { class: "pb-halves" }, share && block("", t("shareTitle"), t("shareText"), donut(ctx, share)), block("", t("spanTitle"), t(spanOf(days)), spans(ctx, k, points, limits, days))));
   };
   const choose = () => {
     const water = state.metric === "water";

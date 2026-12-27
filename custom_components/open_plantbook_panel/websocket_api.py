@@ -225,19 +225,25 @@ def ws_done(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_find_waterings(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
-    """Vergangenes Giessen in den gespeicherten Messwerten suchen. Trägt nichts ein."""
+    """Vergangenes Giessen in den gespeicherten Messwerten erkennen. Trägt nichts ein. `points`: ab diesem Anstieg, `learned`: aus dem Verlauf gelernt."""
     if (manager := _manager(hass, connection, msg)) is not None:
-        connection.send_result(msg["id"], await past.async_find(hass, plant := manager.settings.plants[msg["plant_id"]], manager.log, msg["plant_id"], await manager.thresholds.async_fresh(plant)))
+        key, plant = msg["plant_id"], manager.settings.plants[msg["plant_id"]]
+        threshold = await manager.thresholds.async_past(plant)
+        learned = plant["detect_auto"] and bool((manager.thresholds.known(plant["sensors"].get("moisture", "")) or {}).get("points"))
+        found = {**await past.async_find(hass, plant, manager.log, key, threshold), "points": threshold[0], "auto": plant["detect_auto"], "learned": learned}
+        connection.send_result(msg["id"], found)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/learn_threshold", vol.Required("entity_id"): SENSOR})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/learn_threshold", vol.Required("entity_id"): SENSOR, vol.Optional("again", default=False): bool})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_learn_threshold(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
-    """Ab welchem Anstieg es bei diesem Bodensensor Giessen ist, aus seinem Verlauf. `points` None: zu wenig Verlauf, dann gilt `usual`."""
+    """Ab welchem Anstieg es bei diesem Bodensensor Giessen ist, aus seinem Verlauf, mit `again` neu gelernt. `points` None: zu wenig, dann gilt `usual`."""
     if (manager := _manager(hass, connection, msg)) is not None:
-        found = await manager.thresholds.async_ask(msg["entity_id"]) if "recorder" in hass.config.components else {"points": None}
-        connection.send_result(msg["id"], {"count": 0, "from": None, "to": None, "wobble": None, **found, "usual": DETECT_POINTS})
+        found = None if msg["again"] else manager.thresholds.known(msg["entity_id"])
+        if found is None:
+            found = await manager.thresholds.async_ask(msg["entity_id"]) if "recorder" in hass.config.components else {"points": None}
+        connection.send_result(msg["id"], {"count": 0, "from": None, "to": None, "wobble": None, "at": None, **found, "usual": DETECT_POINTS})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/export", vol.Required("plant_id"): str})
@@ -246,7 +252,7 @@ async def ws_learn_threshold(hass: HomeAssistant, connection: Connection, msg: M
 async def ws_export(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
     """Messwerte und Giessen einer Pflanze ohne Namen, für die Datei, die der Benutzer selbst weitergibt."""
     if (manager := _manager(hass, connection, msg)) is not None:
-        connection.send_result(msg["id"], await export.async_export(hass, plant := manager.settings.plants[msg["plant_id"]], manager.log, msg["plant_id"], await manager.thresholds.async_fresh(plant)))
+        connection.send_result(msg["id"], await export.async_export(hass, plant := manager.settings.plants[msg["plant_id"]], manager.log, msg["plant_id"], manager.thresholds.of(plant)))
 
 
 PERCENT = vol.All(vol.Coerce(float), vol.Range(0, 100))
@@ -269,6 +275,8 @@ def ws_add_waterings(hass: HomeAssistant, connection: Connection, msg: Msg) -> N
         if not past.known(manager.log, key, item["at"]):
             manager.tracker.async_done(key, "water", how="history", user=connection.user.id, at=item["at"], **{"from": item["from"], "to": item["to"]})
             added += 1
+    # Was ein Mensch bestätigt hat, sagt am meisten darüber, was bei dieser Pflanze Giessen ist
+    manager.thresholds.async_wake(stale=manager.settings.plants[key]["sensors"].get("moisture") if added else None)
     connection.send_result(msg["id"], {"added": added})
 
 

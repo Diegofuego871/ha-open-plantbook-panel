@@ -136,22 +136,30 @@ export async function openHub(ctx, tab = "people", onDone = null) {
     return [care.problem && info(t(care.problem === "ai_missing" ? "ai_missing" : "ai_failed"), "alert", true), care.busy ? h("p", { class: "pb-sub pb-lead", role: "status" }, t("aiBusy", { count: care.missing })) : care.missing ? h("div", { class: "pb-actions" }, all) : h("p", { class: "pb-sub pb-lead", role: "status" }, t("aiDone"))];
   });
   let refreshCare = () => {};
+  // Zwei Teile, "Giessen" gleich benannt und gezeichnet wie bei der einzelnen Pflanze (Wunsch des Nutzers)
+  let part = "book";
+  const parts2 = () => h("div", { class: "pb-tabs pb-sub2" }, tabs([["book", "book", "OpenPlantbook"], ["water", "can", t("senseWater")]].map(([id, iconName, label]) => ({ id: `part:${id}`, iconName, label })), `part:${part}`, (next) => { part = next.slice(5); draw(); }));
   const common = () => slot((redraw) => {
     const { book } = ctx.data();
     const language = new Intl.DisplayNames([ctx.lang()], { type: "language" }).of(general.translate ? general.lang : ctx.lang());
     const english = !general.translate && ctx.lang() === "en";
     const wet = ctx.data().plants.filter((plant) => plant.readings.moisture);
     const known = [{ id: "", name: t("aiPreferred") }, ...choices.ai, ...(general.entity && !choices.ai.some((x) => x.id === general.entity) ? [{ id: general.entity, name: t("missing", { name: general.entity }) }] : [])];
+    if (part === "water") {
+      if (!wet.length) return info(t("waterNoSensor"));
+      return [
+        block("past", t("findTitle"), t("findAllText"), h("div", { class: "pb-actions" }, button(t(wet.length === 1 ? "find" : "findAll"), { iconName: "detect", "data-key": "findall", onclick: () => openFind(ctx, wet) }))),
+        block("export", t("exportTitle"), t("exportBlock"), h("div", { class: "pb-actions" }, button(t("exportOpen"), { iconName: "download", "data-key": "export", onclick: () => openExport(ctx, wet) }))),
+      ];
+    }
     return [
+      block("book", "OpenPlantbook", "", line(badge(book.account ? "link" : "offline"), t(book.account ? "bookLinked" : "bookUnlinked"), t("bookWhere"), h("a", { class: "pb-btn", href: "/config/integrations/integration/open_plantbook_panel", target: "_top" }, t("change")))),
       block("translate", t("aiTitle"), "", english ? info(t("aiEnglish")) : line(null, t("aiOn", { language }), t("aiOnText"), toggle(t("aiOn", { language }), general.translate, (v) => { general.translate = v; general.lang = ctx.lang(); redraw(); }, { "data-key": "ai" })),
         general.translate && [
           !choices.ai.length && info(t("ai_missing"), "alert", true),
           field(t("aiWhich"), h("select", { class: "pb-select pb-wide", "aria-label": t("aiWhich"), "data-key": "aientity", onchange: (e) => { general.entity = e.target.value; } }, known.map(({ id, name }) => h("option", { value: id, ...(id === general.entity && { selected: true }) }, name)))),
           info(t("aiInfo")), progress(),
         ]),
-      wet.length > 0 && block("past", t("findTitle"), t("findAllText"), h("div", { class: "pb-actions" }, button(t(wet.length === 1 ? "find" : "findAll"), { iconName: "search", "data-key": "findall", onclick: () => openFind(ctx, wet) }))),
-      wet.length > 0 && block("export", t("exportTitle"), t("exportBlock"), h("div", { class: "pb-actions" }, button(t("exportOpen"), { iconName: "download", "data-key": "export", onclick: () => openExport(ctx, wet) }))),
-      block("book", "OpenPlantbook", "", line(badge(book.account ? "link" : "offline"), t(book.account ? "bookLinked" : "bookUnlinked"), t("bookWhere"), h("a", { class: "pb-btn", href: "/config/integrations/integration/open_plantbook_panel", target: "_top" }, t("change")))),
     ];
   });
 
@@ -159,7 +167,7 @@ export async function openHub(ctx, tab = "people", onDone = null) {
   let now = tab;
   const draw = () => { pane.replaceChildren(panes[now]()); dialog.content.scrollTop = 0; };
   const second = h("div");
-  const show = (next) => { now = next; second.replaceChildren(...(now === "basis" ? [topics()] : [])); draw(); };
+  const show = (next) => { now = next; second.replaceChildren(...(now === "basis" ? [topics()] : now === "general" ? [parts2()] : [])); draw(); };
   const save = button(t("save"), { iconName: "check", primary: true, extra: "pb-save", "data-key": "save", onclick: () => ctx.busy(save, async () => {
     try {
       if (!same(house, before)) {

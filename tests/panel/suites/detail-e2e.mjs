@@ -86,7 +86,7 @@ for (const mobile of devices) {
   await dialog.locator('[data-key="find"]').click();
   const search = frame.getByRole("dialog").last();
   await search.locator(".pb-line").first().waitFor();
-  check("Suche: Funde mit Werten", (await search.locator(".pb-line").count()) === 3 && /von 22\s% auf 51\s%/.test(await search.locator(".pb-line").first().textContent()) && /Durchsucht seit/.test(await search.textContent()));
+  check("Suche: Funde mit Werten", (await search.locator(".pb-line").count()) === 3 && /von 22\s% auf 51\s%/.test(await search.locator(".pb-line").first().textContent()) && /Durchsucht seit.*Gezählt ab einem Anstieg von 13 Punkten, aus dem Verlauf gelernt/.test(await search.textContent()));
   check("Suche ragt nicht hinaus", !(await overflow(frame)), await overflow(frame));
   await page.screenshot({ path: `${outDir}find-${mobile ? "mobile" : "desktop"}.png` });
   await search.getByRole("switch").nth(1).click();
@@ -143,6 +143,17 @@ for (const mobile of devices) {
   await dialog.getByRole("button", { name: "Als Tabelle zeigen" }).click();
   check("Tabelle, ein Tag je Zeile", (await dialog.locator(".pb-table tbody tr").count()) === 8);
   check("Verlauf ragt nicht hinaus", !(await overflow(frame)), await overflow(frame));
+  for (const [name, days, columns] of [["3 Mon.", 90, [13, 14]], ["6 Mon.", 180, [26, 27]]]) {
+    const asked = await page.evaluate(() => window.__server.calls.length);
+    await tab(name).click();
+    await dialog.getByText("Je Woche").waitFor();
+    const call = await page.evaluate((n) => window.__server.calls.slice(n).find((c) => c.type === "recorder/statistics_during_period"), asked);
+    check(`${name}: ein Wert je Stunde`, call.period === "hour" && Math.abs((Date.now() - Date.parse(call.start_time)) / 86400000 - days) < 0.1, JSON.stringify(call));
+    check(`${name}: eine Säule je Woche`, columns.includes(await dialog.locator(".pb-col").count()), String(await dialog.locator(".pb-col").count()));
+    check(`${name}: nichts ragt hinaus`, !(await overflow(frame)), await overflow(frame));
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${outDir}stats-${days}-${mobile ? "mobile" : "desktop"}.png` });
+  }
   await tab("1 Jahr").click();
   await page.waitForFunction(() => window.__server.calls.some((c) => c.type === "recorder/statistics_during_period" && c.period === "day"));
   await dialog.locator(".pb-curve").waitFor();

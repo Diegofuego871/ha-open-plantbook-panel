@@ -102,11 +102,13 @@ async def async_learn(hass: HomeAssistant, entity_id: str, watered: Iterable[dat
 
 
 class Thresholds:
-    """Lernt einmal am Tag und sofort bei einem neuen Sensor. Bis dahin und ohne Verlauf gilt der allgemeine Wert."""
+    """Lernt beim Start, einmal am Tag, sofort bei einem neuen Sensor und auf Wunsch. Bis dahin und ohne Verlauf gilt der allgemeine Wert."""
 
     def __init__(self, hass: HomeAssistant, settings: Settings, log: Log) -> None:
         self.hass, self.settings, self.log = hass, settings, log
         self._known: dict[str, dict[str, Any]] = {}
+        # Sensoren, zu denen ein Mensch seit dem Lernen etwas eingetragen hat
+        self._stale: set[str] = set()
         self._unsubs: list[CALLBACK_TYPE] = []
         self._task: asyncio.Task[None] | None = None
         self._running = self._again = False
@@ -133,20 +135,22 @@ class Thresholds:
         return {entity_id for plant in self.settings.plants.values() if plant["detect"] and plant["detect_auto"] and (entity_id := plant["sensors"].get("moisture"))}
 
     @callback
-    def async_wake(self, *, again: bool = False) -> None:
-        """Neue Sensoren lernen, mit `again` alle."""
+    def async_wake(self, *, again: bool = False, stale: str | None = None) -> None:
+        """Neue Sensoren lernen, dazu den Sensor `stale`, mit `again` alle. Bis dahin gilt weiter, was bekannt ist."""
         self._again |= again
-        if self._unsubs and not self._running and "recorder" in self.hass.config.components and (self._again or self._sensors() - set(self._known)):
+        if stale:
+            self._stale.add(stale)
+        if self._unsubs and not self._running and "recorder" in self.hass.config.components and (self._again or self._sensors() & self._stale or self._sensors() - set(self._known)):
             self._running = True
             self._task = self.hass.async_create_background_task(self._run(), "open_plantbook_panel threshold", eager_start=False)
 
     async def _run(self) -> None:
-        wanted, again, self._again = self._sensors(), self._again, False
+        wanted, again, stale, self._again, self._stale = self._sensors(), self._again, self._stale, False, set()
         try:
             self._known = {entity_id: found for entity_id, found in self._known.items() if entity_id in wanted}
-            for entity_id in sorted(wanted if again else wanted - set(self._known)):
+            for entity_id in sorted(wanted if again else (wanted & stale) | (wanted - set(self._known))):
                 try:
-                    self._known[entity_id] = await self.async_ask(entity_id)
+                    await self.async_ask(entity_id)
                 except Exception as err:  # noqa: BLE001 - dann gilt der bisherige oder der allgemeine Wert
                     self._known.setdefault(entity_id, {"points": None})
                     _LOGGER.warning("The threshold for watering could not be learned: %s", type(err).__name__)
@@ -155,14 +159,25 @@ class Thresholds:
         self.async_wake()  # inzwischen kam vielleicht eine Pflanze dazu
 
     async def async_ask(self, entity_id: str) -> dict[str, Any]:
-        """Jetzt lernen, auch für einen Sensor, der noch zu keiner gespeicherten Pflanze gehört."""
+        """Jetzt lernen, auch für einen Sensor, der noch zu keiner gespeicherten Pflanze gehört. Das Ergebnis gilt sofort."""
         keys = [key for key, plant in self.settings.plants.items() if plant["sensors"].get("moisture") == entity_id]
-        return await async_learn(self.hass, entity_id, by_hand(self.log, keys))
+        found = {**await async_learn(self.hass, entity_id, by_hand(self.log, keys)), "at": dt_util.utcnow().isoformat()}
+        if keys:
+            self._known[entity_id] = found
+        return found
 
-    async def async_fresh(self, plant: dict[str, Any]) -> tuple[int, int]:
-        """Wie of(), wartet aber auf das erste Lernen: gleich nach dem Hinzufügen einer Pflanze wird schon nach früherem Giessen gesucht."""
-        if self._task and self._running:
-            await asyncio.wait([self._task])
+    def known(self, entity_id: str) -> dict[str, Any] | None:
+        """Was zuletzt gelernt wurde und jetzt gilt; None, wenn es noch nichts gibt."""
+        return found if (found := self._known.get(entity_id)) and "at" in found else None
+
+    async def async_past(self, plant: dict[str, Any]) -> tuple[int, int]:
+        """
+        Die Schwelle für vergangenes Giessen: Zuerst wird gelernt, auch wenn die Pflanze eben erst dazukam. Gibt der Verlauf noch nichts her, zeigt die
+        tiefste Schwelle lieber zu viel. Hier entscheidet ein Mensch, was davon eingetragen wird, und genau daraus lernt die Pflanze danach.
+        """
+        if plant["detect_auto"] and "recorder" in self.hass.config.components and (entity_id := plant["sensors"].get("moisture")):
+            if not (await self.async_ask(entity_id))["points"]:
+                return SOAK_SMALL, SOAK_SMALL
         return self.of(plant)
 
     def of(self, plant: dict[str, Any]) -> tuple[int, int]:

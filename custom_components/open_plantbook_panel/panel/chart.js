@@ -3,7 +3,11 @@ const V = new URL(import.meta.url).search;
 const [{ h, icon, button }, { METRICS, DAY, convert }, { ICONS }] = await Promise.all(["ui", "metrics", "icons"].map((name) => import(`./${name}.js${V}`)));
 
 export const HOUR = DAY / 24;
-export const PERIODS = [[1, "hours24"], [7, "days7"], [30, "days30"], [365, "days365"]];
+export const PERIODS = [[1, "hours24"], [7, "days7"], [30, "days30"], [90, "months3"], [180, "months6"], [365, "days365"]];
+// Darüber genügt ein Mittel je Tag; bis dahin je Stunde, sonst wäre ein Anstieg beim Giessen nicht zu sehen
+export const DAILY = 200;
+// Darüber steht unter der Achse nur noch der Monat
+const MONTHS = 100;
 
 async function fromHistory(ctx, entity, k, start, unit) {
   const found = await ctx.hass().callWS({ type: "history/history_during_period", start_time: new Date(start).toISOString(), entity_ids: [entity], minimal_response: true, no_attributes: true, significant_changes_only: false });
@@ -11,7 +15,7 @@ async function fromHistory(ctx, entity, k, start, unit) {
   return (found[entity] || []).map((item) => ({ at: Math.max(start, item.lu * 1000), y: item.s.trim() ? convert(k, Number(item.s), unit) : null }));
 }
 async function fromStatistics(ctx, entity, k, start, unit, days) {
-  const period = days > 60 ? "day" : "hour";
+  const period = days > DAILY ? "day" : "hour";
   const found = await ctx.hass().callWS({ type: "recorder/statistics_during_period", start_time: new Date(start).toISOString(), statistic_ids: [entity], period, types: ["mean", "min", "max"] });
   const step = period === "day" ? DAY : HOUR;
   const points = [];
@@ -55,11 +59,11 @@ const nice = (span, count) => { const raw = span / count; const ten = 10 ** Math
 // Beschriftet wird, wo etwas beginnt: Monat, Tag oder jede dritte Stunde, höchstens `most` Mal in gleichen Abständen
 function ticks(start, end, days, most) {
   const at = new Date(start);
-  const next = days > 60 ? () => at.setMonth(at.getMonth() + 1) : days > 1 ? () => at.setDate(at.getDate() + 1) : () => at.setHours(at.getHours() + 3);
+  const next = days > MONTHS ? () => at.setMonth(at.getMonth() + 1) : days > 1 ? () => at.setDate(at.getDate() + 1) : () => at.setHours(at.getHours() + 3);
   at.setMinutes(0, 0, 0);
   if (days > 1) at.setHours(0);
   else at.setHours(Math.floor(at.getHours() / 3) * 3);
-  if (days > 60) at.setDate(1);
+  if (days > MONTHS) at.setDate(1);
   const all = [];
   for (next(); at < end; next()) all.push(at.getTime());
   const every = Math.ceil(all.length / most);
@@ -157,10 +161,10 @@ export function chart(ctx, k, points, limits, days, drops = []) {
   const { t } = ctx;
   const known = points.filter((p) => p.y !== null);
   // Ein Jahr zeigt Tagesmittel: darin ist kein Anstieg innert Stunden zu sehen
-  const poured = days > 60 ? drops : atPeaks(drops, points);
+  const poured = days > DAILY ? drops : atPeaks(drops, points);
   const { y0, y1, zone, step, rows } = scaleOf(ctx, k, known.map((p) => ctx.shown(k, p.y)), limits);
   const [start, end] = [Date.now() - days * DAY, Date.now()];
-  const label = (at) => ctx.date(at, days > 60 ? { month: "short" } : days > 1 ? { day: "numeric", month: "short" } : { hour: "2-digit", minute: "2-digit" });
+  const label = (at) => ctx.date(at, days > MONTHS ? { month: "short" } : days > 1 ? { day: "numeric", month: "short" } : { hour: "2-digit", minute: "2-digit" });
   const wrap = plot(METRICS[k].color, (W, { box, tip }) => {
     const [H, L, B, R] = [260, 52, 26, 8];
     const x = (at) => L + ((Math.max(start, at) - start) / (end - start)) * (W - L - R);
@@ -186,7 +190,7 @@ export function chart(ctx, k, points, limits, days, drops = []) {
       const near = known.reduce((a, b) => (Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a));
       const px = x(near.at);
       cross.innerHTML = `<line class="pb-cross" x1="${px}" x2="${px}" y1="10" y2="${H - B}"/><circle class="pb-end2" cx="${px}" cy="${y(ctx.shown(k, near.y))}" r="5"/>`;
-      showTip({ wrap, tip }, px, ctx.value(k, near.y), days > 60 ? ctx.date(near.at, { day: "numeric", month: "short", year: "numeric" }) : ctx.when(near.at));
+      showTip({ wrap, tip }, px, ctx.value(k, near.y), days > DAILY ? ctx.date(near.at, { day: "numeric", month: "short", year: "numeric" }) : ctx.when(near.at));
     };
     const last = drawn.at(-1);
     return (part) => {

@@ -357,9 +357,8 @@ export const limitCard = (ctx, p, k, changed) => {
 };
 const chosenOf = (p) => NAMES.filter((k) => p.sensors[k]);
 
-// Entscheid "Sensoren und Grenzwerte B": zuerst alle Sensoren, darunter getrennt die Grenzwerte
-// find: sucht nach früherem Giessen, erst wenn der Sensor gespeichert ist
-export function sensorsPart(ctx, choices, p, { withLimits = true, changed, find, past } = {}) {
+// Welcher Sensor was misst. past: die Frage nach früherem Giessen beim Hinzufügen
+export function sensorsPart(ctx, choices, p, { changed, past } = {}) {
   const { t } = ctx;
   return slot((redraw) => {
     const done = () => { redraw(); changed?.(); };
@@ -374,31 +373,45 @@ export function sensorsPart(ctx, choices, p, { withLimits = true, changed, find,
     return [group("soil"), past && p.sensors.moisture && past(), group("room"),
       grouphead("battery", t("battery"), t("batteryText")),
       h("div", { class: `pb-sens${p.battery.length ? "" : " pb-none"}` }, h("button", { type: "button", class: "pb-choice", "data-key": "battery", onclick: () => openBattery(ctx, choices, p, done) }, badge(levels.length ? batteryIcon(Math.min(...levels)) : "battery", "#16a34a"),
-        h("span", { class: "pb-tx" }, h("b", {}, t("battery")), h("span", { class: "pb-sub" }, p.battery.length ? p.battery.map((id) => `${titleOf(known(choices, id))} ${valueNow(ctx, id, null)}`).join(", ") : t("chooseBattery"))), icon("next"))),
-      withLimits && [grouphead("limits", t("limits")), chosenOf(p).length ? chosenOf(p).map((k) => limitCard(ctx, p, k, changed)) : info(t("limitsNone")), p.sensors.moisture && detectPart(ctx, p, find)]];
+        h("span", { class: "pb-tx" }, h("b", {}, t("battery")), h("span", { class: "pb-sub" }, p.battery.length ? p.battery.map((id) => `${titleOf(known(choices, id))} ${valueNow(ctx, id, null)}`).join(", ") : t("chooseBattery"))), icon("next")))];
   });
 }
-export function limitsPart(ctx, p, changed) {
+// none: was ohne Sensor dasteht, beim Hinzufügen etwas anderes als in den Einstellungen
+export function limitsPart(ctx, p, changed, none = "limitsSkip") {
   const book = p.species && Object.keys(p.species.limits).length > 0;
-  return chosenOf(p).length ? [h("p", { class: "pb-sub pb-lead" }, book ? ctx.t("limitsBookText", { name: p.species.latin }) : ctx.t("limitsText")), ...chosenOf(p).map((k) => limitCard(ctx, p, k, changed))] : [info(ctx.t("limitsSkip"))];
+  return chosenOf(p).length ? [h("p", { class: "pb-sub pb-lead" }, book ? ctx.t("limitsBookText", { name: p.species.latin }) : ctx.t("limitsText")), ...chosenOf(p).map((k) => limitCard(ctx, p, k, changed))] : [info(ctx.t(none))];
 }
-function detectPart(ctx, p, find) {
+// Wann was läuft und worauf es beruht, zum Aufklappen: Wer es nicht wissen will, soll nicht darüber stolpern (Wunsch des Nutzers)
+function howPart(t) {
+  const text = h("div", { class: "pb-how", hidden: true }, [["howLiveTitle", "howLive"], ["howCheckTitle", "howCheck"], ["howLearnTitle", "howLearn"], ["howValueTitle", "howValue"], ["howPastTitle", "howPast"]].map(([title, body]) => h("p", { class: "pb-sub" }, h("b", {}, t(title)), " ", t(body))));
+  const toggle = button(t("howTitle"), { iconName: "info", "aria-expanded": "false", "data-key": "how", onclick: () => { text.hidden = !text.hidden; toggle.setAttribute("aria-expanded", String(!text.hidden)); } });
+  return h("div", {}, h("div", { class: "pb-actions" }, toggle), text);
+}
+// find: sucht nach früherem Giessen, erst wenn der Sensor gespeichert ist
+export function detectPart(ctx, p, find) {
   const { t } = ctx;
+  if (!p.sensors.moisture) return info(t("detectNone"));
   const count = (key, title, min, max, unit) => h("div", { class: "pb-line pb-wrap" }, h("div", { class: "pb-tx" }, title), stepper(t, { label: title, value: p[key], min, max, unit, key, onChange: (v) => { p[key] = v; } }));
   // Wie viel Giessen bei diesem Topf ausmacht, sagt sein Verlauf. Der eigene Wert bleibt daneben stehen, mit dem gelernten zum Vergleich
-  const [fixed, learned] = [h("div", {}, count("detect_points", t("detectPoints"), 5, 50, t("points"))), h("p", { class: "pb-sub pb-lead", "data-key": "learned", role: "status" }, t("learning"))];
+  const [fixed, learned] = [h("div", {}, count("detect_points", t("detectPoints"), 5, 50, t("points"))), h("p", { class: "pb-sub pb-lead", "data-key": "learned", role: "status" })];
   let little = false; // noch nichts gelernt: neben einem eigenen Wert sagt das nichts
-  const show = () => { fixed.hidden = p.detect_auto; learned.hidden = little && !p.detect_auto; };
-  const threshold = [h("div", { class: "pb-line pb-wrap" }, h("div", { class: "pb-tx" }, t("detectRise")), chips({ label: t("detectRise"), value: p.detect_auto ? "auto" : "own", items: [{ id: "auto", label: t("detectAuto") }, { id: "own", label: t("detectOwn") }], onChange: (v) => { p.detect_auto = v === "auto"; show(); } })), fixed, learned];
+  const again = h("div", { class: "pb-actions" }, button(t("learnAgain"), { iconName: "sync", extra: "pb-sm", "data-key": "relearn", onclick: (e) => ctx.busy(e.currentTarget, () => ask(true)) }));
+  const show = () => { fixed.hidden = p.detect_auto; learned.hidden = little && !p.detect_auto; again.hidden = learned.hidden; };
+  const threshold = [h("div", { class: "pb-line pb-wrap" }, h("div", { class: "pb-tx" }, t("detectRise")), chips({ label: t("detectRise"), value: p.detect_auto ? "auto" : "own", items: [{ id: "auto", label: t("detectAuto") }, { id: "own", label: t("detectOwn") }], onChange: (v) => { p.detect_auto = v === "auto"; show(); } })), fixed, learned, again];
   show();
-  ctx.call("learn_threshold", { entity_id: p.sensors.moisture }).then((found) => {
+  const ask = (now) => {
+    learned.textContent = t("learning");
+    return ctx.call("learn_threshold", { entity_id: p.sensors.moisture, ...(now && { again: true }) }).then(told, (err) => { learned.textContent = ctx.errorText(err); });
+  };
+  function told(found) {
     little = !found.points;
     show();
     learned.replaceChildren(h("b", {}, t(found.points ? "learned" : "learnedNot", { points: found.points || found.usual })), " ",
-      found.points && found.count ? t(found.count === 1 ? "learnedOne" : "learnedFrom", found) : t("learnedLittle"), found.wobble ? ` ${t("learnedWobble", found)}` : "");
-  }, (err) => { learned.textContent = ctx.errorText(err); });
-  const more = h("div", { hidden: !p.detect }, threshold, count("detect_confirm", t("detectConfirm"), 2, 10, t("detectReports")), h("p", { class: "pb-sub pb-lead" }, t("detectCheck")));
-  return h("div", { class: "pb-sens" }, line(badge("can", "#2563eb"), t("detectTitle"), t("detectText"), toggle(t("detectTitle"), p.detect, (v) => { p.detect = v; more.hidden = !v; }, { "data-key": "detect" })), more, find && h("div", { class: "pb-actions" }, button(t("find"), { iconName: "search", "data-key": "find", onclick: find })));
+      found.points && found.count ? t(found.count === 1 ? "learnedOne" : "learnedFrom", found) : t("learnedLittle"), found.wobble ? ` ${t("learnedWobble", found)}` : "", found.at ? ` ${t("learnedAt", { when: ctx.when(found.at) })}` : "");
+  }
+  ask();
+  const more = h("div", { hidden: !p.detect }, threshold, count("detect_confirm", t("detectConfirm"), 2, 10, t("detectReports")), howPart(t));
+  return h("div", { class: "pb-sens" }, line(badge("can", "#2563eb"), t("detectTitle"), t("detectText"), toggle(t("detectTitle"), p.detect, (v) => { p.detect = v; more.hidden = !v; }, { "data-key": "detect" })), more, find && h("div", { class: "pb-actions" }, button(t("find"), { iconName: "detect", "data-key": "find", onclick: find })));
 }
 
 /* ---------- Anzeige: was auf der Karte steht. show ist der Entwurf ---------- */

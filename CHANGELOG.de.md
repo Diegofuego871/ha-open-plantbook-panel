@@ -2,6 +2,20 @@
 
 [English](CHANGELOG.md)
 
+## [0.9.0] - 2026-12-27
+
+### Neu
+
+- Alle Statistiken haben zusätzlich "3 Monate" und "6 Monate". Der Verlauf zeigt dort Stundenmittel, die Säulen gelten je Woche.
+- "Sensoren" hat eine zweite Leiste: "Geräte", "Grenzwerte" und "Giessen". Unter Zahnrad > "Allgemein" gibt es sie auch: "OpenPlantbook" und "Giessen".
+- Unter "Giessen" steht, wann die Pflanze zuletzt gelernt hat. "Jetzt neu lernen" stösst es von Hand an, "So funktioniert die Erkennung" erklärt, was wann läuft.
+
+### Geändert
+
+- Früheres Giessen: Die Pflanze lernt immer zuerst, auch direkt nach dem Hinzufügen, und sagt, ab welchem Anstieg sie gezählt hat. Reicht der Verlauf zum Lernen nicht, zeigt sie jeden Anstieg ab 5 statt 10 Punkten. Aus deiner Auswahl lernt sie danach.
+- Der Knopf heisst jetzt "Früheres Giessen erkennen" und hat ein eigenes Symbol.
+- Bei Zählern steht das Plus direkt neben dem Feld, die Einheit dahinter.
+
 ## [0.8.0] - 2026-12-27
 
 ### Neu

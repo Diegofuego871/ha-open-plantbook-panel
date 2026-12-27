@@ -73,7 +73,7 @@ def test_one_value_per_minute() -> None:
 
 async def test_without_recorder_or_sensor_nothing_is_found(garden: Garden, ask) -> None:
     for key in (await garden.plant("Efeu"), await garden.plant(sensors={"moisture": await garden.sense("moisture", 30)})):
-        assert await ask("find_waterings", plant_id=key) == {"found": [], "since": None}
+        assert await ask("find_waterings", plant_id=key) == {"found": [], "since": None, "points": 10, "auto": True, "learned": False}
 
 
 @pytest.fixture
@@ -101,7 +101,9 @@ async def test_find_and_add(recorded, ask) -> None:
     assert parse(answer["since"]) == old + timedelta(minutes=30)
     new, first = answer["found"]
     assert parse(first["at"]) == old + timedelta(hours=10, minutes=30) and (first["from"], first["to"]) == (25, 48)
-    assert (new["from"], new["to"]) == (24, 46)
+    assert (new["from"], new["to"]) == (24, 45)
+    # Zum Lernen reicht es noch nicht: dann zeigt die tiefste Schwelle lieber zu viel, denn ein Mensch wählt aus
+    assert (answer["points"], answer["auto"], answer["learned"]) == (5, True, False)
     assert garden.log(key) == [], "Suchen trägt nichts ein"
 
     assert await ask("add_waterings", plant_id=key, items=[new, first]) == {"added": 2}
@@ -164,7 +166,9 @@ async def test_export(recorded, ask) -> None:
     assert [(event["kind"], event.get("how")) for event in answer["events"]] == [("watered", "history"), ("repotted", "panel")]
     assert answer["events"][0]["at"] == int(parse(first["at"]).timestamp())
     # Nur was ein Mensch eingetragen hat, gilt schon als bestätigt
-    assert [(item["at"], item["sure"], item["mark"]) for item in answer["rises"]] == [(int(parse(new["at"]).timestamp()), True, None), (int(parse(first["at"]).timestamp()), True, "yes")]
+    # Mit der tiefsten Schwelle beginnt dasselbe Giessen schon beim ersten, kleinen Schritt, 20 Minuten früher
+    began = int((parse(new["at"]) + timedelta(minutes=20)).timestamp())
+    assert [(item["at"], item["sure"], item["mark"]) for item in answer["rises"]] == [(began, True, None), (int(parse(first["at"]).timestamp()), True, "yes")]
     text = json.dumps(answer, ensure_ascii=False)
     assert not [word for word in ("eheim", "Geigenfeige", "sensor.", "notify.", key, user.id, own["id"]) if word in text]
 
@@ -241,23 +245,40 @@ def test_what_a_person_entered_is_water() -> None:
 async def test_the_plant_uses_what_was_learned(recorded, ask) -> None:
     garden, key, _ = recorded
     manager = garden.manager
-    await manager.thresholds.async_fresh(manager.settings.plants[key])
     # Zweimal gegossen, um 23 und 22 Punkte, das zweite Mal erst vor drei Stunden: das zählt noch nicht
     answer = await ask("learn_threshold", entity_id="sensor.topf_moisture")
     assert answer["points"] is None and answer["usual"] == 10 and manager.tracker.threshold(manager.settings.plants[key]) == (10, 5)
     # Ein Mensch bestätigt beide
     await ask("add_waterings", plant_id=key, items=(await ask("find_waterings", plant_id=key))["found"])
+    # und genau daraus lernt die Pflanze gleich danach von selbst
+    await garden.hass.async_block_till_done(wait_background_tasks=True)
     answer = await ask("learn_threshold", entity_id="sensor.topf_moisture")
     assert (answer["points"], answer["count"], answer["from"], answer["to"]) == (11, 2, 22, 23)
-    manager.thresholds.async_wake(again=True)
-    assert await manager.thresholds.async_fresh(manager.settings.plants[key]) == (11, 5)
+    assert manager.tracker.threshold(manager.settings.plants[key]) == (11, 5)
+    # Bekanntes kommt ohne neue Rechnung, "Jetzt neu lernen" rechnet
+    garden.freezer.tick(60)
+    assert (await ask("learn_threshold", entity_id="sensor.topf_moisture"))["at"] == answer["at"]
+    assert (await ask("learn_threshold", entity_id="sensor.topf_moisture", again=True))["at"] > answer["at"]
+    # Auch früheres Giessen zählt ab dem gelernten Wert, und die Antwort sagt es
+    found = await ask("find_waterings", plant_id=key)
+    assert (found["points"], found["auto"], found["learned"]) == (11, True, True)
     assert (await ask("export", plant_id=key))["detect"] == {"on": True, "auto": True, "points": 11, "confirm": 3}
     # Wer selbst einen Wert einstellt, hat das letzte Wort
     await garden.change(key, detect_auto=False, detect_points=20)
     assert manager.tracker.threshold(manager.settings.plants[key]) == (20, 5)
+    found = await ask("find_waterings", plant_id=key)
+    assert (found["points"], found["auto"], found["learned"]) == (20, False, False)
+
+
+async def test_a_new_plant_learns_before_it_looks_back(recorded, ask) -> None:
+    """Beim Hinzufügen kommt die Suche sofort: Sie wartet auf das Lernen, statt mit dem allgemeinen Wert zu beginnen."""
+    garden, key, _ = recorded
+    garden.manager.thresholds._known.clear()
+    await ask("find_waterings", plant_id=key)
+    assert garden.manager.thresholds.known("sensor.topf_moisture") is not None
 
 
 async def test_without_a_recorder_the_usual_value_applies(garden: Garden, ask) -> None:
     key = await garden.plant(sensors={"moisture": await garden.sense("moisture", 30)})
-    assert await ask("learn_threshold", entity_id="sensor.topf_moisture") == {"points": None, "count": 0, "from": None, "to": None, "wobble": None, "usual": 10}
+    assert await ask("learn_threshold", entity_id="sensor.topf_moisture") == {"points": None, "count": 0, "from": None, "to": None, "wobble": None, "at": None, "usual": 10}
     assert garden.manager.tracker.threshold(garden.manager.settings.plants[key]) == (10, 5)

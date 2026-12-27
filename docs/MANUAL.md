@@ -81,11 +81,11 @@ The button with the arrows at the top of the panel starts arranging. Use the han
 
 ## Statistics
 
-Tapping a plant opens its statistics, for every user. Choose the reading or "Watering" at the top and the period below. The charts build up anew with every choice:
+Tapping a plant opens its statistics, for every user. Choose the reading or "Watering" at the top and the period below, from 24 hours through 30 days, 3 and 6 months to one year. Up to 6 months the history shows one mean per hour, as far as Home Assistant has it, for the year one per day. The charts build up anew with every choice:
 
 - **History** with the good range. For soil moisture a drop shows when the plant was watered. It sits at the peak of the rise, even if "Watered" was pressed hours later; the log keeps the time of the entry.
 - **In the good range:** share of time, measured by the current limits. It is left out for brightness, because nights are always dark.
-- **Lowest and highest value** per hour, day or month.
+- **Lowest and highest value** per hour, day, week or month.
 - **Watering:** how many days lay in between, from the log.
 
 ![Statistics of a plant](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/detail-en.jpg)
@@ -113,7 +113,7 @@ If the card is missing after an update, reload the page; in the app reset the fr
 
 A plant counts as watered when the soil moisture rises clearly within four hours, or by at least 5 percentage points when the soil was too dry before and is back in the good range afterwards. A sudden jump counts as well: when watering, the value often shoots up, falls back within minutes and stays only a few points higher. For this it must rise by about 70 % of the threshold at once and stay at least 3 points higher for half an hour.
 
-**Each plant learns what "clearly" means.** Watering lifts the value by 8 points in one pot and by 50 in the next. That is why "Sensors" > "Detect watering" is set to "Automatic": once a day the integration looks through the history of the last 180 days and puts the threshold between the usual watering and the swings without water, such as sun on the sensor. Below it you see what was learned and from what. As long as the history holds fewer than two waterings, 10 points apply. With "Own value" you set the threshold yourself.
+**Each plant learns what "clearly" means.** Watering lifts the value by 8 points in one pot and by 50 in the next. That is why "Sensors" > "Watering" is set to "Automatic": when Home Assistant starts, then once a day and at once for a new sensor, the integration looks through the history of the last 180 days and puts the threshold between the usual watering and the swings without water, such as sun on the sensor. Below it you see what was learned, from what and when. "Learn again now" starts it by hand, "How the detection works" opens the explanation. As long as the history holds fewer than two waterings, 10 points apply. With "Own value" you set the threshold yourself.
 
 So that a single wrong value does not count:
 
@@ -123,18 +123,18 @@ So that a single wrong value does not count:
 - If the sensor stops reporting after the rise, the value counts only after two hours.
 - When you choose another sensor, the comparison starts anew.
 
-Then the reminder ends, the message disappears from the phones, the schedule starts anew, and the log shows it as detected with the values before and after. If it was wrong, undo it in the log. The number of readings is set per plant under "Sensors"; the detection can also be switched off.
+Then the reminder ends, the message disappears from the phones, the schedule starts anew, and the log shows it as detected with the values before and after. If it was wrong, undo it in the log. The number of readings is set per plant under "Sensors" > "Watering"; the detection can also be switched off.
 
-### Search past watering
+### Detect past watering
 
-The button "Search past watering" applies the same check to the stored readings, up to one year back. For all plants at once it is under the gear > "General", for one plant in its settings under "Sensors" and in its statistics under "Watering". You see every find with its time and values, switch off what is wrong and add the rest. In the statistics, next to it, you can add a single watering by hand. Both are for administrators only. A date before the last time only appears in the log and changes neither "last" nor the schedule; the same goes for repotting, pruning and your own tasks.
+The button "Detect past watering" applies the same check to the stored readings, up to one year back. The plant first learns anew which rise counts as watering, also right after adding it. The finds say which value applied. If the history is too short to learn from, every rise from 5 points is shown: rather one too many, because you choose. If at least two remain, it learns from your choice. For all plants at once the button is under the gear > "General" > "Watering", for one plant in its settings under "Sensors" > "Watering" and in its statistics under "Watering". You see every find with its time and values, switch off what is wrong and add the rest. In the statistics, next to it, you can add a single watering by hand. Both are for administrators only. A date before the last time only appears in the log and changes neither "last" nor the schedule; the same goes for repotting, pruning and your own tasks.
 
 - Home Assistant keeps single readings for ten days by default, before that only an hourly mean. Older watering is therefore detected less reliably.
 - If the sensor was in another pot before, those finds do not belong to this plant.
 
 ### Export data
 
-Under the gear > "General" you save the readings of chosen plants as a file, to check the detection of watering and the estimated days with it. For administrators only.
+Under the gear > "General" > "Watering" you save the readings of chosen plants as a file, to check the detection of watering and the estimated days with it. For administrators only.
 
 1. Choose plants, "Continue".
 2. Say for each rise of the soil moisture whether it was watering. Small rises that did not count as watering are listed too: they show whether the threshold is right. Leave what you are not sure about on "Don't know". The filters above show only what is open or only one plant. What was entered by hand is already answered. If a watering is missing, add it in the statistics first.
@@ -223,7 +223,7 @@ The round icon of the sender is the picture of the plant as well, for your own p
 
 ## Translating care tips
 
-OpenPlantbook provides the care tips in English. Under gear > "General" you can have them translated into the language of your panel by an AI from Home Assistant. This is off by default.
+OpenPlantbook provides the care tips in English. Under gear > "General" > "OpenPlantbook" you can have them translated into the language of your panel by an AI from Home Assistant. This is off by default.
 
 - It needs an integration in Home Assistant that offers AI tasks (`ai_task`). Choose a specific one or the one preferred in Home Assistant.
 - Only the Latin name of the species and its tips are sent. Each species is translated once and then kept. Depending on the AI, this costs something.

@@ -152,11 +152,15 @@ for (const mobile of devices) {
   await dialog.locator('[data-key="aientity"]').selectOption("ai_task.beispiel");
   await fits("Allgemein");
 
+  check("Allgemein in zwei Teilen", (await dialog.locator("[data-tab^='part:']").allTextContents()).join() === "OpenPlantbook,Giessen" && (await dialog.locator('[data-key="findall"], [data-key="export"]').count()) === 0);
+  await dialog.locator('[data-tab="part:water"]').click();
+  await fits("Allgemein, Giessen");
   // Früheres Giessen bei allen Pflanzen suchen, je Pflanze auswählen
   await dialog.locator('[data-key="findall"]').click();
   const search = frame.getByRole("dialog").last();
   await search.locator('[data-key="add"]').waitFor();
-  const heads = await search.locator(".pb-grouphead h3").allTextContents();
+  const heads = await search.locator(".pb-grouphead h3").evaluateAll((all) => all.map((el) => el.firstChild.textContent));
+  check("Suche bei allen: woher die Schwelle kommt", (await search.getByText("Gezählt ab einem Anstieg von 13 Punkten, aus dem Verlauf gelernt.").count()) === 4);
   check("Suche bei allen: nach Pflanze geordnet", heads.length === 4 && (await search.locator(".pb-line").count()) >= 9 && !heads.includes("Efeutute"), JSON.stringify(heads));
   await fits("Suche bei allen");
   await page.screenshot({ path: `${outDir}find-all-${mobile ? "mobile" : "desktop"}.png` });
@@ -222,6 +226,8 @@ for (const mobile of devices) {
     await out.locator(".pb-df").getByRole("button", { name: "Schliessen" }).click();
     check("Export: danach schliesst das Fenster ohne Rückfrage", (await frame.getByRole("dialog").count()) === 1);
   }
+  await dialog.locator('[data-tab="part:book"]').click();
+  check("Beim Wechsel bleibt, was eingestellt ist", (await dialog.locator('[data-key="ai"]').getAttribute("aria-checked")) === "true");
   await page.evaluate(() => { window.__server.foreign = true; });
   await dialog.locator('[data-key="save"]').click();
   await frame.locator(".pb-toast", { hasText: "inzwischen anderswo geändert" }).waitFor();

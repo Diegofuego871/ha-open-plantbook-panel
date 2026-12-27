@@ -2,6 +2,20 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.9.0] - 2026-12-27
+
+### Added
+
+- All statistics also offer "3 months" and "6 months". The history shows hourly means there, the columns stand for one week each.
+- "Sensors" has a second bar: "Devices", "Limits" and "Watering". The gear > "General" has one too: "OpenPlantbook" and "Watering".
+- "Watering" shows when the plant last learned. "Learn again now" starts it by hand, "How the detection works" explains what runs when.
+
+### Changed
+
+- Past watering: the plant always learns first, also right after adding it, and says from which rise it counted. If the history is too short to learn from, it shows every rise from 5 instead of 10 points. It then learns from your choice.
+- The button is now called "Detect past watering" and has its own icon.
+- In counters the plus is right next to the field, with the unit behind it.
+
 ## [0.8.0] - 2026-12-27
 
 ### Added

@@ -35,7 +35,7 @@ Ein Token musst du nicht erstellen: Das holt sich die Integration mit diesen bei
 Im Panel "Pflanzen" auf "+" tippen. Nur der Name ist Pflicht.
 
 1. **Pflanze:** Name, Bereich, Art und Bild. Die Art suchst du bei OpenPlantbook oder gibst sie selbst ein.
-2. **Sensoren:** Jeder Messwert hat seine eigene Auswahl. Bodenfeuchte, Leitfähigkeit und Bodentemperatur kommen meist vom Sensor im Topf, Temperatur, Luftfeuchte, Helligkeit und CO₂ dürfen von einem anderen Gerät stammen. "Aus Gerät übernehmen" füllt mehrere auf einmal. Fehlt ein Sensor in der Liste, hilft "Sensor fehlt? Alle anzeigen". Mit Bodenfeuchtesensor kannst du gleich früheres Giessen suchen lassen: Nach dem Hinzufügen siehst du die Funde und wählst, was eingetragen wird.
+2. **Sensoren:** Jeder Messwert hat seine eigene Auswahl. Bodenfeuchte, Leitfähigkeit und Bodentemperatur kommen meist vom Sensor im Topf, Temperatur, Luftfeuchte, Helligkeit und CO₂ dürfen von einem anderen Gerät stammen. "Aus Gerät übernehmen" füllt mehrere auf einmal. Fehlt ein Sensor in der Liste, hilft "Sensor fehlt? Alle anzeigen". Mit Bodenfeuchtesensor kannst du gleich früheres Giessen erkennen lassen: Nach dem Hinzufügen lernt die Pflanze zuerst ihren Wert, dann siehst du die Funde und wählst, was eingetragen wird.
 3. **Grenzwerte:** aus OpenPlantbook, allgemeine Werte oder eigene. Die Herkunft steht dabei.
 4. **Mitteilungen:** wer sie bekommt, dazu Aufgaben nach Zeitplan.
 
@@ -81,11 +81,11 @@ Der Knopf mit den Pfeilen oben im Panel schaltet das Ordnen ein. Am Griff versch
 
 ## Statistik
 
-Antippen einer Pflanze öffnet ihre Statistik, für alle Benutzer. Oben wählst du den Messwert oder "Giessen", darunter den Zeitraum. Die Grafiken bauen sich bei jeder Auswahl neu auf:
+Antippen einer Pflanze öffnet ihre Statistik, für alle Benutzer. Oben wählst du den Messwert oder "Giessen", darunter den Zeitraum, von 24 Stunden über 30 Tage, 3 und 6 Monate bis zu einem Jahr. Bis 6 Monate zeigt der Verlauf ein Mittel je Stunde, soweit Home Assistant es hat, beim Jahr eines je Tag. Die Grafiken bauen sich bei jeder Auswahl neu auf:
 
 - **Verlauf** mit dem guten Bereich. Bei der Bodenfeuchte zeigt ein Tropfen, wann gegossen wurde. Er steht an der Spitze des Anstiegs, auch wenn "Gegossen" erst Stunden später gedrückt wurde; im Protokoll bleibt die Zeit des Eintrags.
 - **Im guten Bereich:** Anteil der Zeit, gemessen an den heutigen Grenzwerten. Bei der Helligkeit fehlt er, weil es nachts immer dunkel ist.
-- **Tiefster und höchster Wert** je Stunde, Tag oder Monat.
+- **Tiefster und höchster Wert** je Stunde, Tag, Woche oder Monat.
 - **Giessen:** wie viele Tage dazwischen lagen, aus dem Protokoll.
 
 ![Statistik einer Pflanze](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/detail-de.jpg)
@@ -113,7 +113,7 @@ Fehlt die Karte nach einem Update, die Seite neu laden, in der App unter "Compan
 
 Als gegossen gilt eine Pflanze, wenn die Bodenfeuchte innert vier Stunden deutlich steigt, oder um mindestens 5 Prozentpunkte, wenn die Erde vorher zu trocken war und danach wieder im guten Bereich liegt. Auch ein plötzlicher Sprung zählt: Beim Giessen schnellt der Wert oft hoch, fällt innert Minuten zurück und bleibt nur wenige Punkte höher. Dafür muss er auf einmal um etwa 70 % der Schwelle steigen und eine halbe Stunde lang mindestens 3 Punkte höher bleiben.
 
-**Was "deutlich" heisst, lernt jede Pflanze selbst.** Bei der einen hebt Giessen den Wert um 8 Punkte, bei der nächsten um 50. Unter "Sensoren" > "Giessen erkennen" steht darum "Automatisch": Einmal am Tag durchsucht die Integration den Verlauf der letzten 180 Tage und legt die Schwelle zwischen das übliche Giessen und die Schwankungen ohne Wasser, etwa durch Sonne auf dem Sensor. Darunter steht, was sie gelernt hat und woraus. Solange weniger als zwei Wassergaben im Verlauf sind, gelten 10 Punkte. Mit "Eigener Wert" legst du die Schwelle selbst fest.
+**Was "deutlich" heisst, lernt jede Pflanze selbst.** Bei der einen hebt Giessen den Wert um 8 Punkte, bei der nächsten um 50. Unter "Sensoren" > "Giessen" steht darum "Automatisch": Beim Start von Home Assistant, danach einmal am Tag und sofort bei einem neuen Sensor durchsucht die Integration den Verlauf der letzten 180 Tage und legt die Schwelle zwischen das übliche Giessen und die Schwankungen ohne Wasser, etwa durch Sonne auf dem Sensor. Darunter steht, was sie gelernt hat, woraus und wann zuletzt. "Jetzt neu lernen" stösst es von Hand an, "So funktioniert die Erkennung" klappt die Erklärung auf. Solange weniger als zwei Wassergaben im Verlauf sind, gelten 10 Punkte. Mit "Eigener Wert" legst du die Schwelle selbst fest.
 
 Damit ein einzelner falscher Wert nicht zählt:
 
@@ -123,18 +123,18 @@ Damit ein einzelner falscher Wert nicht zählt:
 - Meldet der Sensor nach dem Anstieg nichts mehr, gilt der Wert erst nach zwei Stunden.
 - Wählst du einen anderen Sensor, beginnt der Vergleich neu.
 
-Danach endet die Erinnerung, die Meldung verschwindet von den Telefonen, der Zeitplan beginnt neu, und im Protokoll steht "erkannt" mit den Werten vorher und nachher. War es falsch, nimmst du es im Protokoll zurück. Die Anzahl Messwerte stellst du je Pflanze unter "Sensoren" ein, die Erkennung lässt sich auch ausschalten.
+Danach endet die Erinnerung, die Meldung verschwindet von den Telefonen, der Zeitplan beginnt neu, und im Protokoll steht "erkannt" mit den Werten vorher und nachher. War es falsch, nimmst du es im Protokoll zurück. Die Anzahl Messwerte stellst du je Pflanze unter "Sensoren" > "Giessen" ein, die Erkennung lässt sich auch ausschalten.
 
-### Früheres Giessen suchen
+### Früheres Giessen erkennen
 
-Der Knopf "Früheres Giessen suchen" sucht mit derselben Prüfung in den gespeicherten Messwerten, höchstens ein Jahr zurück. Für alle Pflanzen auf einmal steht er unter Zahnrad > "Allgemein", für eine in ihren Einstellungen unter "Sensoren" und in ihrer Statistik unter "Giessen". Du siehst jeden Fund mit Zeitpunkt und Werten, schaltest Falsches aus und trägst den Rest ein. In der Statistik daneben trägst du mit "Nachtragen" ein einzelnes Giessen von Hand ein. Beides können nur Administratoren. Ein Datum vor der letzten Erledigung steht nur im Protokoll und ändert weder "Zuletzt" noch den Zeitplan, auch bei Umtopfen, Zurückschneiden und eigenen Aufgaben.
+Der Knopf "Früheres Giessen erkennen" wendet dieselbe Prüfung auf die gespeicherten Messwerte an, höchstens ein Jahr zurück. Zuerst lernt die Pflanze neu, ab welchem Anstieg es Giessen ist, auch gleich nach dem Hinzufügen. Die Funde sagen, welcher Wert galt. Reicht der Verlauf zum Lernen nicht, zeigt sie jeden Anstieg ab 5 Punkten: lieber einen zu viel, denn du wählst aus. Sind es danach mindestens zwei, lernt sie aus deiner Auswahl. Für alle Pflanzen auf einmal steht der Knopf unter Zahnrad > "Allgemein" > "Giessen", für eine in ihren Einstellungen unter "Sensoren" > "Giessen" und in ihrer Statistik unter "Giessen". Du siehst jeden Fund mit Zeitpunkt und Werten, schaltest Falsches aus und trägst den Rest ein. In der Statistik daneben trägst du mit "Nachtragen" ein einzelnes Giessen von Hand ein. Beides können nur Administratoren. Ein Datum vor der letzten Erledigung steht nur im Protokoll und ändert weder "Zuletzt" noch den Zeitplan, auch bei Umtopfen, Zurückschneiden und eigenen Aufgaben.
 
 - Einzelne Messwerte bewahrt Home Assistant ab Werk zehn Tage auf, davor nur ein Mittel je Stunde. Älteres Giessen wird darum weniger sicher erkannt.
 - Steckte der Sensor früher in einem anderen Topf, gehören diese Funde nicht zu dieser Pflanze.
 
 ### Daten exportieren
 
-Unter Zahnrad > "Allgemein" speicherst du die Messwerte ausgewählter Pflanzen als Datei, um damit die Erkennung des Giessens und die Schätzung der Tage zu prüfen. Nur Administratoren können das.
+Unter Zahnrad > "Allgemein" > "Giessen" speicherst du die Messwerte ausgewählter Pflanzen als Datei, um damit die Erkennung des Giessens und die Schätzung der Tage zu prüfen. Nur Administratoren können das.
 
 1. Pflanzen wählen, "Weiter".
 2. Zu jedem Anstieg der Bodenfeuchte sagen, ob es Giessen war. Auch knappe Anstiege stehen da, die nicht als Giessen zählten: Sie zeigen, ob die Schwelle stimmt. Was du nicht sicher weisst, lässt du auf "Weiss nicht". Die Filter darüber zeigen nur Offenes oder nur eine Pflanze. Von Hand Eingetragenes ist schon beantwortet. Fehlt ein Giessen, trag es vorher in der Statistik nach.
@@ -223,7 +223,7 @@ Das runde Symbol des Absenders ist ebenfalls das Bild der Pflanze, bei eigenen F
 
 ## Pflegetipps übersetzen
 
-OpenPlantbook liefert die Pflegetipps auf Englisch. Unter Zahnrad > "Allgemein" lässt du sie mit einer KI aus Home Assistant in die Sprache deines Panels übersetzen. Ab Werk ist das aus.
+OpenPlantbook liefert die Pflegetipps auf Englisch. Unter Zahnrad > "Allgemein" > "OpenPlantbook" lässt du sie mit einer KI aus Home Assistant in die Sprache deines Panels übersetzen. Ab Werk ist das aus.
 
 - Es braucht eine Integration in Home Assistant, die KI-Aufgaben anbietet (`ai_task`). Du wählst eine bestimmte oder die in Home Assistant bevorzugte.
 - Gesendet werden nur der lateinische Name der Art und ihre Tipps. Jede Art wird einmal übersetzt und dann behalten. Je nach KI kostet das etwas.

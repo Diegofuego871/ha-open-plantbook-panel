@@ -1,7 +1,7 @@
 // Fenster einer Pflanze mit ihren Einstellungen, und der geführte Ablauf für eine neue (Entscheid "Schritt für Schritt").
 const V = new URL(import.meta.url).search;
 const [{ h, badge, button, iconButton, field, toggle, tabs, openDialog, confirm, toast }, { SHOW, COLORS, TASKS, newId, preview, same }, { createTile, paintFace }, { openSpecies }, parts, { designBlock, pushPart, recipientsBlock, repeatBlock, rulesBlock }, { openFind }] = await Promise.all(["ui", "metrics", "tiles", "species", "parts", "push", "past"].map((name) => import(`./${name}.js${V}`)));
-const { areaSelect, discard, input, limitsPart, line, openPicture, ownPart, photoButton, sensorsPart, slot, tasksPart, withPreview } = parts;
+const { areaSelect, detectPart, discard, input, limitsPart, line, openPicture, ownPart, photoButton, sensorsPart, slot, tasksPart, withPreview } = parts;
 
 // Der Entwurf ohne das, was nicht zur Pflanze gehört
 const plantOf = ({ area_id, ...plant }) => ({ ...plant, name: plant.name.trim() });
@@ -18,6 +18,9 @@ function identity(ctx, p, paint, adding) {
     h("div", { class: "pb-duo" }, field(t("name"), input(t("name"), p.name, (v) => { p.name = v; paint(); }, { maxlength: 60, placeholder: t("nameHint"), "data-key": "name" })), field(t("area"), areaSelect(ctx, p.area_id, (v) => { p.area_id = v; paint(); }))));
   });
 }
+
+// Unter "Sensoren" steht eine zweite Leiste: alles untereinander war am Telefon zu lang (Wunsch des Nutzers)
+const SENSES = [["sources", "device", "senseSources"], ["limits", "tune", "senseLimits"], ["water", "can", "senseWater"]];
 
 export async function openSettings(ctx, id, tab = "look") {
   const { t, root } = ctx;
@@ -37,14 +40,22 @@ export async function openSettings(ctx, id, tab = "look") {
   };
   const panes = {
     look: () => withPreview(t("preview"), [identity(ctx, p, paint), h("div", { class: "pb-gap" }), designBlock(ctx, p, view, paint), ownPart(ctx, p.show, paint)], tile.el),
-    sensors: () => sensorsPart(ctx, choices, p, { changed: paint, find: live()?.options.sensors.moisture && (() => openFind(ctx, [live()])) }),
+    sensors: () => h("div", {}, {
+      sources: () => sensorsPart(ctx, choices, p, { changed: paint }),
+      limits: () => limitsPart(ctx, p, paint, "limitsNone"),
+      water: () => detectPart(ctx, p, live()?.options.sensors.moisture && (() => openFind(ctx, [live()]))),
+    }[sense]()),
     push: () => {
       const { body, side } = pushPart(ctx, choices, p, () => ({ plant: draftOf(ctx, p), area_id: p.area_id, plant_id: id }), paint);
       return withPreview(t("notePreview"), body, side);
     },
     remind: () => h("div", {}, repeatBlock(ctx, p, paint), tasksPart(ctx, p, live()?.tasks || [], paint)),
   };
-  const show = (now) => { pane.replaceChildren(panes[now]()); paint(); dialog.content.scrollTop = 0; };
+  let sense = "sources"; // bleibt gewählt, solange das Fenster offen ist
+  const second = h("div");
+  const draw = (now) => { pane.replaceChildren(panes[now]()); paint(); dialog.content.scrollTop = 0; };
+  const senses = () => h("div", { class: "pb-tabs pb-sub2" }, tabs(SENSES.map(([key, iconName, label]) => ({ id: `sense:${key}`, iconName, label: t(label) })), `sense:${sense}`, (next) => { sense = next.slice(6); draw("sensors"); }));
+  const show = (now) => { second.replaceChildren(...(now === "sensors" ? [senses()] : [])); draw(now); };
   let gone = false;
   const stop = ctx.onData(() => {
     if (live()) return void paint();
@@ -83,7 +94,7 @@ export async function openSettings(ctx, id, tab = "look") {
   } });
   const dialog = openDialog(root, t, {
     title: p.name, label: t("settingsOf", { name: p.name }), look: { color: p.show.color, symbol: "leaf", where: "" }, body: pane,
-    bar: h("div", { class: "pb-tabs" }, tabs([["look", "palette", "tabLook"], ["sensors", "device", "tabSensors"], ["push", "bell", "tabPush"], ["remind", "repeat", "tabRemind"]].map(([key, iconName, label]) => ({ id: key, iconName, label: t(label) })), tab, (now) => show(now))),
+    bar: h("div", {}, h("div", { class: "pb-tabs" }, tabs([["look", "palette", "tabLook"], ["sensors", "device", "tabSensors"], ["push", "bell", "tabPush"], ["remind", "repeat", "tabRemind"]].map(([key, iconName, label]) => ({ id: key, iconName, label: t(label) })), tab, (now) => show(now))), second),
     footer: [remove, button(t("cancel"), { iconName: "close", onclick: () => dialog.ask() }), save],
     canClose: async () => gone || same(p, before) || discard(ctx), onClose: () => stop(),
   });
@@ -121,7 +132,7 @@ export async function openAdd(ctx) {
   };
   const steps = [
     ["stepPlant", () => [identity(ctx, p, paint, true)], true],
-    ["stepSensors", () => [h("p", { class: "pb-sub pb-lead" }, t("sensorsText")), sensorsPart(ctx, choices, p, { withLimits: false, changed: paint, past })]],
+    ["stepSensors", () => [h("p", { class: "pb-sub pb-lead" }, t("sensorsText")), sensorsPart(ctx, choices, p, { changed: paint, past })]],
     ["stepLimits", () => limitsPart(ctx, p, paint), true],
     ["stepPush", () => { suggest(); return [recipientsBlock(ctx, choices, p, paint), Object.keys(p.sensors).length > 0 && rulesBlock(ctx, p, paint, { tasks: false }), tasksPart(ctx, p, [], paint)]; }],
   ];
