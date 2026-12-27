@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 import math
@@ -141,3 +142,36 @@ async def test_the_estimate_is_back_right_after_a_reload(recorder_mock, garden: 
         await garden.restart()
         await garden.hass.async_block_till_done(wait_background_tasks=True)
         assert before and garden.manager.view(key)["dry"] == before
+
+
+async def test_unloading_ends_the_learning(recorder_mock, garden: Garden, caplog: pytest.LogCaptureFixture) -> None:
+    asked, gate = [], asyncio.Event()
+    gate.set()
+
+    async def load(_hass, entity_id: str, *_args, **_options) -> list:
+        asked.append(entity_id)
+        await gate.wait()
+        return []
+
+    async def settle() -> list[str]:
+        await garden.hass.async_block_till_done(wait_background_tasks=True)
+        found = list(asked)
+        asked.clear()
+        return found
+
+    with patch("custom_components.open_plantbook_panel.forecast.load", load):
+        sensors = [await garden.sense("moisture", 40, pot) for pot in ("a", "b", "c")]
+        for sensor in sensors:
+            await garden.plant(sensor, sensors={"moisture": sensor})
+        assert await settle() == sensors
+        # Ein Lauf über alle drei wartet noch auf die erste Antwort, dann wird entladen
+        gate.clear()
+        await garden.restart()
+        assert asked == sensors[:1]
+        assert await garden.hass.config_entries.async_unload(garden.entry.entry_id)
+        gate.set()
+        assert await settle() == sensors[:1], "nach dem Entladen kommt keine Abfrage mehr"
+        # Abgebrochen ist nicht gescheitert, und der nächste Start lernt wieder alle
+        assert "could not be estimated" not in caplog.text
+        assert await garden.hass.config_entries.async_setup(garden.entry.entry_id)
+        assert await settle() == sensors

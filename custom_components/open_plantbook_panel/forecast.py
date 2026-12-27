@@ -11,6 +11,7 @@ Zu wenig Werte ergeben keine Zahl statt einer geratenen.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta
 import logging
 import math
@@ -136,6 +137,7 @@ class Forecast:
         self.hass, self.settings, self._changed = hass, settings, changed
         self._tables: dict[str, list[float] | None] = {}
         self._unsubs: list[CALLBACK_TYPE] = []
+        self._task: asyncio.Task[None] | None = None
         self._running = self._again = False
 
     @callback
@@ -149,6 +151,8 @@ class Forecast:
         for unsub in self._unsubs:
             unsub()
         self._unsubs = []
+        if self._task:
+            self._task.cancel()
 
     def _sensors(self) -> set[str]:
         return {entity_id for plant in self.settings.plants.values() if (entity_id := plant["sensors"].get("moisture"))}
@@ -164,7 +168,7 @@ class Forecast:
         self._again |= again
         if self._unsubs and not self._running and "recorder" in self.hass.config.components and (self._again or self._sensors() - set(self._tables)):
             self._running = True
-            self.hass.async_create_background_task(self._run(), "open_plantbook_panel forecast", eager_start=False)
+            self._task = self.hass.async_create_background_task(self._run(), "open_plantbook_panel forecast", eager_start=False)
 
     async def _run(self) -> None:
         wanted, again, self._again = self._sensors(), self._again, False
