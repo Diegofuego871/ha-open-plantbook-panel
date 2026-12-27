@@ -35,7 +35,6 @@ b { font-weight: 600; }
 .pb-head h1 { flex: 1; font-size: 22px; font-weight: 600; white-space: nowrap; }
 /* Tippfläche 44 px */
 .pb-logo { flex: none; display: flex; margin: -4px; padding: 4px; user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-/* Easter Egg: Tönung über dem ganzen Panel (die Unschärfe setzt egg.js), davor die Karte */
 .pb-headacts { display: flex; gap: var(--pb-gap); }
 .pb-menu { margin-left: -8px; background: none !important; }
 .pb-content { flex: 1; min-height: 0; overflow: auto; padding: 4px var(--pb-px) calc(24px + var(--safe-area-inset-bottom, 0px)); }
@@ -111,7 +110,6 @@ b { font-weight: 600; }
 .pb-facts > div { min-width: 0; padding: 10px 12px; border: 1px solid var(--pb-line); border-radius: 16px; overflow-wrap: anywhere; }
 .pb-facts b { display: block; font-size: 17px; }
 .pb-facts span { display: block; color: var(--pb-muted); font-size: 13px; line-height: 1.3; }
-/* Die Leiste klebt beim Scrollen oben (Wunsch des Nutzers). Erst dann liegt mattes Glas dahinter: vorher sähe man es auf dem Verlauf des Fensters */
 .pb-log { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 /* Bereiche und Ordnen */
 .pb-frame { padding: 10px 14px 14px; border: 1.5px solid var(--pb-line); border-radius: 26px; }
@@ -213,7 +211,6 @@ section + .pb-frame { margin-top: 18px; }
 .pb-groups .pb-chip[aria-checked="true"] { border-color: transparent; background: var(--pb-accent); color: var(--pb-on-accent); }
 .pb-chosen { position: relative; z-index: 1; padding: 2px 2px 10px; }
 .pb-hits { max-height: 230px; overflow: auto; padding: 2px; }
-/* Die gezogene Karte ist schmaler: rechts bleibt sichtbar, wo sie hinkommt */
 .pb-grip { flex: none; width: 32px; height: 44px; margin: 0 -6px 0 -8px; padding: 0; border: 0; display: grid; place-items: center; background: none; color: var(--pb-muted); cursor: grab; touch-action: none; }
 .pb-toast { position: fixed; inset: auto auto calc(28px + var(--safe-area-inset-bottom, 0px)) 50%; transform: translateX(-50%); width: max-content; max-width: min(460px, calc(100vw - 32px)); margin: 0; padding: 12px 18px; border: 0; border-radius: 16px; background: #1f2a30; color: #fff; box-shadow: 0 8px 30px rgba(0, 0, 0, .35); }
 .pb-toast:popover-open { display: flex; align-items: center; gap: 10px; }
@@ -248,7 +245,7 @@ section + .pb-frame { margin-top: 18px; }
   .pb-head h1 { margin-left: 2px; font-size: 18px; }
   .pb-logo svg { width: 30px; height: 30px; }
 }
-/* Neben Stift, Knopf und X muss "Waschmaschine" auf eine Zeile passen */
+/* Neben Zahnrad und X soll auch ein längerer Name auf eine Zeile passen */
 @media (max-width: 380px) {
   .pb-dh h2 { font-size: 17px; }
 }
