@@ -12,7 +12,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.start import async_at_started
 
 from .book import Book
-from .const import DOMAIN, SIGNAL_CHANGED, SIGNAL_SYNC
+from .const import DATA_PANELS, DOMAIN, SIGNAL_CHANGED, SIGNAL_SYNC
 from .forecast import Forecast
 from .log import Log
 from .notifier import Notifier
@@ -34,7 +34,7 @@ class Manager:
         self.notifier = Notifier(hass, self.settings, self.states, self.tracker, self.log, lambda key: area.name if (area := self.area(key)) else None)
         self.translator = Translator(hass, self.settings, self.async_changed)
         self.forecast = Forecast(hass, self.settings, self.async_changed)
-        self._panels: set[Callable[[dict[str, Any]], None]] = set()
+        self._panels: set[Callable[[dict[str, Any]], None]] = hass.data.setdefault(DATA_PANELS, set())
         self._unsubs: list[CALLBACK_TYPE] = []
         self._scheduled = False
 
@@ -52,6 +52,8 @@ class Manager:
         # Vorher sind die KI-Aufgaben noch nicht geladen
         self._unsubs.append(async_at_started(self.hass, self._on_started))
         await self.async_tidy_pictures()
+        # Wer schon vor dem Neuladen offen war, zeigt sonst weiter den alten Stand: ohne Pflanze gibt es nichts zu beurteilen und damit keine Nachricht
+        self.async_changed()
 
     async def async_stop(self) -> None:
         for unsub in self._unsubs:
@@ -155,8 +157,10 @@ class Manager:
 
     @callback
     def async_subscribe(self, send: Callable[[dict[str, Any]], None]) -> Callable[[], None]:
-        self._panels.add(send)
-        return lambda: self._panels.discard(send)
+        # Nur die Menge festhalten: über self bliebe nach dem Neuladen der alte Verwalter im Speicher
+        panels = self._panels
+        panels.add(send)
+        return lambda: panels.discard(send)
 
     @callback
     def async_changed(self) -> None:

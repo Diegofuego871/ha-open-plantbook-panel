@@ -8,6 +8,8 @@ from datetime import timedelta
 DOMAIN = "open_plantbook_panel"
 
 DATA_MANAGER = f"{DOMAIN}_manager"
+# Offene Panels überdauern ein Neuladen: der nächste Verwalter bedient sie weiter
+DATA_PANELS = f"{DOMAIN}_panels"
 SIGNAL_CHANGED = f"{DOMAIN}_changed"
 # Pflanzen kamen dazu, gingen oder haben andere Sensoren: die Plattformen führen ihre Entitäten nach
 SIGNAL_SYNC = f"{DOMAIN}_sync"

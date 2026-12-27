@@ -112,6 +112,37 @@ async def test_choices_name_device_area_and_fit(hass: HomeAssistant, garden: Gar
     assert not [name for name in found if name.startswith("sensor.plant_")]
 
 
+async def test_an_open_window_survives_a_reload(hass: HomeAssistant, garden: Garden, hass_ws_client) -> None:
+    client = await hass_ws_client(hass)
+
+    async def news() -> list[dict[str, Any]]:
+        """Was seit dem letzten Mal kam: ein Ping überholt nichts."""
+        await hass.async_block_till_done()
+        await client.send_json_auto_id({"type": "ping"})
+        found = []
+        while (message := await client.receive_json())["type"] != "pong":
+            found += [message["event"]] if message["type"] == "event" else []
+        return found
+
+    await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+    assert len(await news()) == 1
+    # Neue Zugangsdaten: der Stand des Kontos ändert sich nur durch das Neuladen, auch ohne eine einzige Pflanze
+    hass.config_entries.async_update_entry(garden.entry, data={"client_id": "x", "secret": "y"})
+    assert await hass.config_entries.async_reload(garden.entry.entry_id)
+    assert [data["book"]["account"] for data in await news()] == [True]
+    await garden.plant("Danach")
+    assert [plant["name"] for plant in (await news())[-1]["plants"]] == ["Danach"]
+    # Abmelden wirkt auch beim neuen Verwalter
+    await client.send_json_auto_id({"type": "unsubscribe_events", "subscription": 1})
+    assert not await news()
+    await garden.plant("Niemand schaut zu")
+    assert not await news()
+    await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+    assert len(await news()) == 1
+    assert await hass.config_entries.async_remove(garden.entry.entry_id)
+    assert not await news()
+
+
 async def test_without_an_entry(hass: HomeAssistant, garden: Garden, ask) -> None:
     key = await garden.plant()
     assert await hass.config_entries.async_unload(garden.entry.entry_id)

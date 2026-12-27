@@ -93,7 +93,7 @@ def ws_subscribe(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
     def send(data: dict[str, Any]) -> None:
         nonlocal last
         # Bei jeder Nachricht neu entschieden: wer das Recht verliert, bekommt es sofort zu spüren. Sonst geht nur Neues ans Panel
-        data = {**(data if connection.user.is_admin else manager.for_everyone(data)), "water": _may_water(connection)}
+        data = {**(data if connection.user.is_admin else Manager.for_everyone(data)), "water": _may_water(connection)}
         if data != last:
             last = data
             connection.send_message(websocket_api.event_message(msg["id"], data))
