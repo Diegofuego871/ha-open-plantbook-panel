@@ -192,15 +192,14 @@ async def test_no_network(book: Book, monkeypatch: pytest.MonkeyPatch, server: S
     assert await fails(book.async_search("rose")) == "offline" and book.state()["until"] is None
 
 
-async def test_credentials_never_leave_the_entry(hass: HomeAssistant, book: Book, server: Server, hass_ws_client, caplog: pytest.LogCaptureFixture) -> None:
-    """Weder im Panel noch in Zuständen, im Zwischenspeicher oder im Log, auch nicht bei Fehlern und mit ausführlichem Log."""
+async def leaks(hass: HomeAssistant, book: Book, server: Server, hass_ws_client, caplog: pytest.LogCaptureFixture, *rounds: dict[str, tuple[int, dict[str, str]]]) -> list[str]:
+    """Fragt wie das Panel, je Runde mit anderen Antworten des Servers. Was davon steht in Antworten, Zuständen, im Zwischenspeicher oder im ausführlichen Log?"""
     caplog.set_level(logging.DEBUG)
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
     answers = [await client.receive_json(), await client.receive_json()]
-    for status in (200, 401, 429, 500):
-        server.status = {name: (status, {}) for name in ("search", "detail")}
-        for command, values in (("book_search", {"text": f"rose {status}"}), ("book_species", {"pid": f"x{status}", "lang": "de"})):
+    for number, server.status in enumerate(rounds):
+        for command, values in (("book_search", {"text": f"rose {number}"}), ("book_species", {"pid": f"x{number}", "lang": "de"})):
             await client.send_json_auto_id({"type": f"{DOMAIN}/{command}", **values})
             while (answer := await client.receive_json())["type"] != "result":
                 answers.append(answer)
@@ -209,18 +208,20 @@ async def test_credentials_never_leave_the_entry(hass: HomeAssistant, book: Book
     await book.async_stop()
     ours = "\n".join(record.getMessage() + str(record.exc_text or "") for record in caplog.records if record.name.startswith(("custom_components.open_plantbook_panel", "openplantbook_sdk")))
     text = json.dumps([answers, book._data(), [state.as_dict() for state in hass.states.async_all()]], default=str) + ours
-    assert not [secret for secret in (*LOGIN.values(), "geheimer-schluessel", "geheimer Text") if secret in text]
     assert "ERROR" not in {record.levelname for record in caplog.records if record.name.startswith("openplantbook_sdk")}
+    return [secret for secret in (*LOGIN.values(), "geheimer-schluessel", "geheimer Text") if secret in text]
+
+
+async def test_credentials_never_leave_the_entry(hass: HomeAssistant, book: Book, server: Server, hass_ws_client, caplog: pytest.LogCaptureFixture) -> None:
+    """Weder im Panel noch in Zuständen, im Zwischenspeicher oder im Log, auch nicht bei Fehlern und mit ausführlichem Log."""
+    assert not await leaks(hass, book, server, hass_ws_client, caplog, *({name: (status, {}) for name in ("search", "detail")} for status in (200, 401, 429, 500)))
 
 
 @pytest.mark.parametrize("status", [401, 429, 500])
-async def test_a_failed_login_names_no_credentials(book: Book, server: Server, caplog: pytest.LogCaptureFixture, status: int) -> None:
-    """Beim Anmelden selbst gehen die Zugangsdaten hinaus: gerade dort steht sonst leicht etwas davon im Log."""
-    caplog.set_level(logging.DEBUG)
-    server.status["token"] = (status, {})
-    await fails(book.async_search("rose"))
-    ours = "\n".join(record.getMessage() + str(record.exc_text or "") for record in caplog.records if record.name.startswith("custom_components.open_plantbook_panel"))
-    assert server.calls == ["token"] and not [secret for secret in LOGIN.values() if secret in ours]
+async def test_a_failed_login_names_no_credentials(hass: HomeAssistant, book: Book, server: Server, hass_ws_client, caplog: pytest.LogCaptureFixture, status: int) -> None:
+    """Beim Anmelden selbst gehen die Zugangsdaten hinaus: gerade dort steht sonst leicht etwas davon in einer Antwort oder im Log."""
+    assert not await leaks(hass, book, server, hass_ws_client, caplog, {"token": (status, {})})
+    assert set(server.calls) == {"token"}
 
 
 async def test_commands(hass: HomeAssistant, book: Book, server: Server, hass_ws_client) -> None:
