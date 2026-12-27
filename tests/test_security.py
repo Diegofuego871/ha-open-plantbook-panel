@@ -23,6 +23,7 @@ from homeassistant.components.websocket_api import DOMAIN as WS_DOMAIN
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from custom_components.open_plantbook_panel import const
 from custom_components.open_plantbook_panel.const import DOMAIN
 from custom_components.open_plantbook_panel.settings import GROUP, HOUSE
 
@@ -67,6 +68,16 @@ def test_every_command_is_listed(hass: HomeAssistant, garden: Garden) -> None:
 @pytest.mark.parametrize("command", sorted(set(COMMANDS) - READING))
 async def test_commands_need_an_admin(hass: HomeAssistant, garden: Garden, hass_ws_client, hass_read_only_access_token: str, command: str) -> None:
     client = await hass_ws_client(hass, hass_read_only_access_token)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/{command}", **COMMANDS[command]})
+    answer = await client.receive_json()
+    assert answer["success"] is False and answer["error"]["code"] == "unauthorized"
+
+
+@pytest.mark.parametrize("command", sorted(set(COMMANDS) - READING - {"done"}))
+async def test_a_normal_user_is_no_admin(hass: HomeAssistant, garden: Garden, hass_ws_client, command: str) -> None:
+    """Nicht nur, wer bloss lesen darf: Eine Prüfung wie bei "done" liesse jeden Mitbewohner durch, und der Test oben bemerkte es nicht."""
+    user = await hass.auth.async_create_user("Kind", group_ids=[GROUP_ID_USER])
+    client = await hass_ws_client(hass, hass.auth.async_create_access_token(await hass.auth.async_create_refresh_token(user, "https://example.com/app")))
     await client.send_json_auto_id({"type": f"{DOMAIN}/{command}", **COMMANDS[command]})
     answer = await client.receive_json()
     assert answer["success"] is False and answer["error"]["code"] == "unauthorized"
@@ -138,10 +149,15 @@ async def test_a_user_who_loses_the_admin_right_sees_less_at_once(hass: HomeAssi
 
 
 def test_only_the_panel_source_is_public() -> None:
-    """Eine weitere Adresse ohne Anmeldung (oder ein statischer Pfad) muss hier bewusst eingetragen werden."""
+    """Eine weitere Adresse ohne Anmeldung (oder ein statischer Pfad, ein Webhook, eine Route direkt am Webserver) muss hier bewusst eingetragen werden."""
     code = {path.name: path.read_text(encoding="utf-8") for path in INTEGRATION.glob("*.py")}
-    assert {name: len(re.findall(r"requires_auth\s*=\s*False", text)) for name, text in code.items() if "requires_auth" in text} == {"panel.py": 1}
-    assert not [name for name, text in code.items() if "async_register_static_paths" in text]
+    assert {name: len(re.findall(r"requires_auth\b[^=\n]*=\s*False", text)) for name, text in code.items() if "requires_auth" in text} == {"panel.py": 1}
+    assert not [name for name, text in code.items() if re.search(r"async_register_static_paths|\bwebhook\b|app\.router", text)]
+
+
+def test_no_diagnostics_without_a_look_at_the_credentials() -> None:
+    """Diagnosedaten landen in öffentlichen Fehlermeldungen. Kommen sie dazu, gehört hierher ein Test, dass `client_id` und `secret` darin fehlen."""
+    assert not (INTEGRATION / "diagnostics.py").exists()
 
 
 async def test_every_address_needs_a_login(hass: HomeAssistant, garden: Garden, hass_client_no_auth) -> None:
@@ -198,8 +214,10 @@ def test_no_internals_of_other_integrations() -> None:
     """Fremde Daten nur über Zustände, Dienste und Verzeichnisse von Home Assistant, nie über `hass.data` oder interne Befehle."""
     code = {path.name: path.read_text(encoding="utf-8") for folder in (INTEGRATION, INTEGRATION / "panel") for path in folder.glob("*.*") if path.suffix in (".py", ".js")}
     assert not [name for name, text in code.items() if re.search(r"hacs", text, re.IGNORECASE)]
-    foreign = {(name, key) for name, text in code.items() for key in re.findall(r"hass\.data(?:\[|\.\w+\()\s*([^\],)]+)", text) if not key.startswith("DATA_")}
-    assert not foreign
+    # Der Name allein beweist nichts: nur Schlüssel aus const.py, und nur solche mit dem Namen dieser Integration
+    own = {name for name, value in vars(const).items() if name.startswith("DATA_") and str(value).startswith(f"{DOMAIN}_")}
+    foreign = {(name, key) for name, text in code.items() for key in re.findall(r"hass\.data(?:\[|\.\w+\()\s*([^\],)]+)", text) if key not in own}
+    assert own and not foreign
     # Nichts davon darf die Integration tun: Entitäten oder Einträge anderer ein- und ausschalten oder entfernen
     banned = r"disabled_by\s*=|hidden_by|async_set_disabled_by|er\.async_get\(\w+\)\.async_(?:update|remove)|config_entries/|config/entity_registry/update"
     assert not [name for name, text in code.items() if re.search(banned, text)]
@@ -210,3 +228,5 @@ def test_foreign_text_never_becomes_html() -> None:
     code = {path.name: path.read_text(encoding="utf-8") for path in (INTEGRATION / "panel").glob("*.js")}
     found = {name: len(re.findall(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write", text)) for name, text in code.items()}
     assert {name: count for name, count in found.items() if count} == {"ui.js": 1, "tiles.js": 1, "chart.js": 3, "stats.js": 2, "open-plantbook-panel.js": 1}
+    # Die übrigen Wege, auf denen aus Text HTML oder Code wird, kommen gar nicht vor
+    assert not [name for name, text in code.items() if re.search(r"setHTML|createContextualFragment|parseFromString|srcdoc|\beval\(|new Function", text)]

@@ -201,6 +201,16 @@ async def test_credentials_never_leave_the_entry(hass: HomeAssistant, book: Book
     assert "ERROR" not in {record.levelname for record in caplog.records if record.name.startswith("openplantbook_sdk")}
 
 
+@pytest.mark.parametrize("status", [401, 429, 500])
+async def test_a_failed_login_names_no_credentials(book: Book, server: Server, caplog: pytest.LogCaptureFixture, status: int) -> None:
+    """Beim Anmelden selbst gehen die Zugangsdaten hinaus: gerade dort steht sonst leicht etwas davon im Log."""
+    caplog.set_level(logging.DEBUG)
+    server.status["token"] = (status, {})
+    await fails(book.async_search("rose"))
+    ours = "\n".join(record.getMessage() + str(record.exc_text or "") for record in caplog.records if record.name.startswith("custom_components.open_plantbook_panel"))
+    assert server.calls == ["token"] and not [secret for secret in LOGIN.values() if secret in ours]
+
+
 async def test_commands(hass: HomeAssistant, book: Book, server: Server, hass_ws_client) -> None:
     client = await hass_ws_client(hass)
 

@@ -488,6 +488,19 @@ async def test_only_a_recipient_may_press_the_buttons(garden: Garden, post: Post
     assert (entry["kind"], entry["data"]["how"], entry["user"]) == ("watered", "message", garden.users["Anna"].id)
 
 
+async def test_a_button_counts_only_for_the_plant_on_this_phone(garden: Garden, post: Post) -> None:
+    """Ben bekommt Mitteilungen, aber nicht zu dieser Pflanze."""
+    await house(garden)
+    mine = await dry(garden)
+    his = await dry(garden, "Orchidee", "anderer", own={"recipients": {"list": [BEN]}})
+    await until(garden, "18:00")
+    assert garden.manager.notifier.shown[BEN]["single"] == [his]
+    await press(garden, f"OPBP_DONE_{mine}", "Ben")
+    assert garden.manager.states.of(mine)["watered"] is None
+    await press(garden, f"OPBP_DONE_{his}", "Ben")
+    assert garden.manager.states.of(his)["watered"]
+
+
 async def test_a_name_shared_by_two_users_belongs_to_nobody(garden: Garden, post: Post) -> None:
     MockConfigEntry(domain="mobile_app", data={"device_name": "Anna", "user_id": garden.users["Ben"].id}).add_to_hass(garden.hass)
     await house(garden)
