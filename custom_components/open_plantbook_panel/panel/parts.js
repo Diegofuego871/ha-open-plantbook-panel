@@ -21,7 +21,27 @@ export const slot = (make) => {
 export const input = (label, value, onInput, props = {}) => h("input", { class: "pb-input", "aria-label": label, value, autocomplete: "off", oninput: (e) => onInput(e.target.value), ...props });
 export const origin = (own, text) => h("span", { class: `pb-origin${own ? " pb-own" : ""}` }, icon(own ? "pen" : "check", 14), text);
 export const discard = (ctx) => confirm(ctx.root, ctx.t, { title: ctx.t("discardTitle"), text: ctx.t("discardText"), ok: ctx.t("discard") });
-export const block = (title, text, ...body) => h("div", { class: "pb-blockcard" }, h("div", { class: "pb-bh" }, h("h3", {}, title), text && h("span", { class: "pb-sub" }, text)), ...body);
+
+/* ---------- Kapitel: jedes mit eigenem Symbol (Wunsch des Nutzers) ---------- */
+// Alle an einer Stelle: so sieht dasselbe Thema im Haus und bei der Pflanze gleich aus
+const SIGNS = {
+  groups: ["group", "#2563eb"], phones: ["phone", "#0d9488"], notify: ["horn", "#64748b"],
+  recipients: ["people", "#2563eb"], rules: ["bell", "#d97706"], repeat: ["repeat", "#0d9488"], until: ["flag", "#0d9488"], text: ["message", "#7c3aed"], pieces: ["puzzle", "#7c3aed"],
+  times: ["clock", "#0891b2"], people: ["people", "#2563eb"], snooze: ["snooze", "#7c3aed"], bundle: ["tray", "#0d9488"], quiet: ["moon", "#6366f1"],
+  show: ["palette", "#db2777"], designs: ["cards", "#0891b2"], layout: ["grid", "#2563eb"], big: ["size", "#7c3aed"], ring: ["donut", "#0d9488"], values: ["list", "#d97706"], columns: ["columns", "#0891b2"],
+  water: ["tap", "#2563eb"], extras: ["addlist", "#0d9488"], color: ["fill", "#db2777"], preview: ["eye", "#64748b"],
+  translate: ["translate", "#7c3aed"], past: ["history", "#2563eb"], export: ["database", "#0d9488"], book: ["book", "#3f8f4f"],
+  metrics: ["chart", "#2563eb"], sensors: ["device", "#7c3aed"],
+  soil: ["sprout", "#b45309"], room: ["home", "#0891b2"], battery: ["battery", "#16a34a"], limits: ["tune", "#d97706"], schedule: ["calendar", "#7c3aed"],
+};
+const sign = (id) => badge(...SIGNS[id]);
+// Kopf einer Karte: Symbol, Titel mit Herkunft oder Erklärung, rechts ein Knopf. Die Mitte bricht in sich um, nie unter das Symbol
+export const chapter = (id, title, note, act) => h("div", { class: "pb-bh" }, id && sign(id), h("div", { class: "pb-bw" }, h("h3", {}, title), note), act);
+export const block = (id, title, text, ...body) => h("div", { class: "pb-blockcard" }, chapter(id, title, text && h("span", { class: "pb-sub" }, text)), ...body);
+// Kapitel ohne eigene Karte, und das kleine innerhalb einer Karte
+export const grouphead = (id, title, text, act) => h("div", { class: "pb-grouphead" }, sign(id), h("h3", {}, title, text && h("span", {}, text)), act);
+export const caption = (id, title) => h("div", { class: "pb-ch pb-cap" }, sign(id), title);
+export const section = (id, title, text, ...body) => h("div", { class: "pb-section" }, caption(id, title), text && h("p", { class: "pb-sub pb-why" }, text), body);
 
 export function areaSelect(ctx, value, onChange) {
   const areas = Object.values(ctx.hass().areas || {}).sort((a, b) => a.name.localeCompare(b.name));
@@ -348,14 +368,14 @@ export function sensorsPart(ctx, choices, p, { withLimits = true, changed, find,
       return h("div", { class: `pb-sens${s ? "" : " pb-none"}` }, h("button", { type: "button", class: "pb-choice", "data-key": `sensor:${k}`, onclick: () => openSensor(ctx, choices, p, k, done) }, badge(METRICS[k].icon, METRICS[k].color),
         h("span", { class: "pb-tx" }, h("b", {}, ctx.metric(k)), h("span", { class: "pb-sub" }, s ? (s.gone ? t("missing", { name: s.id }) : [titleOf(s), s.area].filter(Boolean).join(" · ")) : t("chooseSensor"))), s && h("span", { class: "pb-now" }, valueNow(ctx, s.id, k)), icon("next")));
     };
-    const group = (where) => [h("div", { class: "pb-grouphead" }, h("h3", {}, t(where), h("span", {}, t(`${where}Text`))), button(t("fromDevice"), { iconName: "device", "data-key": `device:${where}`, onclick: () => openDevice(ctx, choices, p, where, done) })),
+    const group = (where) => [grouphead(where, t(where), t(`${where}Text`), button(t("fromDevice"), { iconName: "device", "data-key": `device:${where}`, onclick: () => openDevice(ctx, choices, p, where, done) })),
       NAMES.filter((k) => METRICS[k].where === where).sort((a, b) => !!p.sensors[b] - !!p.sensors[a]).map(card)];
     const levels = p.battery.map((id) => read(ctx.hass(), id, null)).filter((v) => v !== null);
     return [group("soil"), past && p.sensors.moisture && past(), group("room"),
-      h("div", { class: "pb-grouphead" }, h("h3", {}, t("battery"), h("span", {}, t("batteryText")))),
+      grouphead("battery", t("battery"), t("batteryText")),
       h("div", { class: `pb-sens${p.battery.length ? "" : " pb-none"}` }, h("button", { type: "button", class: "pb-choice", "data-key": "battery", onclick: () => openBattery(ctx, choices, p, done) }, badge(levels.length ? batteryIcon(Math.min(...levels)) : "battery", "#16a34a"),
         h("span", { class: "pb-tx" }, h("b", {}, t("battery")), h("span", { class: "pb-sub" }, p.battery.length ? p.battery.map((id) => `${titleOf(known(choices, id))} ${valueNow(ctx, id, null)}`).join(", ") : t("chooseBattery"))), icon("next"))),
-      withLimits && [h("div", { class: "pb-grouphead" }, h("h3", {}, t("limits"))), chosenOf(p).length ? chosenOf(p).map((k) => limitCard(ctx, p, k, changed)) : info(t("limitsNone")), p.sensors.moisture && detectPart(ctx, p, find)]];
+      withLimits && [grouphead("limits", t("limits")), chosenOf(p).length ? chosenOf(p).map((k) => limitCard(ctx, p, k, changed)) : info(t("limitsNone")), p.sensors.moisture && detectPart(ctx, p, find)]];
   });
 }
 export function limitsPart(ctx, p, changed) {
@@ -370,8 +390,6 @@ function detectPart(ctx, p, find) {
 }
 
 /* ---------- Anzeige: was auf der Karte steht. show ist der Entwurf ---------- */
-const part = (title, text, ...body) => h("div", { class: "pb-section" }, h("div", { class: "pb-ch" }, title), text && h("p", { class: "pb-sub pb-why" }, text), body);
-
 // Kartendesign. plant ist die Sicht des Servers oder die Vorschau; null beim Standard: er gilt für alle Pflanzen und zeigt darum jeden Messwert
 export function designPart(ctx, plant, show, paint) {
   const { t } = ctx;
@@ -391,20 +409,20 @@ export function designPart(ctx, plant, show, paint) {
   };
   const list = h("div", { class: "pb-details" }, show.order.map(row));
   const store = () => { show.order = [...list.children].map((el) => el.dataset.id); paint(); };
-  const choice = (title, key, items, text) => part(title, text, chips({ label: title, value: show[key], items, onChange: (v) => { show[key] = v; paint(); } }));
+  const choice = (id, title, key, items, text) => section(id, title, text, chips({ label: title, value: show[key], items, onChange: (v) => { show[key] = v; paint(); } }));
   const sw = (key, title, text, iconName) => line(badge(iconName), title, text, toggle(title, show[key], (v) => { show[key] = v; paint(); }, { "data-key": key }));
   const nameOf = (id) => ctx.hass().states[id]?.attributes.friendly_name || id;
   const big = (plant ? Object.keys(plant.readings) : NAMES).map((k) => ({ id: k, label: ctx.metric(k), iconName: METRICS[k].icon }));
   if (plant && !plant.readings.moisture && plant.tasks.some((task) => task.kind === "water")) big.push({ id: "moisture", label: t("bigDays"), iconName: "calendar" });
   return [
-    choice(t("layout"), "layout", [{ id: "full", label: t("layout_full"), iconName: "grid" }, { id: "compact", label: t("layout_compact"), iconName: "list" }]),
+    choice("layout", t("layout"), "layout", [{ id: "full", label: t("layout_full"), iconName: "grid" }, { id: "compact", label: t("layout_compact"), iconName: "list" }]),
     h("div", { class: "pb-list" }, sw("image", t("showImage"), t("showImageText"), "image"), sw("latin", t("showLatin"), plant ? plant.species?.latin || t("noSpecies") : t("showLatinText"), "leaf"), sw("units", t("showUnits"), t("showUnitsText"), "temp")),
-    choice(t("bigValue"), "ring", [...big, { id: "none", label: t("none") }], t("bigValueText")),
-    choice(t("ringStyle"), "ring_style", [["level", "water"], ["days", "calendar"], ["arc", "chart"]].map(([id, iconName]) => ({ id, label: t(`ring_${id}`), iconName })), t("ringStyleText")),
-    part(t("values"), t("valuesText"), list),
-    choice(t("perRow"), "bars", [{ id: 1, label: t("one") }, { id: 2, label: t("two") }]),
-    choice(t("battery"), "battery", ["low", "always", "icon", "never"].map((id) => ({ id, label: t(`battery_${id}`) })), !plant ? "" : plant.battery.length ? t("batteryChosen", { names: plant.battery.map((b) => nameOf(b.entity)).join(", ") }) : t("batteryNone")),
-    choice(t("waterButton"), "water", ["due", "always", "never"].map((id) => ({ id, label: t(`water_${id}`) }))),
+    choice("big", t("bigValue"), "ring", [...big, { id: "none", label: t("none") }], t("bigValueText")),
+    choice("ring", t("ringStyle"), "ring_style", [["level", "water"], ["days", "calendar"], ["arc", "chart"]].map(([id, iconName]) => ({ id, label: t(`ring_${id}`), iconName })), t("ringStyleText")),
+    section("values", t("values"), t("valuesText"), list),
+    choice("columns", t("perRow"), "bars", [{ id: 1, label: t("one") }, { id: 2, label: t("two") }]),
+    choice("battery", t("battery"), "battery", ["low", "always", "icon", "never"].map((id) => ({ id, label: t(`battery_${id}`) })), !plant ? "" : plant.battery.length ? t("batteryChosen", { names: plant.battery.map((b) => nameOf(b.entity)).join(", ") }) : t("batteryNone")),
+    choice("water", t("waterButton"), "water", ["due", "always", "never"].map((id) => ({ id, label: t(`water_${id}`) }))),
   ];
 }
 
@@ -422,8 +440,8 @@ export function ownPart(ctx, show, paint) {
   ]);
   const colors = [...new Set([...COLORS, show.color])];
   return [
-    part(t("extras"), t("extrasText"), extras),
-    part(t("color"), "", h("div", { class: "pb-chips", role: "radiogroup", "aria-label": t("color") }, colors.map((c, i) => h("button", { type: "button", role: "radio", class: "pb-swatch", style: `--s:${c}`, "aria-checked": String(c === show.color), "aria-label": t("colorNumber", { number: i + 1 }), onclick: (e) => {
+    section("extras", t("extras"), t("extrasText"), extras),
+    section("color", t("color"), "", h("div", { class: "pb-chips", role: "radiogroup", "aria-label": t("color") }, colors.map((c, i) => h("button", { type: "button", role: "radio", class: "pb-swatch", style: `--s:${c}`, "aria-checked": String(c === show.color), "aria-label": t("colorNumber", { number: i + 1 }), onclick: (e) => {
       show.color = c;
       for (const b of e.currentTarget.parentNode.children) b.setAttribute("aria-checked", String(b === e.currentTarget));
       paint();
@@ -439,7 +457,7 @@ export function designText(ctx, show) {
   return [`${t(`layout_${show.layout}`)} · ${t("bigValue")}: ${show.ring === "none" ? t("none") : ctx.metric(show.ring)}`, `${t("ringStyle")}: ${t(`ring_${show.ring_style || "level"}`)}`, `${t("values")}: ${names.join(", ") || "–"}`, `${t("waterButton")}: ${t(`water_${show.water}`)}`];
 }
 // Entscheid "Vorschau A": neben den Einstellungen, am Telefon darunter
-export const withPreview = (title, body, preview) => h("div", { class: "pb-two" }, h("div", {}, body), h("div", { class: "pb-stick" }, h("div", { class: "pb-ch" }, title), preview));
+export const withPreview = (title, body, preview) => h("div", { class: "pb-two" }, h("div", {}, body), h("div", { class: "pb-stick" }, caption("preview", title), preview));
 
 /* ---------- Erinnerungen nach Zeitplan ---------- */
 // live: die Aufgaben, wie sie der Server kennt, mit letztem und nächstem Mal
@@ -453,7 +471,7 @@ export function tasksPart(ctx, p, live, paint) {
       const next = Date.parse(old.last) + task.every * 86400000;
       return t("taskNext", { when: ctx.ahead(next), last: ctx.ago(old.last) });
     };
-    return h("div", { class: "pb-blockcard" }, h("div", { class: "pb-bh" }, h("h3", {}, t("schedule")), h("span", { class: "pb-sub" }, t("scheduleText"))),
+    return h("div", { class: "pb-blockcard" }, chapter("schedule", t("schedule"), h("span", { class: "pb-sub" }, t("scheduleText"))),
       p.tasks.map((task) => {
         const sub = h("span", { class: "pb-sub" }, when(task));
         const unit = () => t(task.every === 1 ? "dayOne" : "dayMany");

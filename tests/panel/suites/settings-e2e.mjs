@@ -250,5 +250,38 @@ for (const mobile of devices) {
   check("Keine Fehler beim Warten auf das Foto", !late.errors.length, late.errors.join("; "));
   await late.ctx.close();
 }
+
+// Jedes Kapitel der Einstellungen hat sein eigenes Symbol, im Haus und bei der Pflanze (Wunsch des Nutzers)
+for (const mobile of devices) {
+  const { ctx, page, frame, errors } = await open(browser, { mobile });
+  const dialog = frame.getByRole("dialog").last();
+  const seen = async (what) => {
+    const [count, bare, twice] = await dialog.evaluate((el) => {
+      const heads = [...el.querySelectorAll(".pb-bh:has(h3), .pb-grouphead, .pb-section > .pb-ch, .pb-stick > .pb-ch")];
+      const sign = (head) => head.querySelector(":scope > .pb-badge path")?.getAttribute("d");
+      // Zwei gleiche Symbole direkt untereinander: Kopf der Karte und ihre erste Zeile
+      const same = heads.filter((head) => head.matches(".pb-bh") && sign(head) === head.parentElement.querySelector(":scope > .pb-line > .pb-badge path, :scope > div > .pb-line:first-child > .pb-badge path")?.getAttribute("d"));
+      return [heads.length, heads.filter((head) => !sign(head)).map((head) => head.textContent), same.map((head) => head.textContent)];
+    });
+    check(`${what}: jedes Kapitel mit Symbol`, count > 0 && !bare.length && !twice.length, JSON.stringify([count, bare, twice]));
+    check(`${what}: nichts ragt hinaus`, !(await overflow(frame)), await overflow(frame));
+  };
+  await frame.locator('[data-key="hub"]').click();
+  for (const id of ["people", "basis", "basis:rules", "basis:repeat", "basis:text", "times", "cards", "general"]) { await dialog.locator(`[data-tab="${id}"]`).click(); await seen(id); }
+  await dialog.locator('[data-tab="times"]').click();
+  await dialog.locator('[data-person="all"]').click();
+  await seen("Zeiten");
+  await page.keyboard.press("Escape");
+  await dialog.locator('[data-key="close"]').click();
+  await frame.locator(".pb-tile", { hasText: "Monstera" }).locator('[data-key="settings"]').click();
+  for (const id of ["look", "sensors", "push", "remind"]) {
+    await dialog.locator(`[data-tab="${id}"]`).click();
+    const adapt = dialog.locator('[data-key^="block:"]', { hasText: "Anpassen" });
+    while (await adapt.count()) await adapt.first().click();
+    await seen(id);
+  }
+  check("Keine Fehler bei den Kapiteln", !errors.length, errors.join("; "));
+  await ctx.close();
+}
 await browser.close();
 done();

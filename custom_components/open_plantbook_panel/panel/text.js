@@ -1,7 +1,7 @@
 // Eigener Text einer Mitteilung: Textfeld mit Bausteinen, die sich einfügen, antippen und mit Maus oder Finger ziehen lassen.
 // Zusammengesetzt wird der Text nur auf dem Server (content.py); er liefert der Vorschau auch die Werte der Bausteine.
 const V = new URL(import.meta.url).search;
-const { h, icon, button, iconButton, badge } = await import(`./ui.js${V}`);
+const [{ h, icon, button, iconButton, badge }, { section }] = await Promise.all(["ui", "parts"].map((name) => import(`./${name}.js${V}`)));
 
 // Dieselben in PIECES in content.py (Test)
 export const PIECES = ["sentence", "plant", "area", "value", "target", "watered"];
@@ -354,7 +354,7 @@ export function textEditor(ctx, content, { values, onChange: report }) {
   quiet = false;
   return {
     el: h("div", {}, h("p", { class: "pb-sub pb-why" }, t("contentHelp")), h("div", { class: "pb-saidbox" }, field, line), h("div", { class: "pb-saidrow" }, status, reset), options,
-      h("div", { class: "pb-section" }, h("div", { class: "pb-ch" }, t("contentPieces")), h("div", { class: "pb-pal" }, h("div", { class: "pb-chips" }, palette)))),
+      section("pieces", t("contentPieces"), "", h("div", { class: "pb-pal" }, h("div", { class: "pb-chips" }, palette)))),
     // Neue Werte der Vorschau: durchgestrichen ist, was diese Pflanze nicht hat
     refresh: () => { for (const el of field.querySelectorAll(".pb-tok")) el.classList.toggle("pb-gone", !usable(pieceOf(el).key)); },
   };

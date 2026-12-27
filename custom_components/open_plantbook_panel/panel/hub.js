@@ -1,6 +1,6 @@
 // Fenster "Einstellungen" fürs ganze Haus: Empfänger und Gruppen, Standard der Meldungen, Zeiten, Kartendesign, Allgemeines.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, badge, field, toggle, stepper, tabs, openDialog, confirm, showSaved, toast }, { SHOW, preview, same }, { createTile }, { block, designPart, discard, info, line, origin, slot, withPreview }, push, { timesList }, { openFind }, { openExport }] = await Promise.all(["ui", "metrics", "tiles", "parts", "push", "times", "past", "export"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, button, badge, field, toggle, stepper, tabs, openDialog, confirm, showSaved, toast }, { SHOW, preview, same }, { createTile }, { block, chapter, designPart, discard, grouphead, info, line, origin, slot, withPreview }, push, { timesList }, { openFind }, { openExport }] = await Promise.all(["ui", "metrics", "tiles", "parts", "push", "times", "past", "export"].map((name) => import(`./${name}.js${V}`)));
 const { nameOf, notePreview, openGroup, recipientsEdit, repeatEdit, rulesEdit, textEdit, told, usersOf } = push;
 
 // onDone: das Fenster einer Pflanze darunter zeigt den Standard und muss ihn nachführen. Nur dann schliesst "Speichern": es führt dorthin zurück
@@ -16,7 +16,6 @@ export async function openHub(ctx, tab = "people", onDone = null) {
     const names = ctx.data().plants.filter((plant) => key in plant.options.own).map((plant) => plant.name);
     return names.length > 0 && h("p", { class: "pb-sub pb-lead" }, t("ownOnes", { names: names.join(", ") }));
   };
-  const head = (title, text, act) => h("div", { class: "pb-grouphead" }, h("h3", {}, title, h("span", {}, text)), act);
 
   const people = () => slot((redraw) => {
     const [phones, others] = [choices.notify.filter((x) => x.phone), choices.notify.filter((x) => !x.phone)];
@@ -27,17 +26,17 @@ export async function openHub(ctx, tab = "people", onDone = null) {
     });
     const groups = ctx.data().groups;
     return [
-      head(t("groupsOwn"), t("groupsOwnText"), phones.length > 0 && button(t("groupNew"), { iconName: "plus", primary: true, "data-key": "newgroup", onclick: () => openGroup(ctx, choices, null, redraw) })),
+      grouphead("groups", t("groupsOwn"), t("groupsOwnText"), phones.length > 0 && button(t("groupNew"), { iconName: "plus", primary: true, "data-key": "newgroup", onclick: () => openGroup(ctx, choices, null, redraw) })),
       groups.map((group) => {
         const count = usersOf(ctx, `group:${group.id}`).length;
         return h("button", { type: "button", class: "pb-group2", "data-group": group.id, onclick: () => change(group) }, badge("group"), h("span", { class: "pb-tx" }, h("b", {}, group.name), h("span", { class: "pb-sub" }, `${group.phones.map((id) => nameOf(ctx, choices, id)).join(", ")} · ${t(count === 1 ? "onePlant" : "manyPlants", { count })}`)), icon("next"));
       }), !groups.length && info(t("groupsNone")),
-      head(t("phones"), t("phonesText")),
+      grouphead("phones", t("phones"), t("phonesText")),
       phones.map((phone) => {
         const test = button(t("test"), { iconName: "play", "data-key": `test:${phone.id}`, "aria-label": t("testOf", { name: phone.name }), onclick: () => ctx.busy(test, async () => told(ctx, (await ctx.call("test_target", { target: phone.id })).results)) });
         return line(badge("phone"), phone.name, phone.owner ? t("phoneOf", { name: phone.owner }) : t("phoneNobody"), test);
       }), !phones.length && info(t("phonesNone")),
-      others.length > 0 && [head(t("groupsNotify"), t("groupsNotifyText")), others.map((item) => line(badge("bell", "#64748b"), item.name, item.id, h("span", { class: "pb-origin" }, t("noButtons")))), info(t("noButtonsWhy"))],
+      others.length > 0 && [grouphead("notify", t("groupsNotify"), t("groupsNotifyText")), others.map((item) => line(badge("bell", "#64748b"), item.name, item.id, h("span", { class: "pb-origin" }, t("noButtons")))), info(t("noButtonsWhy"))],
     ];
   });
 
@@ -49,10 +48,10 @@ export async function openHub(ctx, tab = "people", onDone = null) {
   };
   // Woher ein Wert kommt und der Weg zurück. Ohne Empfänger ab Werk gibt es nichts zurückzusetzen
   const heading = (key, title, reset) => {
-    const el = h("div", { class: "pb-bh" });
+    const el = h("div");
     const update = () => {
       const own = !same(defaults[key], choices.factory.defaults[key]);
-      el.replaceChildren(...[h("h3", {}, title), key !== "recipients" && origin(own, t(own ? "changedValues" : "factoryValues")), key !== "recipients" && own && button(t("toFactory"), { iconName: "restore", extra: "pb-sm", "data-key": `factory:${key}`, onclick: () => { defaults[key] = structuredClone(choices.factory.defaults[key]); reset(); } })].filter(Boolean));
+      el.replaceChildren(chapter(key, title, key !== "recipients" && origin(own, t(own ? "changedValues" : "factoryValues")), key !== "recipients" && own && button(t("toFactory"), { iconName: "restore", extra: "pb-sm", "data-key": `factory:${key}`, onclick: () => { defaults[key] = structuredClone(choices.factory.defaults[key]); reset(); } })));
     };
     update();
     return { el, update };
@@ -89,7 +88,7 @@ export async function openHub(ctx, tab = "people", onDone = null) {
     house.times = Object.assign(times, house.times);
   };
   const when = () => h("div", {}, timesList(ctx, choices, { house: () => ctx.data().house, store }), h("div", { class: "pb-gap" }),
-    block(t("snooze"), t("snoozeText"), stepper(t, { label: t("snooze"), value: times.snooze, min: 1, max: 72, step: 6, unit: t("hoursUnit"), key: "snooze", onChange: (n) => { times.snooze = n; } })));
+    block("snooze", t("snooze"), t("snoozeText"), stepper(t, { label: t("snooze"), value: times.snooze, min: 1, max: 72, step: 6, unit: t("hoursUnit"), key: "snooze", onChange: (n) => { times.snooze = n; } })));
 
   // Kartendesign: der Standard für alle Karten ohne eigenes. Farbe und Zusatzwerte gehören immer zur einzelnen Pflanze
   const cards = () => {
@@ -121,7 +120,7 @@ export async function openHub(ctx, tab = "people", onDone = null) {
         toast(root, t("followed"));
         redraw();
       } });
-      return h("div", { class: "pb-blockcard" }, h("div", { class: "pb-bh" }, h("h3", {}, t("ownDesigns"))), h("p", { class: "pb-sub pb-lead" }, list.length ? t("ownDesignsText", { count: list.length, all: plants().length, names }) : t("ownDesignsNone")),
+      return h("div", { class: "pb-blockcard" }, chapter("designs", t("ownDesigns")), h("p", { class: "pb-sub pb-lead" }, list.length ? t("ownDesignsText", { count: list.length, all: plants().length, names }) : t("ownDesignsNone")),
         list.length > 0 && h("div", { class: "pb-actions" }, all));
     });
     paint();
@@ -144,15 +143,15 @@ export async function openHub(ctx, tab = "people", onDone = null) {
     const wet = ctx.data().plants.filter((plant) => plant.readings.moisture);
     const known = [{ id: "", name: t("aiPreferred") }, ...choices.ai, ...(general.entity && !choices.ai.some((x) => x.id === general.entity) ? [{ id: general.entity, name: t("missing", { name: general.entity }) }] : [])];
     return [
-      block(t("aiTitle"), "", english ? info(t("aiEnglish")) : line(badge("text", "#7c3aed"), t("aiOn", { language }), t("aiOnText"), toggle(t("aiOn", { language }), general.translate, (v) => { general.translate = v; general.lang = ctx.lang(); redraw(); }, { "data-key": "ai" })),
+      block("translate", t("aiTitle"), "", english ? info(t("aiEnglish")) : line(null, t("aiOn", { language }), t("aiOnText"), toggle(t("aiOn", { language }), general.translate, (v) => { general.translate = v; general.lang = ctx.lang(); redraw(); }, { "data-key": "ai" })),
         general.translate && [
           !choices.ai.length && info(t("ai_missing"), "alert", true),
           field(t("aiWhich"), h("select", { class: "pb-select pb-wide", "aria-label": t("aiWhich"), "data-key": "aientity", onchange: (e) => { general.entity = e.target.value; } }, known.map(({ id, name }) => h("option", { value: id, ...(id === general.entity && { selected: true }) }, name)))),
           info(t("aiInfo")), progress(),
         ]),
-      wet.length > 0 && block(t("findTitle"), t("findAllText"), h("div", { class: "pb-actions" }, button(t(wet.length === 1 ? "find" : "findAll"), { iconName: "search", "data-key": "findall", onclick: () => openFind(ctx, wet) }))),
-      wet.length > 0 && block(t("exportTitle"), t("exportBlock"), h("div", { class: "pb-actions" }, button(t("exportOpen"), { iconName: "download", "data-key": "export", onclick: () => openExport(ctx, wet) }))),
-      block("OpenPlantbook", "", line(badge(book.account ? "link" : "offline"), t(book.account ? "bookLinked" : "bookUnlinked"), t("bookWhere"), h("a", { class: "pb-btn", href: "/config/integrations/integration/open_plantbook_panel", target: "_top" }, t("change")))),
+      wet.length > 0 && block("past", t("findTitle"), t("findAllText"), h("div", { class: "pb-actions" }, button(t(wet.length === 1 ? "find" : "findAll"), { iconName: "search", "data-key": "findall", onclick: () => openFind(ctx, wet) }))),
+      wet.length > 0 && block("export", t("exportTitle"), t("exportBlock"), h("div", { class: "pb-actions" }, button(t("exportOpen"), { iconName: "download", "data-key": "export", onclick: () => openExport(ctx, wet) }))),
+      block("book", "OpenPlantbook", "", line(badge(book.account ? "link" : "offline"), t(book.account ? "bookLinked" : "bookUnlinked"), t("bookWhere"), h("a", { class: "pb-btn", href: "/config/integrations/integration/open_plantbook_panel", target: "_top" }, t("change")))),
     ];
   });
 

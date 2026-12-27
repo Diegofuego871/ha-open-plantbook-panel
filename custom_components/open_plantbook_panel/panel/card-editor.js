@@ -1,7 +1,7 @@
 // Editor der Dashboard-Karte: Pflanze wählen, dann "Wie im Panel" oder eine eigene Anzeige nur für diese Karte. Die Vorschau zeigt Home Assistant daneben.
 const V = new URL(import.meta.url).search;
 const { startTo } = await import(`./frame.js${V}`);
-const { styles: { STYLES }, ui: { h, chips, field, section }, context: { panelContext }, parts: { displayPart, info } } = await startTo("parts", V);
+const { styles: { STYLES }, ui: { h, chips, field }, context: { panelContext }, parts: { displayPart, info, section } } = await startTo("parts", V);
 
 class PlantCardEditor extends HTMLElement {
   constructor() {
@@ -49,7 +49,7 @@ class PlantCardEditor extends HTMLElement {
     select.value = found ? found.device : "";
     const own = this._config.show && found ? { ...structuredClone(found.plant.show), ...this._config.show } : null;
     this._body.replaceChildren(field(t("cardPlant"), select),
-      found ? section(t("cardShow"), chips({ label: t("cardShow"), value: own ? "own" : "panel", items: [{ id: "panel", label: t("cardLikePanel") }, { id: "own", label: t("cardOwn") }], onChange: (v) => {
+      found ? section("show", t("cardShow"), "", chips({ label: t("cardShow"), value: own ? "own" : "panel", items: [{ id: "panel", label: t("cardLikePanel") }, { id: "own", label: t("cardOwn") }], onChange: (v) => {
         if (v === "own") this._config.show = structuredClone(found.plant.show);
         else delete this._config.show;
         this._changed(true);

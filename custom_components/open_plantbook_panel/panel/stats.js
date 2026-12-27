@@ -123,7 +123,7 @@ function rhythm(ctx, events, days) {
   const step = [1, 2, 5, 10, 20, 50, 100, 200].find((x) => top / x <= 4) || 500;
   const y1 = Math.ceil(top / step) * step;
   return [
-    block(t("rhythmTitle"), t("rhythmText"), columns(WATER, list, { y0: 0, y1, step, digits: 0, number: ctx.number, rows: Array.from({ length: y1 / step + 1 }, (_, i) => i * step), unit: t("dayMany"), label: t("rhythmTitle") })),
+    block("", t("rhythmTitle"), t("rhythmText"), columns(WATER, list, { y0: 0, y1, step, digits: 0, number: ctx.number, rows: Array.from({ length: y1 / step + 1 }, (_, i) => i * step), unit: t("dayMany"), label: t("rhythmTitle") })),
     factsOf([[(part) => ctx.number(Math.round(count * part), 0), t("waterCount")], [(part) => (average === null ? "–" : text(average * part)), t("waterAverage")], [(part) => text(now * part), t("sinceLast")]]),
   ];
 }
@@ -183,8 +183,8 @@ export function statsPane(ctx, { live, state, alive, add }) {
     if (!points.some((p) => p.y !== null)) return void spot.replaceChildren(info(t("chartEmpty")));
     // Nachts ist es immer zu dunkel: bei der Helligkeit sagte der Anteil nichts
     const share = k === "illuminance" ? null : shares(points, limits);
-    spot.replaceChildren(block(t("chartOf", { name: ctx.metric(k) }), null, chart(ctx, k, points, limits, days, drops)),
-      h("div", { class: "pb-halves" }, share && block(t("shareTitle"), t("shareText"), donut(ctx, share)), block(t("spanTitle"), t(days === 1 ? "spanHour" : days > 60 ? "spanMonth" : "spanDay"), spans(ctx, k, points, limits, days))));
+    spot.replaceChildren(block("", t("chartOf", { name: ctx.metric(k) }), null, chart(ctx, k, points, limits, days, drops)),
+      h("div", { class: "pb-halves" }, share && block("", t("shareTitle"), t("shareText"), donut(ctx, share)), block("", t("spanTitle"), t(days === 1 ? "spanHour" : days > 60 ? "spanMonth" : "spanDay"), spans(ctx, k, points, limits, days))));
   };
   const choose = () => {
     const water = state.metric === "water";

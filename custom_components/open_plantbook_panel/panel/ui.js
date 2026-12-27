@@ -122,7 +122,6 @@ export function stepper(t, { label, value, min, max, step = 1, unit, onChange, k
 }
 
 export const field = (label, control) => h("label", { class: "pb-field" }, h("span", { class: "pb-ch" }, label), control);
-export const section = (title, ...content) => h("div", { class: "pb-section" }, h("div", { class: "pb-ch" }, title), ...content);
 
 // Reiterleiste mit gleitender Kapsel, gleiche Werte und Gesten wie in Alarmageddon (seg.js): sie steht sofort beim Öffnen, gleitet mit leichtem
 // Nachschwingen, und mit Finger oder Stift lässt sich der gewählte Reiter greifen und ziehen. Die Maus klickt nur.

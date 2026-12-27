@@ -1,6 +1,6 @@
 // Mitteilungen einrichten: Empfänger, wann, wie oft, Text. Dieselben Teile für den Standard des Hauses und die eigenen Werte einer Pflanze.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, toggle, chips, stepper, field, section, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, newId, same }, { picture }, { designPart, designText, discard, info, input, line, origin, slot }, { textEditor }, { peopleOf, shortTimes, timesOf }] = await Promise.all(
+const [{ h, icon, button, iconButton, badge, toggle, chips, stepper, field, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, newId, same }, { picture }, { caption, chapter, designPart, designText, discard, info, input, line, origin, section, slot }, { textEditor }, { peopleOf, shortTimes, timesOf }] = await Promise.all(
   ["ui", "metrics", "pictures", "parts", "text", "times"].map((name) => import(`./${name}.js${V}`)));
 
 const GROUP = "group:";
@@ -100,7 +100,7 @@ export function openGroup(ctx, choices, group, onDone) {
   } });
   const dialog = openDialog(root, t, {
     title: t(group ? "groupChange" : "groupNew"), canClose: async () => same(draft, before) || discard(ctx),
-    body: h("div", {}, field(t("name"), input(t("name"), draft.name, (v) => { draft.name = v; }, { maxlength: 60, placeholder: t("groupHint"), "data-key": "groupname" })), h("p", { class: "pb-count" }, t("phones")),
+    body: h("div", {}, field(t("name"), input(t("name"), draft.name, (v) => { draft.name = v; }, { maxlength: 60, placeholder: t("groupHint"), "data-key": "groupname" })), caption("phones", t("phones")),
       phones.length ? phones.map(row) : info(t("phonesNone")), group && h("p", { class: "pb-sub pb-lead" }, used.length ? t("usedBy", { names: used.join(", ") }) : t("groupUnused"))),
     footer: [remove, save].filter(Boolean),
   });
@@ -118,10 +118,10 @@ export function recipientsEdit(ctx, choices, value, set) {
     const gone = value.list.filter((id) => (id.startsWith(GROUP) ? !groupOf(ctx, id) : !choices.notify.some((x) => x.id === id)));
     return [
       gone.map((id) => row(id, "alert", nameOf(ctx, choices, id), t("targetGone"))),
-      h("p", { class: "pb-count" }, t("groupsOwn")), groupsOf(ctx).map((g) => row(`${GROUP}${g.id}`, "group", g.name, g.phones.map((id) => nameOf(ctx, choices, id)).join(", "))),
+      caption("groups", t("groupsOwn")), groupsOf(ctx).map((g) => row(`${GROUP}${g.id}`, "group", g.name, g.phones.map((id) => nameOf(ctx, choices, id)).join(", "))),
       h("div", { class: "pb-actions" }, button(t("groupNew"), { iconName: "plus", "data-key": "newgroup", onclick: () => openGroup(ctx, choices, null, (g) => { if (!chosen(`${GROUP}${g.id}`)) value.list = [...value.list, `${GROUP}${g.id}`]; set(value); redraw(); }) })),
-      h("p", { class: "pb-count" }, t("phones")), phones.length ? phones.map((x) => row(x.id, "phone", x.name, ownerText(ctx, x))) : info(t("phonesNone")),
-      others.length > 0 && [h("p", { class: "pb-count" }, t("groupsNotify")), others.map((x) => row(x.id, "bell", x.name, t("noButtonsShort")))],
+      caption("phones", t("phones")), phones.length ? phones.map((x) => row(x.id, "phone", x.name, ownerText(ctx, x))) : info(t("phonesNone")),
+      others.length > 0 && [caption("notify", t("groupsNotify")), others.map((x) => row(x.id, "bell", x.name, t("noButtonsShort")))],
       value.list.some((id) => others.some((x) => x.id === id)) && info(t("noButtonsText"), "alert", true),
       twice.length > 0 && info(t("chosenTwice", { names: twice.map((x) => x.name).join(", ") })),
     ];
@@ -178,8 +178,8 @@ export function rulesEdit(ctx, p, rules, { tasks = true } = {}) {
     const metrics = metricsOf(p);
     const others = [(!p || p.battery.length > 0) && "battery", (!p || metrics.length > 0) && "lost", ...(tasks ? kinds : [])].filter(Boolean);
     return [
-      metrics.length > 0 && [h("p", { class: "pb-count" }, t("rulesValues")), metrics.map(row)],
-      others.length > 0 && [h("p", { class: "pb-count" }, t(tasks && kinds.length ? "rulesOthers" : "rulesSensors")), others.map(row)],
+      metrics.length > 0 && [caption("metrics", t("rulesValues")), metrics.map(row)],
+      others.length > 0 && [caption("sensors", t(tasks && kinds.length ? "rulesOthers" : "rulesSensors")), others.map(row)],
       !metrics.length && !others.length && h("p", { class: "pb-sub pb-lead" }, t("rulesNoSensor")),
     ];
   });
@@ -188,13 +188,13 @@ export function rulesEdit(ctx, p, rules, { tasks = true } = {}) {
 /* ---------- Erinnern, Text ---------- */
 export function repeatEdit(ctx, value, set) {
   const { t } = ctx;
-  const count = (key, min, max, step, unit) => field(t(`repeat_${key}`), stepper(t, { label: t(`repeat_${key}`), value: value[key], min, max, step, unit, key: `repeat:${key}`, onChange: (n) => { value[key] = n; set(value); } }));
+  const hours = stepper(t, { label: t("repeat_hours"), value: value.hours, min: 1, max: 336, step: 6, unit: t("hoursUnit"), key: "repeat:hours", onChange: (n) => { value.hours = n; set(value); } });
   // times 0: ohne Ende. Der Schrittzähler merkt sich die Anzahl, damit ein Hin und Her sie nicht verliert
   let times = value.times || 3;
-  const most = h("div", { hidden: !value.times }, stepper(t, { label: t("repeat_times"), value: times, min: 1, max: 30, unit: t("timesUnit"), key: "repeat:times", onChange: (n) => { times = value.times = n; set(value); } }));
+  const most = h("div", { class: "pb-below", hidden: !value.times }, stepper(t, { label: t("repeat_times"), value: times, min: 1, max: 30, unit: t("timesUnit"), key: "repeat:times", onChange: (n) => { times = value.times = n; set(value); } }));
   const until = chips({ label: t("repeatHow"), value: value.times ? "most" : "ever", items: [{ id: "ever", label: t("repeatEver") }, { id: "most", label: t("repeat_times") }], onChange: (id) => { value.times = id === "most" ? times : 0; most.hidden = !value.times; set(value); } });
-  const more = h("div", { hidden: !value.on }, count("hours", 1, 336, 6, t("hoursUnit")), section(t("repeatHow"), until, most));
-  return h("div", {}, line(badge("repeat", "#d97706"), t("repeatOn"), t("repeatOnText"), toggle(t("repeatOn"), value.on, (v) => { value.on = v; more.hidden = !v; set(value); }, { "data-key": "repeat:on" })), more);
+  const more = h("div", { hidden: !value.on }, section("times", t("repeat_hours"), "", hours), section("until", t("repeatHow"), "", until, most));
+  return h("div", {}, line(null, t("repeatOn"), t("repeatOnText"), toggle(t("repeatOn"), value.on, (v) => { value.on = v; more.hidden = !v; set(value); }, { "data-key": "repeat:on" })), more);
 }
 export const repeatText = (ctx, value) => [value.on ? ctx.t(value.times ? "repeatSays" : "repeatSaysEver", { hours: value.hours, count: value.times }) : ctx.t("repeatOnce")];
 
@@ -217,7 +217,7 @@ export function inherit(ctx, p, key, summary, editor, paint, extra = () => null)
     const act = own
       ? button(t("toStandard"), { iconName: "restore", extra: "pb-sm", "data-key": `block:${key}`, onclick: () => { delete p.own[key]; redraw(); paint(); } })
       : button(t("adapt"), { iconName: "pen", extra: "pb-sm", "data-key": `block:${key}`, onclick: () => { p.own[key] = structuredClone(standard); redraw(); paint(); } });
-    return h("div", { class: "pb-blockcard", "data-block": key }, h("div", { class: "pb-bh" }, h("h3", {}, t(`block_${key}`)), origin(own, t(own ? "ownValues" : "standard")), act),
+    return h("div", { class: "pb-blockcard", "data-block": key }, chapter(key, t(`block_${key}`), origin(own, t(own ? "ownValues" : "standard")), act),
       own ? editor(p.own[key], paint) : [h("div", { class: "pb-summary" }, summary(standard).map((text) => h("p", {}, text))), extra(standard, redraw)]);
   });
 }
@@ -242,8 +242,8 @@ export const rulesBlock = (ctx, p, paint, options) => slot((redraw) => {
       paint();
     },
   };
-  const bar = h("div", { class: "pb-bh" });
-  const head = (now = "rules" in p.own) => bar.replaceChildren(...[h("h3", {}, t("block_rules")), origin(now, t(now ? "ownValues" : "standard")), now && button(t("toStandard"), { iconName: "restore", extra: "pb-sm", "data-key": "block:rules", onclick: () => { delete p.own.rules; redraw(); paint(); } })].filter(Boolean));
+  const bar = h("div");
+  const head = (now = "rules" in p.own) => bar.replaceChildren(chapter("rules", t("block_rules"), origin(now, t(now ? "ownValues" : "standard")), now && button(t("toStandard"), { iconName: "restore", extra: "pb-sm", "data-key": "block:rules", onclick: () => { delete p.own.rules; redraw(); paint(); } })));
   head(own);
   return h("div", { class: "pb-blockcard", "data-block": "rules" }, bar, h("p", { class: "pb-sub pb-lead" }, t("rulesLead")), rulesEdit(ctx, p, rules, options));
 });
@@ -266,7 +266,7 @@ export function pushPart(ctx, choices, p, draft, paint) {
   const note = notePreview(ctx, draft, () => refresh());
   const changed = () => { note.update(); draw(); paint(); };
   let draw = () => {};
-  const when = slot((redraw) => { draw = redraw; return h("div", { class: "pb-blockcard" }, h("div", { class: "pb-bh" }, h("h3", {}, t("timesTitle")), h("span", { class: "pb-sub" }, t("perPerson")), button(t("change"), { iconName: "clock", extra: "pb-sm", "data-key": "times", onclick: (e) => ctx.busy(e.currentTarget, () => openHub(ctx, "times", redraw)) })), h("div", { class: "pb-summary" }, timesSummary(ctx, choices, p).map((text) => h("p", {}, text)))); });
+  const when = slot((redraw) => { draw = redraw; return h("div", { class: "pb-blockcard" }, chapter("times", t("timesTitle"), h("span", { class: "pb-sub" }, t("perPerson")), button(t("change"), { iconName: "clock", extra: "pb-sm", "data-key": "times", onclick: (e) => ctx.busy(e.currentTarget, () => openHub(ctx, "times", redraw)) })), h("div", { class: "pb-summary" }, timesSummary(ctx, choices, p).map((text) => h("p", {}, text)))); });
   const test = button(t("testSend"), { iconName: "play", "data-key": "test", onclick: () => ctx.busy(test, async () => told(ctx, (await ctx.call("test_plant", draft())).results)) });
   note.update();
   return {

@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md)
 
+## [0.7.1] - 2026-12-27
+
+### Geändert
+
+- Jedes Kapitel der Einstellungen hat jetzt ein eigenes, farbiges Symbol, in den Einstellungen für alle Pflanzen und in denen einer einzelnen. Am Telefon bleibt der Knopf eines Kapitels neben dem Titel.
+
 ## [0.7.0] - 2026-12-27
 
 ### Neu

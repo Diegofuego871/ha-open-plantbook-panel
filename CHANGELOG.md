@@ -2,6 +2,12 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.7.1] - 2026-12-27
+
+### Changed
+
+- Every chapter in the settings now has its own coloured icon, both in the settings for all plants and in those of a single plant. On the phone the button of a chapter stays next to its title.
+
 ## [0.7.0] - 2026-12-27
 
 ### Added
