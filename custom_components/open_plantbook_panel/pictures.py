@@ -48,9 +48,10 @@ def convert(data: bytes) -> bytes:
             if source.width * source.height > MAX_PIXELS:
                 raise NotAPicture
             source.draft("RGB", (PICTURE_EDGE, PICTURE_EDGE))
-            image = ImageOps.exif_transpose(source)
-            image.thumbnail((PICTURE_EDGE, PICTURE_EDGE))
-            layer = image.convert("RGBA")
+            # An Ort und Stelle: eine Kopie in voller Grösse brauchte bei grossen Bildern mehrere hundert MB
+            ImageOps.exif_transpose(source, in_place=True)
+            source.thumbnail((PICTURE_EDGE, PICTURE_EDGE))
+            layer = source.convert("RGBA")
             flat = Image.new("RGB", layer.size, "white")
             flat.paste(layer, mask=layer.getchannel("A"))
             out = io.BytesIO()
