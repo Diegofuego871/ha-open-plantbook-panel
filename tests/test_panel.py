@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 import json
 from pathlib import Path
 import re
@@ -14,6 +15,7 @@ import pytest
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, DATA_PANELS
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import async_fire_time_changed
 from yarl import URL
 
 from custom_components.open_plantbook_panel import panel as panel_module
@@ -55,6 +57,25 @@ async def test_files_after_a_failed_start(hass: HomeAssistant, freezer, hass_cli
         await garden.start()
     assert garden.entry.state is ConfigEntryState.SETUP_ERROR
     assert await hass.config_entries.async_reload(garden.entry.entry_id)
+    response = await (await hass_client_no_auth()).get(f"{PANEL_STATIC_URL_PATH}/{PANEL_ENTRY_FILE}")
+    assert response.status == 200
+
+
+async def test_unreadable_panel_files_are_tried_again(hass: HomeAssistant, freezer, hass_client_no_auth, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Path.glob() verschluckt einen Lesefehler und findet nichts. Das Panel blieb dann bis zum nächsten Neustart leer."""
+    garden = Garden(hass, freezer)
+    with monkeypatch.context() as broken:
+        broken.setattr("os.scandir", Mock(side_effect=OSError(5, "I/O")))
+        assert not panel_module._panel_files()
+    with monkeypatch.context() as broken:
+        broken.setattr(panel_module, "_panel_files", dict)
+        await garden.start()
+    assert garden.entry.state is ConfigEntryState.SETUP_RETRY and not hass.states.async_entity_ids("sensor")
+    # Home Assistant versucht es von selbst wieder
+    freezer.tick(timedelta(minutes=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert garden.entry.state is ConfigEntryState.LOADED
     response = await (await hass_client_no_auth()).get(f"{PANEL_STATIC_URL_PATH}/{PANEL_ENTRY_FILE}")
     assert response.status == 200
 

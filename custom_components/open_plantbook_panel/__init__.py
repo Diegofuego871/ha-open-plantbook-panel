@@ -12,7 +12,7 @@ from homeassistant.loader import async_get_integration
 from . import book, log, pictures, settings, state, translate, websocket_api
 from .const import DATA_MANAGER, DOMAIN
 from .manager import Manager
-from .panel import async_register_panel, async_remove_panel
+from .panel import async_register_files, async_register_panel, async_remove_panel
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NUMBER, Platform.SENSOR, Platform.TODO]
@@ -29,6 +29,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: PanelConfigEntry) -> bool:
+    # Vor allem anderen: scheitert es, ist noch nichts gestartet
+    await async_register_files(hass)
     manager = Manager(hass, entry, str((await async_get_integration(hass, DOMAIN)).version))
     try:
         await manager.async_start()

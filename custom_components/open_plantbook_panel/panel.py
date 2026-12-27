@@ -13,10 +13,12 @@ from aiohttp import web
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
 
 from .const import (
     CARD_FILE,
     DATA_STATIC,
+    DOMAIN,
     PANEL_DIR,
     PANEL_ELEMENT,
     PANEL_ENTRY_FILE,
@@ -61,13 +63,20 @@ def _panel_files() -> dict[str, Path]:
     return {path.name: path for path in (Path(__file__).parent / PANEL_DIR).glob("*.js")}
 
 
+async def async_register_files(hass: HomeAssistant) -> None:
+    if hass.data.get(DATA_STATIC):
+        return
+    # Erst die Dateien suchen: scheitert das, holt es das nächste Laden nach
+    files = await hass.async_add_executor_job(_panel_files)
+    if PANEL_ENTRY_FILE not in files:
+        # Path.glob() verschluckt Lesefehler und findet dann nichts. Home Assistant versucht es so von selbst wieder
+        raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="no_panel_files")
+    # Eine View lässt sich nicht abmelden: nur einmal pro Lauf von Home Assistant
+    hass.data[DATA_STATIC] = True
+    hass.http.register_view(PanelFilesView(files))
+
+
 async def async_register_panel(hass: HomeAssistant) -> None:
-    if not hass.data.get(DATA_STATIC):
-        # Erst die Dateien suchen: scheitert das, holt es das nächste Laden nach
-        view = PanelFilesView(await hass.async_add_executor_job(_panel_files))
-        # Eine View lässt sich nicht abmelden: nur einmal pro Lauf von Home Assistant
-        hass.data[DATA_STATIC] = True
-        hass.http.register_view(view)
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,

@@ -178,6 +178,9 @@
     },
     "already_done": {
       "message": "This is already done."
+    },
+    "no_panel_files": {
+      "message": "The files of the panel could not be read."
     }
   }
 }
