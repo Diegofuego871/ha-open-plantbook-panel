@@ -116,11 +116,25 @@ def test_strange_answers_do_no_harm(raw: dict[str, Any]) -> None:
     assert species["latin"] == "x" and not species["limits"] and "javascript" not in species["image"] and '"' not in species["image"]
 
 
-async def test_an_answer_without_any_name_is_no_species(book: Book, server: Server, freezer, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ohne Kennung und Namen ist die Antwort unbrauchbar: ein klarer Fehler, oder die ältere Fassung."""
-    old = await book.async_species("monstera erfunden", "de")
-    monkeypatch.setitem(DETAIL, "pid", None)
+@pytest.mark.parametrize("pid", [None, "", 5])
+async def test_an_answer_without_an_id_keeps_the_one_asked_for(book: Book, server: Server, monkeypatch: pytest.MonkeyPatch, pid: Any) -> None:
+    """Sonst liesse sich die Art später nicht mehr laden, und im Zwischenspeicher stünden alle solchen unter derselben leeren Kennung."""
+    monkeypatch.setitem(DETAIL, "pid", pid)
+    species = await book.async_species("anderes", "de")
+    assert (species["pid"], species["latin"], species["common"]) == ("anderes", "Monstera erfunden", "Fensterblatt")
     monkeypatch.delitem(DETAIL, "display_pid")
+    assert (await book.async_species("drittes", "de"))["latin"] == "drittes"
+    assert [item["pid"] for item in book.known()] == ["drittes", "anderes"]
+
+
+@pytest.mark.parametrize("empty", [{}, {"pid": None}, {"pid": " ", "display_pid": None, "alias": "", "min_temp": None, "care": {}}])
+async def test_an_empty_answer_is_no_species(book: Book, server: Server, freezer, monkeypatch: pytest.MonkeyPatch, empty: dict[str, Any]) -> None:
+    """Steht gar nichts darin, ist die Antwort unbrauchbar: ein klarer Fehler, oder die ältere Fassung."""
+    old = await book.async_species("monstera erfunden", "de")
+    for key in list(DETAIL):
+        monkeypatch.delitem(DETAIL, key)
+    for key, value in empty.items():
+        monkeypatch.setitem(DETAIL, key, value)
     assert await fails(book.async_species("anderes", "de")) == "offline"
     freezer.tick(timedelta(days=book_module.SPECIES_DAYS + 1))
     assert await book.async_species("monstera erfunden", "de") == old and server.calls.count("detail") == 3
