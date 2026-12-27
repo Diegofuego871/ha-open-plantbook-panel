@@ -10,7 +10,7 @@
 
 ### Geändert
 
-- Die Tage bis zum Giessen werden neu berechnet. Kleine Mengen Wasser, Stillstand und ein gezogener Sensor verfälschen die Zahl viel weniger, und sie springt nicht mehr mit jedem einzelnen Prozent. Solange die Feuchte nach dem Giessen noch steigt, erscheint keine Zahl.
+- Die Tage bis zum Giessen werden neu berechnet. Kleine Mengen Wasser, Tage ohne Änderung und ein gezogener Sensor verfälschen die Zahl viel weniger, und sie springt nicht mehr mit jedem einzelnen Prozent. Solange die Feuchte nach dem Giessen noch steigt, erscheint keine Zahl.
 - Mehrmals "Gegossen" innert einer Minute zählt einmal.
 - Wird ein Sensor entfernt, während sein Problem läuft, steht im Protokoll neu auch das Ende.
 - Der Status bei trockener Erde heisst in Home Assistant jetzt "Braucht Wasser" wie im Panel. Der Zustandswert für Automationen bleibt gleich.

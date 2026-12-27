@@ -10,7 +10,7 @@
 
 ### Changed
 
-- The days until watering are calculated in a new way. Small amounts of water, standstill and a pulled sensor distort the number much less, and it no longer jumps with every single percent. While the moisture is still rising after watering, no number is shown.
+- The days until watering are calculated in a new way. Small amounts of water, days without change and a pulled sensor distort the number much less, and it no longer jumps with every single percent. While the moisture is still rising after watering, no number is shown.
 - Pressing "Watered" several times within a minute counts once.
 - When a sensor is removed while its problem is active, the log now also shows the end.
 - The status for dry soil is now called "Needs water" in Home Assistant, as in the panel. The state value for automations stays the same. "Fertilized" is spelled the same everywhere.

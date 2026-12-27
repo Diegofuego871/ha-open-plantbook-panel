@@ -34,6 +34,10 @@ for (const mobile of devices) {
   // Auch mit breiterer Schrift: welche installiert ist, weiss niemand
   const lines = () => mean.evaluate((el) => ["", ".08em"].map((space) => { el.style.letterSpacing = space; const n = Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)); el.style.letterSpacing = ""; return n; }));
   check("Kein Wort bricht in den Kennzahlen um", (await lines()).join() === "1,1", (await lines()).join());
+  await page.evaluate(() => { window.__server.older = true; });
+  const older = await estimate(1);
+  check("Nach dem Update, vor dem Neustart: Schätzung ohne Bereich", older === "Verliert zurzeit 1 % pro Tag", older);
+  await page.evaluate(() => { window.__server.older = false; });
   await estimate(1.4, 34);
   await dialog.locator(".pb-now2").screenshot({ path: `${outDir}stats-range-${mobile ? "mobile" : "desktop"}.png` });
   await estimate(3.2, 14);
