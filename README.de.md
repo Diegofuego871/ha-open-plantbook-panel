@@ -38,11 +38,11 @@
 
 ## In drei Schritten bereit
 
-1. **Installieren.** Der erste Knopf fügt das Repository in HACS hinzu. Herunterladen und Home Assistant neu starten. Von Hand: HACS → drei Punkte → "Benutzerdefinierte Repositories" → `https://github.com/Diegofuego871/ha-open-plantbook-panel`, Typ "Integration".
+1. **Installieren.** Der erste Knopf öffnet das Repository im Marketplace von Home Assistant. Hinzufügen, auf "Installieren" tippen und Home Assistant neu starten. Von Hand: Einstellungen → Marketplace → "Über Link hinzufügen" → `https://github.com/Diegofuego871/ha-open-plantbook-panel`. Dafür braucht es Administratorrechte und ein verbundenes GitHub-Konto; fehlt die Verbindung, bietet Home Assistant "GitHub verbinden" an.
 2. **Integration hinzufügen** mit dem zweiten Knopf. Ein Assistent erklärt, wie du dich mit OpenPlantbook verbindest. Du kannst auch ohne Konto beginnen.
 3. **"Pflanzen" in der Seitenleiste öffnen** und die erste Pflanze hinzufügen.
 
-<p align="center"><a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=Diegofuego871&repository=ha-open-plantbook-panel&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Repository in HACS öffnen"></a> <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=open_plantbook_panel"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Integration hinzufügen"></a></p>
+<p align="center"><a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=Diegofuego871&repository=ha-open-plantbook-panel&category=integration"><img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Repository im Marketplace öffnen"></a> <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=open_plantbook_panel"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Integration hinzufügen"></a></p>
 
 ## Ehrliche Grenzen
 

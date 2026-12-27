@@ -64,10 +64,10 @@ export async function openSettings(ctx, id, tab = "look") {
         if (err?.code === "conflict") base = structuredClone(live().options);
         throw err;
       }
-      if (same(p, sent)) {
+      if (same(p, sent) && !dialog.covered()) {
         dialog.close();
       } else {
-        // Was inzwischen geändert wurde, fehlt noch auf dem Server: offen bleiben und vom Gesendeten ausgehen
+        // Was inzwischen geändert wurde oder in einem Unterfenster gerade gewählt wird, fehlt noch auf dem Server: offen bleiben und vom Gesendeten ausgehen
         base = plantOf(sent);
         before = sent;
       }
@@ -134,12 +134,14 @@ export async function openAdd(ctx) {
     if (sending || !named()) return;
     // Den Knopf zu sperren genügt nicht: jeder Schritt zeichnet neue, und was dort noch geändert würde, ginge verloren
     sending = true;
+    dialog.lock(true);
     await ctx.busy(e.currentTarget, async () => {
       suggest();
       await ctx.call("add_plant", { plant: plantOf(p), area_id: p.area_id });
       dialog.close();
       toast(root, t("added", { name: p.name.trim() }));
     });
+    dialog.lock(false);
     sending = false;
   };
   const bar = h("div", { class: "pb-steps", role: "group", "aria-label": t("steps") });

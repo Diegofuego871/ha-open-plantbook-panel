@@ -116,11 +116,25 @@ def test_strange_answers_do_no_harm(raw: dict[str, Any]) -> None:
     assert species["latin"] == "x" and not species["limits"] and "javascript" not in species["image"] and '"' not in species["image"]
 
 
-async def test_an_answer_without_any_name_is_no_species(book: Book, server: Server, freezer, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ohne Kennung und Namen ist die Antwort unbrauchbar: ein klarer Fehler, oder die ältere Fassung."""
-    old = await book.async_species("monstera erfunden", "de")
-    monkeypatch.setitem(DETAIL, "pid", None)
+@pytest.mark.parametrize("pid", [None, "", 5])
+async def test_an_answer_without_an_id_keeps_the_one_asked_for(book: Book, server: Server, monkeypatch: pytest.MonkeyPatch, pid: Any) -> None:
+    """Sonst liesse sich die Art später nicht mehr laden, und im Zwischenspeicher stünden alle solchen unter derselben leeren Kennung."""
+    monkeypatch.setitem(DETAIL, "pid", pid)
+    species = await book.async_species("anderes", "de")
+    assert (species["pid"], species["latin"], species["common"]) == ("anderes", "Monstera erfunden", "Fensterblatt")
     monkeypatch.delitem(DETAIL, "display_pid")
+    assert (await book.async_species("drittes", "de"))["latin"] == "drittes"
+    assert [item["pid"] for item in book.known()] == ["drittes", "anderes"]
+
+
+@pytest.mark.parametrize("empty", [{}, {"pid": None}, {"pid": " ", "display_pid": None, "alias": "", "min_temp": None, "care": {}}])
+async def test_an_empty_answer_is_no_species(book: Book, server: Server, freezer, monkeypatch: pytest.MonkeyPatch, empty: dict[str, Any]) -> None:
+    """Steht gar nichts darin, ist die Antwort unbrauchbar: ein klarer Fehler, oder die ältere Fassung."""
+    old = await book.async_species("monstera erfunden", "de")
+    for key in list(DETAIL):
+        monkeypatch.delitem(DETAIL, key)
+    for key, value in empty.items():
+        monkeypatch.setitem(DETAIL, key, value)
     assert await fails(book.async_species("anderes", "de")) == "offline"
     freezer.tick(timedelta(days=book_module.SPECIES_DAYS + 1))
     assert await book.async_species("monstera erfunden", "de") == old and server.calls.count("detail") == 3
@@ -222,6 +236,22 @@ async def test_a_failed_login_names_no_credentials(hass: HomeAssistant, book: Bo
     """Beim Anmelden selbst gehen die Zugangsdaten hinaus: gerade dort steht sonst leicht etwas davon in einer Antwort oder im Log."""
     assert not await leaks(hass, book, server, hass_ws_client, caplog, {"token": (status, {})})
     assert set(server.calls) == {"token"}
+
+
+@pytest.mark.parametrize("status", [301, 302, 307, 308])
+async def test_the_login_never_follows_a_redirect(book: Book, server: Server, aiohttp_server, status: int) -> None:
+    """Bei 307 und 308 gingen Kennung und Geheimnis sonst an die genannte Adresse."""
+    reached: list[str] = []
+
+    async def other(request: web.Request) -> web.Response:
+        reached.append(await request.text())
+        return web.json_response({"access_token": "geheimer-schluessel", "expires_in": 3600})
+
+    app = web.Application()
+    app.router.add_route("*", "/token/", other)
+    server.status["token"] = (status, {"Location": str((await aiohttp_server(app)).make_url("/token/"))})
+    assert await fails(book.async_search("rose")) == "offline"
+    assert not reached and server.calls == ["token"] and not book.state()["failed"]
 
 
 async def test_commands(hass: HomeAssistant, book: Book, server: Server, hass_ws_client) -> None:

@@ -37,6 +37,10 @@ for (const mobile of devices) {
   await page.screenshot({ path: `${outDir}species-one-${mobile ? "mobile" : "desktop"}.png` });
   await top.locator('[data-key="take"]').click();
   check("Name und Bild übernommen", (await dialog.locator('[data-key="name"]').inputValue()) === "Ufopflanze" && (await dialog.locator(".pb-photo img").getAttribute("src")) === "/local/bild.svg");
+  // Das Bild ist selbst ein <span>: die Regel für das Kamerasymbol darf es nicht treffen
+  const sizes = await dialog.locator(".pb-photo").evaluate((el) => [".pb-pic", ".pb-pic img", ":scope > :last-child"].map((q) => { const { width, height } = el.querySelector(q).getBoundingClientRect(); return `${Math.round(width)}x${Math.round(height)}`; }).join());
+  const edge = mobile ? 88 : 104;
+  check("Das Bild füllt den Knopf, das Kamerasymbol bleibt klein", sizes === `${edge}x${edge},${edge}x${edge},30x30`, sizes);
   await dialog.locator('[data-key="next"]').click();
   await dialog.locator('[data-key="sensor:moisture"]').click();
   await top.locator('[data-id="sensor.topf_4_feuchte"]').click();

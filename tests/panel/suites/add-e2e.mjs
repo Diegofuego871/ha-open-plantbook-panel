@@ -68,6 +68,25 @@ for (const mobile of devices) {
   await page.evaluate(() => { window.__server.slow = 0; });
   check("Und danach entsteht genau eine", (await sent()) === 2 && (await frame.locator(".pb-tile", { hasText: "Eilig" }).count()) === 1);
 
+  // Letzter Schritt: Was gerade angelegt wird, lässt sich nicht mehr ändern. Scheitert es, geht es wieder
+  await frame.locator('[data-key="add"]').click();
+  await dialog.locator('[data-key="name"]').fill("Gesperrt");
+  await next();
+  await next();
+  await next();
+  const locked = () => dialog.locator(".pb-db").evaluate((el) => el.matches(":scope[inert]") && !el.contains(el.getRootNode().elementFromPoint(el.getBoundingClientRect().x + 40, el.getBoundingClientRect().y + 40)));
+  await page.evaluate(() => { window.__server.slow = 400; window.__server.fail.add_plant = "unknown_plant"; });
+  await dialog.locator('[data-key="finish"]').click();
+  const during = await locked();
+  await frame.locator(".pb-toast.pb-error").waitFor();
+  await page.waitForFunction(() => !document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel").shadowRoot.querySelector('[data-key="finish"]:disabled'));
+  const after = await locked();
+  await page.evaluate(() => { window.__server.fail = {}; });
+  await dialog.locator('[data-key="finish"]').click();
+  await dialog.waitFor({ state: "detached" });
+  await page.evaluate(() => { window.__server.slow = 0; });
+  check("Während des Anlegens ist der Inhalt gesperrt, danach nicht mehr", during && !after, JSON.stringify([during, after]));
+
   await frame.locator('[data-key="add"]').click();
   await dialog.locator('[data-key="name"]').fill("Halb");
   await page.keyboard.press("Escape");

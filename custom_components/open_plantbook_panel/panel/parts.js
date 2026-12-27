@@ -133,7 +133,12 @@ export function openPicture(ctx, p, onDone, openSpecies) {
     const slider = h("input", { type: "range", min: 1, max: ZOOM, step: 0.05, value: now.zoom || 1, "aria-label": t("picZoom"), "data-key": "zoom", oninput: (e) => { if (!img.naturalWidth) return; const at = [box.clientWidth / 2, box.clientHeight / 2]; put(under(at), at, Number(e.target.value)); } });
     return h("div", {}, box, h("label", { class: "pb-zoom" }, icon("image", 16), slider, icon("image", 24)), h("p", { class: "pb-sub pb-mid" }, t("picDrag")));
   };
-  const upload = (file, el) => file && ctx.busy(el, async () => {
+  let running = null; // das laufende Hochladen: ergibt true, wenn es gelang
+  const upload = (file, el) => {
+    if (!file || el.disabled) return;
+    const mine = running = ctx.busy(el, () => send(file)).finally(() => { if (running === mine) running = null; });
+  };
+  const send = async (file) => {
     const body = await shrink(file);
     if (body.size > 15 * 1024 * 1024) throw { code: "too_large" };
     const answer = await ctx.hass().fetchWithAuth("/api/open_plantbook_panel/picture", { method: "POST", body });
@@ -141,7 +146,7 @@ export function openPicture(ctx, p, onDone, openSpecies) {
     if (!answer.ok) throw { code: said.error || "unknown" };
     now = { from: "own", url: "", file: said.file, pos: [50, 50] };
     draw();
-  });
+  };
   const panes = {
     opb: () => {
       const from = p.species;
@@ -170,16 +175,25 @@ export function openPicture(ctx, p, onDone, openSpecies) {
   const draw = () => pane.replaceChildren(...panes[tab]().filter(Boolean));
   const items = [{ id: "opb", iconName: "leaf", label: "OpenPlantbook" }, { id: "own", iconName: "camera", label: t("picOwn") }, { id: "url", iconName: "link", label: t("picUrl") }, { id: "none", iconName: "close", label: t("picNone") }];
   draw();
+  const apply = button(t("apply"), { iconName: "check", primary: true, "data-key": "apply", onclick: () => ctx.busy(apply, async () => {
+    if (tab === "own" && running) {
+      // Das Foto ist noch unterwegs: darauf warten, sonst ginge es verloren
+      dialog.lock(true);
+      const ok = await running;
+      dialog.lock(false);
+      // Gescheitert: der Hinweis steht schon da. Oder inzwischen abgebrochen
+      if (!ok || !dialog.el.isConnected) return;
+    }
+    // Der Reiter zählt: wer eine Adresse halb eintippt, soll nicht still das alte Bild behalten
+    if (tab === "url" && (now.from !== "url" || now.url !== typed)) return void toast(root, t("picUrlBad"), true);
+    if (now.from === "opb" && !now.url) now = { ...now, from: "none" };
+    p.picture = now;
+    dialog.close();
+    onDone();
+  }) });
   const dialog = openDialog(root, t, {
     title: t("pictureTitle"), bar: h("div", { class: "pb-tabs" }, tabs(items, tab, (id) => { tab = id; draw(); })), body: pane,
-    footer: [button(t("cancel"), { onclick: () => dialog.close() }), button(t("apply"), { iconName: "check", primary: true, "data-key": "apply", onclick: () => {
-      // Der Reiter zählt: wer eine Adresse halb eintippt, soll nicht still das alte Bild behalten
-      if (tab === "url" && (now.from !== "url" || now.url !== typed)) return void toast(root, t("picUrlBad"), true);
-      if (now.from === "opb" && !now.url) now = { ...now, from: "none" };
-      p.picture = now;
-      dialog.close();
-      onDone();
-    } })],
+    footer: [button(t("cancel"), { onclick: () => dialog.close() }), apply],
   });
   return dialog;
 }

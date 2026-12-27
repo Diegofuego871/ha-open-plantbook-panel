@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 import json
 from pathlib import Path
 import re
@@ -14,10 +15,11 @@ import pytest
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, DATA_PANELS
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import async_fire_time_changed
 from yarl import URL
 
 from custom_components.open_plantbook_panel import panel as panel_module
-from custom_components.open_plantbook_panel.const import METRICS, PANEL_ELEMENT, PANEL_ENTRY_FILE, PANEL_STATIC_URL_PATH, PANEL_URL_PATH, PANEL_VERSION, TASK_KINDS
+from custom_components.open_plantbook_panel.const import LOG_MAX, METRICS, PANEL_ELEMENT, PANEL_ENTRY_FILE, PANEL_STATIC_URL_PATH, PANEL_URL_PATH, PANEL_VERSION, TASK_KINDS
 from custom_components.open_plantbook_panel.content import PIECES
 from custom_components.open_plantbook_panel.panel import PanelFilesView, _panel_files
 from custom_components.open_plantbook_panel.settings import SHOW
@@ -55,6 +57,25 @@ async def test_files_after_a_failed_start(hass: HomeAssistant, freezer, hass_cli
         await garden.start()
     assert garden.entry.state is ConfigEntryState.SETUP_ERROR
     assert await hass.config_entries.async_reload(garden.entry.entry_id)
+    response = await (await hass_client_no_auth()).get(f"{PANEL_STATIC_URL_PATH}/{PANEL_ENTRY_FILE}")
+    assert response.status == 200
+
+
+async def test_unreadable_panel_files_are_tried_again(hass: HomeAssistant, freezer, hass_client_no_auth, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Path.glob() verschluckt einen Lesefehler und findet nichts. Das Panel blieb dann bis zum nächsten Neustart leer."""
+    garden = Garden(hass, freezer)
+    with monkeypatch.context() as broken:
+        broken.setattr("os.scandir", Mock(side_effect=OSError(5, "I/O")))
+        assert not panel_module._panel_files()
+    with monkeypatch.context() as broken:
+        broken.setattr(panel_module, "_panel_files", dict)
+        await garden.start()
+    assert garden.entry.state is ConfigEntryState.SETUP_RETRY and not hass.states.async_entity_ids("sensor")
+    # Home Assistant versucht es von selbst wieder
+    freezer.tick(timedelta(minutes=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert garden.entry.state is ConfigEntryState.LOADED
     response = await (await hass_client_no_auth()).get(f"{PANEL_STATIC_URL_PATH}/{PANEL_ENTRY_FILE}")
     assert response.status == 200
 
@@ -161,6 +182,12 @@ def test_every_text_exists_in_both_languages_and_is_used() -> None:
     codes = set(re.findall(r'send_error\(msg\["id"\], "(\w+)"', (PANEL.parent / "websocket_api.py").read_text(encoding="utf-8")))
     codes |= set(re.findall(r'"error": "(\w+)"', (PANEL.parent / "pictures.py").read_text(encoding="utf-8")))
     assert {f"err_{code}" for code in codes} <= set(german)
+
+
+def test_the_log_names_its_limit() -> None:
+    """Das Panel sagt, wie lange Einträge bleiben. Nach LOG_MAX Einträgen gehen die ältesten schon früher."""
+    strings = _node(f'const m = await import("{(PANEL / "strings.js").as_uri()}"); console.log(JSON.stringify(m.STRINGS))')
+    assert all(str(LOG_MAX) in texts["logKept"] for texts in strings.values())
 
 
 def test_messages_and_panel_use_the_same_words() -> None:

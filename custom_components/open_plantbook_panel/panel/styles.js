@@ -309,7 +309,7 @@ section + .pb-frame { margin-top: 18px; }
 .pb-two > .pb-stick { position: sticky; top: 0; align-self: start; padding-top: 10px; }
 .pb-idcard { display: flex; align-items: center; gap: 16px; padding: 8px 0 14px; }
 .pb-idcard > button.pb-photo { flex: none; position: relative; width: 104px; height: 104px; padding: 0; border: 0; border-radius: 22px; overflow: hidden; background: none; }
-.pb-photo > span { position: absolute; inset: auto 6px 6px auto; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--pb-card); color: var(--pb-text); box-shadow: 0 1px 6px rgba(0, 0, 0, .3); }
+.pb-photo > span:not(.pb-pic) { position: absolute; inset: auto 6px 6px auto; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--pb-card); color: var(--pb-text); box-shadow: 0 1px 6px rgba(0, 0, 0, .3); }
 .pb-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
 .pb-select.pb-wide { border-radius: 12px; }
 .pb-line { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; }

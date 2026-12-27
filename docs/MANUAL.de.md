@@ -10,9 +10,11 @@
 
 ## Installation
 
-1. In HACS `https://github.com/Diegofuego871/ha-open-plantbook-panel` als benutzerdefiniertes Repository vom Typ "Integration" hinzufügen.
-2. "Open Plantbook Panel" herunterladen und Home Assistant neu starten.
+1. Einstellungen > Marketplace öffnen, auf "Über Link hinzufügen" tippen und `https://github.com/Diegofuego871/ha-open-plantbook-panel` eingeben.
+2. Auf der Seite von "Open Plantbook Panel" auf "Installieren" tippen, dann Home Assistant neu starten.
 3. Unter Einstellungen > Geräte & Dienste "Open Plantbook Panel" hinzufügen. Der Assistent führt durch den Rest.
+
+Installieren können nur Administratoren. Zum Hinzufügen über einen Link braucht der Marketplace ausserdem ein verbundenes GitHub-Konto; fehlt die Verbindung, bietet er "GitHub verbinden" an.
 
 ## Mit OpenPlantbook verbinden
 
@@ -39,7 +41,7 @@ Im Panel "Pflanzen" auf "+" tippen. Nur der Name ist Pflicht.
 
 ![Sensoren einer Pflanze, Erde und Raumklima getrennt](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/sensors-de.jpg)
 
-**Akku:** Mehrere Sensoren sind möglich, der schwächste zählt. Ob er immer, nur wenn schwach oder nie auf der Karte steht, wählst du unter "Anzeige".
+**Akku:** Mehrere Sensoren sind möglich, der schwächste zählt. Unter "Anzeige" wählst du, wie er auf der Karte steht: "Nur wenn schwach", "Symbol und Prozent", "Nur Symbol" oder "Nie". Ist er schwach, steht die Zahl auch bei "Nur Symbol".
 
 ## Bilder
 

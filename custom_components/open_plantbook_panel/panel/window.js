@@ -3,7 +3,7 @@
 // Es hängt am Dokument statt an der Karte: sonst schlösse es sich, wenn Home Assistant die Karte neu zeichnet, und jeder Tipp darin träfe auch die Karte.
 const V = new URL(import.meta.url).search;
 const { startTo } = await import(`./frame.js${V}`);
-const { styles: { STYLES }, context: { panelContext }, detail: { openDetail } } = await startTo("detail", V);
+const { styles: { STYLES }, context: { follow, panelContext }, detail: { openDetail } } = await startTo("detail", V);
 
 export async function openWindow(hass, plantId) {
   const host = document.createElement("div");
@@ -15,23 +15,21 @@ export async function openWindow(hass, plantId) {
   document.body.append(host);
 
   let data;
-  let stop;
+  let state;
   let gone = false;
   const end = () => {
     if (gone) return;
     gone = true;
     window.removeEventListener("popstate", end);
     window.removeEventListener("location-changed", end);
-    stop?.();
+    state?.close();
     host.remove();
   };
   const ctx = panelContext({ root, hass, data: () => data });
   let dialog;
   await ctx.busy(null, async () => {
     // Der erste Stand kommt gleich nach dem Abonnieren
-    await new Promise((ok, fail) => {
-      hass().connection.subscribeMessage((next) => { data = next; ok(); ctx.changed(); }, { type: "open_plantbook_panel/subscribe" }).then((unsubscribe) => { stop = unsubscribe; if (gone) stop(); }, fail);
-    });
+    await new Promise((ok, fail) => { state = follow(hass().connection, (next) => { data = next; ok(); ctx.changed(); }, fail); });
     dialog = await openDetail(ctx, plantId, { onClose: end });
   });
   if (!dialog) return void setTimeout(end, 8000); // so lange steht der Hinweis auf den Fehler

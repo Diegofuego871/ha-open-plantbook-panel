@@ -38,11 +38,11 @@
 
 ## Up and running in three steps
 
-1. **Install.** The first button adds the repository to HACS. Download it and restart Home Assistant. By hand: HACS → three dots → "Custom repositories" → `https://github.com/Diegofuego871/ha-open-plantbook-panel`, type "Integration".
+1. **Install.** The first button opens the repository in the Marketplace of Home Assistant. Add it, tap "Install" and restart Home Assistant. By hand: Settings → Marketplace → "Add from link" → `https://github.com/Diegofuego871/ha-open-plantbook-panel`. This takes administrator rights and a connected GitHub account; Home Assistant offers "Connect GitHub" if the connection is missing.
 2. **Add the integration** with the second button. A wizard explains how to connect to OpenPlantbook. You can also start without an account.
 3. **Open "Plants" in the sidebar** and add your first plant.
 
-<p align="center"><a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=Diegofuego871&repository=ha-open-plantbook-panel&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open the repository in HACS"></a> <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=open_plantbook_panel"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Add the integration"></a></p>
+<p align="center"><a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=Diegofuego871&repository=ha-open-plantbook-panel&category=integration"><img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Open the repository in the Marketplace"></a> <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=open_plantbook_panel"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Add the integration"></a></p>
 
 ## Honest limits
 

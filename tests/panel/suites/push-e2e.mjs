@@ -295,6 +295,54 @@ for (const mobile of devices) {
   check("Aus dem Fenster einer Pflanze: offen bis alles gespeichert ist, dann zurück", stays === 2 && await saved(6) && (await idle(), await windows()) === 1, String(stays));
   await quick.ctx.close();
 
+  // Ebenso die Unterfenster für eine Gruppe und für Zeiten: offen, bis auch das zuletzt Geänderte gespeichert ist
+  const under = await open(browser, { mobile });
+  const box = under.frame.getByRole("dialog").last();
+  const count = () => under.frame.getByRole("dialog").count();
+  const free = (key) => under.page.waitForFunction((name) => !document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel").shadowRoot.querySelector(`[data-key="${name}"]:disabled`), key);
+  const press = async (key) => { await box.locator(`[data-key="${key}"]`).click(); };
+  await under.page.evaluate(() => { window.__server.slow = 500; });
+  await under.frame.locator('.pb-tile [data-key="settings"]').first().click();
+  await box.locator('[data-tab="push"]').click();
+  await press("block:recipients");
+  await press("newgroup");
+  await box.locator('[data-key="groupname"]').fill("Eins");
+  await box.locator("[data-id]").first().click();
+  await press("savegroup");
+  await box.locator('[data-key="groupname"]').fill("Zwei");
+  await free("savegroup");
+  const groupStays = await count();
+  if (groupStays === 2) { await press("savegroup"); await under.page.waitForFunction(() => document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel").shadowRoot.querySelectorAll("dialog").length === 1); }
+  const groups = await under.page.evaluate(() => window.__server.groups.map((g) => g.name).join());
+  const [, again] = await calls(under.page, "save_group");
+  check("Gruppe: Änderung während des Speicherns geht nicht verloren", groupStays === 2 && groups === "Zwei" && again.base?.name === "Eins", JSON.stringify([groupStays, groups, again]));
+  await press("save");
+  const entry = await under.page.waitForFunction(() => window.__server.calls.find((c) => c.type.endsWith("/save_plant"))).then((found) => found.jsonValue());
+  check("Die neue Gruppe ist genau einmal gewählt", entry.plant.own.recipients.list.length === 1, JSON.stringify(entry.plant.own.recipients));
+  await under.page.waitForFunction(() => !document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel").shadowRoot.querySelector("dialog"));
+
+  await under.frame.locator('[data-key="hub"]').click();
+  await box.locator('[data-tab="times"]').click();
+  for (const [who, ask] of [["all", (h) => h.times.at], [KIM, (h) => h.people[KIM]?.at || []]]) {
+    await box.locator(`[data-person="${who}"]`).click();
+    if (who === KIM) await box.getByRole("radio", { name: "Eigene Zeiten" }).click();
+    const set = async (value) => { await box.locator('[data-key="at:0"]').fill(value); await box.locator('[data-key="at:0"]').blur(); };
+    await set("06:10");
+    await press("savetimes");
+    await set("06:20");
+    await free("savetimes");
+    const still = await count();
+    if (still === 2) await press("savetimes");
+    await under.page.waitForFunction(() => document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel").shadowRoot.querySelectorAll("dialog").length === 1);
+    const at = ask(await under.page.evaluate(() => window.__server.house));
+    check(`Zeiten (${who === "all" ? "Standard" : "Person"}): Änderung während des Speicherns geht nicht verloren`, still === 2 && at[0] === "06:20", JSON.stringify([still, at]));
+  }
+  // Was die Zeiten selbst gespeichert haben, ist für das Fenster darunter keine offene Änderung
+  await box.locator('[data-key="close"]').click();
+  check("Danach ist im Fenster darunter nichts offen", (await count()) === 0);
+  check("Keine Fehler in den Unterfenstern", !under.errors.length, under.errors.join("; "));
+  await under.ctx.close();
+
   // Ohne Telefon: erklärt, was fehlt. Andere Benutzer sehen nichts davon
   const empty = await open(browser, { mobile, lang: "en", extra: "&phones=0" });
   await empty.frame.locator('[data-key="hub"]').click();

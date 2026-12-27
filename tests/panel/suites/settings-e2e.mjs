@@ -184,6 +184,23 @@ for (const mobile of devices) {
   // Der Server vergleicht den Ausgangsstand: Er muss genau das zuvor Gesendete sein, sonst meldet er einen Konflikt
   check("Änderung während des Speicherns bleibt und wird danach gesendet", stays && one.plant.name === "Feige eins" && two.plant.name === "Feige zwei" && two.area_id === (home || null) && JSON.stringify(two.base) === JSON.stringify(one.plant), JSON.stringify([stays, two]));
 
+  // Während des Speicherns ein Unterfenster geöffnet: Das Fenster darunter bleibt, sonst ginge die Wahl verloren
+  await start("Feige");
+  await page.evaluate(() => { window.__server.slow = 400; });
+  await dialog.locator('[data-key="name"]').fill("Feige drei");
+  await dialog.locator('[data-key="save"]').click();
+  await dialog.locator('[data-key="species"]').click();
+  await page.waitForFunction(() => window.__server.plants[window.ID.fig].name === "Feige drei");
+  await page.waitForTimeout(300);
+  await top.locator('[data-key="manual"]').click();
+  await top.locator('[data-key="latin"]').fill("Ficus erfunden");
+  await top.locator('[data-key="apply"]').click();
+  const open2 = await dialog.locator(".pb-idcard").isVisible();
+  sent = open2 ? await save() : null;
+  await page.evaluate(() => { window.__server.slow = 0; });
+  check("Art im Unterfenster während des Speicherns geht nicht verloren", sent?.plant.species.latin === "Ficus erfunden" && sent.base.name === "Feige drei", JSON.stringify(sent?.plant.species));
+  await page.evaluate(() => { window.__server.plants[window.ID.fig].name = "Feige"; window.__server.publish(); });
+
   // Schliessen mit Änderungen fragt nach
   await start("Feige");
   await dialog.locator('[data-key="name"]').fill("");
@@ -200,6 +217,38 @@ for (const mobile of devices) {
   check("Entfernt, ohne falsche Fehlermeldung", (await frame.locator(".pb-tile", { hasText: "Feige" }).count()) === 0 && !(await frame.locator(".pb-toast").allTextContents()).some((x) => /gibt es nicht/.test(x)));
   check("Keine Fehler", !errors.length, errors.join("; "));
   await ctx.close();
+
+  // "Übernehmen", solange das Foto noch unterwegs ist: Der Knopf wartet darauf
+  const late = await open(browser, { mobile });
+  const windows = late.frame.getByRole("dialog");
+  const photoTop = windows.last();
+  const slow = (ms, fail = null) => late.page.evaluate(([time, error]) => { window.__server.slow = time; window.__server.fail.fetch = error; }, [ms, fail]);
+  const choose = async () => { await windows.first().locator('[data-key="photo"]').click(); await photoTop.locator('[data-key="file"]').setInputFiles(image); };
+  const applied = () => windows.first().locator(".pb-photo img").getAttribute("src");
+  const button = photoTop.locator('[data-key="apply"]');
+  await late.frame.locator(".pb-tile", { hasText: "Geigenfeige" }).locator('[data-key="settings"]').click();
+  await windows.first().locator(".pb-idcard").waitFor();
+  const empty = await applied();
+  await slow(600, "not_a_picture");
+  await choose();
+  await button.click();
+  const waits = (await windows.count()) === 2 && (await button.isDisabled());
+  await late.frame.locator(".pb-toast.pb-error").waitFor();
+  check("Hochladen gescheitert: Hinweis, das Fenster bleibt offen", waits && (await windows.count()) === 2 && (await button.isEnabled()) && !/unknown|Interner/.test(await late.frame.locator(".pb-toast").textContent()));
+  // Wer dabei abbricht, bekommt das Foto nicht doch noch
+  await slow(600);
+  await photoTop.locator('[data-key="file"]').setInputFiles(image);
+  await button.click();
+  await photoTop.getByRole("button", { name: "Abbrechen" }).click();
+  await late.page.waitForTimeout(900);
+  check("Abbrechen während des Hochladens: das alte Bild bleibt", (await windows.count()) === 1 && (await applied()) === empty);
+  await choose();
+  await button.click();
+  await late.page.waitForFunction(() => document.querySelector("#panel-frame").contentDocument.querySelector("open-plantbook-panel").shadowRoot.querySelectorAll("dialog").length === 1);
+  await late.page.waitForTimeout(900);
+  check("Das Foto geht beim Übernehmen nicht verloren", (await applied()).includes("authSig"), await applied());
+  check("Keine Fehler beim Warten auf das Foto", !late.errors.length, late.errors.join("; "));
+  await late.ctx.close();
 }
 await browser.close();
 done();

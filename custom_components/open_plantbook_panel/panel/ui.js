@@ -232,6 +232,10 @@ export function openDialog(root, t, { title, label = title, look, tools = [], ba
       }
       where.textContent = now?.where || "";
     },
+    // Alles ausser Kopf und Fuss sperren: was gerade gesendet wird, darf sich nicht mehr ändern
+    lock: (on) => { for (const part of [content, bar]) if (part) part.inert = on; },
+    // Liegt ein weiteres Fenster darüber?
+    covered: () => [...root.querySelectorAll("dialog")].at(-1) !== el,
     close: () => { el.close(); el.remove(); onClose(); },
     ask: async () => {
       if (asking) return;

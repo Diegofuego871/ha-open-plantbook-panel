@@ -42,7 +42,7 @@ Verworfen: ein Eintrag oder Untereintrag je Pflanze. Beides führt Einstellungen
 | `notifier.py`, `schedule.py` | Was wann an wen geht; Uhrzeiten und Ruhezeit |
 | `phones.py`, `calls.py` | Telefone, Gruppen und ihre Benutzer; Aufruf mit Zeitlimit |
 | `texts.py`, `content.py` | Texte in zwei Sprachen, Bausteine |
-| `log.py` | Protokoll je Pflanze, ein Jahr |
+| `log.py` | Protokoll je Pflanze, ein Jahr, höchstens 1000 Einträge |
 | `websocket_api.py`, `panel.py`, `panel/*.js` | Befehle, Panel, Karte |
 
 ## Datenmodell
@@ -222,7 +222,7 @@ Der Link "Terms and privacy policy" im Registrierungsformular führt auf eine re
 
 ## Eigene Bilder
 
-Hochladen, am Telefon aufnehmen oder Adresse angeben. Das Gerät verkleinert das Foto vor dem Senden auf 1600 Pixel und schreibt es als JPEG, denn HEIC und mehr als 15 MB nimmt der Server nicht an. Gespeichert wird das ganze Foto, der Ausschnitt nur als Lage und Vergrösserung (1 bis 5), damit er in jeder Grösse stimmt. Kann das Gerät das File nicht lesen, geht das Original hinaus. Der Server verlässt sich nicht darauf: Hochgeladenes wird im Hintergrund geöffnet, verkleinert und neu geschrieben: Das entfernt Aufnahmeort und andere Zusatzdaten und lässt nur echte Bilder durch. `image_upload` von Home Assistant kommt nicht in Frage, weil es Bilder ohne Anmeldung ausliefert.
+Hochladen, am Telefon aufnehmen oder Adresse angeben. Das Gerät verkleinert das Foto vor dem Senden auf 1600 Pixel und schreibt es als JPEG, denn HEIC und mehr als 15 MB nimmt der Server nicht an. Gespeichert wird das ganze Foto, der Ausschnitt nur als Lage und Vergrösserung (1 bis 5), damit er in jeder Grösse stimmt. Kann das Gerät das File nicht lesen, geht das Original hinaus. Der Server verlässt sich nicht darauf: Hochgeladenes wird im Hintergrund geöffnet, verkleinert und neu geschrieben: Das entfernt Aufnahmeort und andere Zusatzdaten und lässt nur echte Bilder durch. Ersetzt oder entfernt jemand das Bild oder die Pflanze, wird das alte gelöscht, sobald das gespeichert ist, ausser eine andere Pflanze benutzt es. `image_upload` von Home Assistant kommt nicht in Frage, weil es Bilder ohne Anmeldung ausliefert.
 
 ## Sicherheit
 

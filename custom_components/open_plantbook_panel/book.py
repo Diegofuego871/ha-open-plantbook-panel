@@ -89,7 +89,8 @@ async def async_login(hass: HomeAssistant, client_id: str, secret: str) -> dict[
     """Zugangsschlüssel holen, in der Form, in der ihn das SDK behält."""
     data = {"grant_type": "client_credentials", "client_id": client_id, "client_secret": secret}
     try:
-        async with async_get_clientsession(hass).post(f"{BASE}/token/", data=data, timeout=TIMEOUT) as answer:
+        # Keiner Weiterleitung folgen: bei 307 und 308 gingen die Zugangsdaten sonst an die neue Adresse
+        async with async_get_clientsession(hass).post(f"{BASE}/token/", data=data, timeout=TIMEOUT, allow_redirects=False) as answer:
             if answer.status == 429:
                 raise BookError("rate_limited", _wait(answer.headers.get("Retry-After")))
             if answer.status in (400, 401, 403):
@@ -133,8 +134,8 @@ def _limits(raw: dict[str, Any]) -> dict[str, list[float]]:
     return found
 
 
-def species_of(raw: dict[str, Any], lang: str) -> dict[str, Any]:
-    """Aus der Antwort wird die Art, wie sie die Pflanze speichert. Alles darin ist fremder Text."""
+def species_of(raw: dict[str, Any], lang: str, asked: str = "") -> dict[str, Any]:
+    """Aus der Antwort wird die Art, wie sie die Pflanze speichert. Alles darin ist fremder Text. Nennt sie keine Kennung, gilt die angefragte."""
     pid = _text(raw.get("pid"), 100)
     names = raw.get("common_names")
     names = [item for item in names if isinstance(item, dict)] if isinstance(names, list) else []
@@ -147,13 +148,15 @@ def species_of(raw: dict[str, Any], lang: str) -> dict[str, Any]:
         except ValueError:
             pass
     data = {
-        "pid": pid, "latin": _text(raw.get("display_pid"), 120) or pid, "common": _text(common, 120), "image": image,
+        "pid": pid, "latin": _text(raw.get("display_pid"), 120), "common": _text(common, 120), "image": image,
         "image_source": _text(raw.get("image_source"), 500), "image_license": _text(raw.get("image_license"), 200), "limits": _limits(raw),
         "care": {key: text for key in CARE if (text := _text(care.get(key), 2000))},
     }
-    if not data["latin"]:
-        # Weder Kennung noch Name: so unbrauchbar wie keine Antwort
+    if not any(data.values()):
+        # Eine leere Antwort ist so unbrauchbar wie keine
         raise BookError("offline")
+    data["pid"] = pid or asked
+    data["latin"] = data["latin"] or data["pid"]
     try:
         return SPECIES(data)
     except vol.Invalid:
@@ -306,7 +309,7 @@ class Book:
             return old["data"]
         try:
             raw = await self._ask(lambda api, options: api.async_plant_detail_get(quote(pid, safe=""), lang=lang, params={"include": "care"}, request_kwargs=options))
-            data = species_of({"pid": pid, **raw}, lang)
+            data = species_of(raw, lang, pid)
         except BookError as err:
             # Lieber die ältere Fassung oder eine in anderer Sprache als gar keine
             if err.key != "unknown_species" and (old := old or next((item for name, item in self._species.items() if name.partition("|")[2] == pid), None)):

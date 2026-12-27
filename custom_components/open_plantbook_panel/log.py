@@ -1,4 +1,4 @@
-"""Protokoll je Pflanze: gegossen, gedüngt, Probleme, Ausfälle, Mitteilungen. Nach einem Jahr verschwindet ein Eintrag von selbst."""
+"""Protokoll je Pflanze: gegossen, gedüngt, Probleme, Ausfälle, Mitteilungen. Nach einem Jahr verschwindet ein Eintrag von selbst, bei mehr als LOG_MAX der älteste."""
 
 from __future__ import annotations
 

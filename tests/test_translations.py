@@ -8,6 +8,7 @@ import re
 
 from custom_components.open_plantbook_panel.const import METRICS
 from custom_components.open_plantbook_panel.sensor import SENSORS
+from custom_components.open_plantbook_panel.texts import TEXTS
 from custom_components.open_plantbook_panel.tracker import REASONS
 
 INTEGRATION = Path(__file__).resolve().parents[1] / "custom_components" / "open_plantbook_panel"
@@ -40,3 +41,14 @@ def test_every_entity_has_a_name_and_every_state_a_text() -> None:
     assert {f"{metric}_{side}" for metric in METRICS for side in ("min", "max")} == set(names["number"])
     assert set(names["sensor"]["reason"]["state"]) == {"none", *REASONS, "no_data"}
     assert {item.key for item in SENSORS} <= set(names["sensor"])
+
+
+def test_reasons_read_like_in_messages() -> None:
+    """Was in der Mitteilung und im Panel "Braucht Wasser" heisst, heisst auch in Home Assistant so."""
+    for language, texts in TEXTS.items():
+        reasons = load(f"translations/{language}.json")["entity"]["sensor"]["reason"]["state"]
+        assert {key: reasons[key] for key in REASONS} == {key: texts[key] for key in REASONS}
+
+
+def test_american_spelling_everywhere() -> None:
+    assert not [text for text in flat(load("strings.json")).values() if "ertilis" in text]

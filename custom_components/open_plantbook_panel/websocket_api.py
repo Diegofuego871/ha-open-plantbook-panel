@@ -156,7 +156,7 @@ async def ws_save_plant(hass: HomeAssistant, connection: Connection, msg: Msg) -
         return
 
     async def save() -> None:
-        await manager.settings.async_save_plant(msg["plant_id"], msg["plant"], msg.get("base"))
+        await manager.async_save_plant(msg["plant_id"], msg["plant"], msg.get("base"))
         if "area_id" in msg:
             manager.async_set_area(msg["plant_id"], msg["area_id"])
 
