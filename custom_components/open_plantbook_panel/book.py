@@ -89,7 +89,8 @@ async def async_login(hass: HomeAssistant, client_id: str, secret: str) -> dict[
     """Zugangsschlüssel holen, in der Form, in der ihn das SDK behält."""
     data = {"grant_type": "client_credentials", "client_id": client_id, "client_secret": secret}
     try:
-        async with async_get_clientsession(hass).post(f"{BASE}/token/", data=data, timeout=TIMEOUT) as answer:
+        # Keiner Weiterleitung folgen: bei 307 und 308 gingen die Zugangsdaten sonst an die neue Adresse
+        async with async_get_clientsession(hass).post(f"{BASE}/token/", data=data, timeout=TIMEOUT, allow_redirects=False) as answer:
             if answer.status == 429:
                 raise BookError("rate_limited", _wait(answer.headers.get("Retry-After")))
             if answer.status in (400, 401, 403):

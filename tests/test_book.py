@@ -238,6 +238,22 @@ async def test_a_failed_login_names_no_credentials(hass: HomeAssistant, book: Bo
     assert set(server.calls) == {"token"}
 
 
+@pytest.mark.parametrize("status", [301, 302, 307, 308])
+async def test_the_login_never_follows_a_redirect(book: Book, server: Server, aiohttp_server, status: int) -> None:
+    """Bei 307 und 308 gingen Kennung und Geheimnis sonst an die genannte Adresse."""
+    reached: list[str] = []
+
+    async def other(request: web.Request) -> web.Response:
+        reached.append(await request.text())
+        return web.json_response({"access_token": "geheimer-schluessel", "expires_in": 3600})
+
+    app = web.Application()
+    app.router.add_route("*", "/token/", other)
+    server.status["token"] = (status, {"Location": str((await aiohttp_server(app)).make_url("/token/"))})
+    assert await fails(book.async_search("rose")) == "offline"
+    assert not reached and server.calls == ["token"] and not book.state()["failed"]
+
+
 async def test_commands(hass: HomeAssistant, book: Book, server: Server, hass_ws_client) -> None:
     client = await hass_ws_client(hass)
 
