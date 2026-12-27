@@ -12,7 +12,9 @@ Schätzt, in wie vielen Tagen die Erde den Mindestwert erreicht. Reine Rechnung 
    Wie viel es zählt, lernt jeder Topf selbst: Hielten Abweichungen früher nicht an, waren sie Zufall.
 6. Heute: nicht der Messwert dieser Minute, sondern der Stand der letzten 24 Stunden, auf jetzt gerechnet. Bei einem langsamen Topf sind ein
    Prozent sonst Tage.
-7. Bereich: so weit der Verlust dieses Topfs früher vom Erwarteten abwich, so weit reicht "von" bis "bis".
+7. Früher: Wie lange brauchte derselbe Topf schon von hier bis zum Mindestwert? War es jedes Mal schneller oder langsamer als gerechnet, zählt das
+   zur Hälfte mit. So fallen Knicke auf, die keine Gerade zeigt.
+8. Bereich: so weit der Verlust dieses Topfs früher vom Erwarteten abwich, so weit reicht "von" bis "bis".
 
 Zu wenig Werte ergeben keine Zahl statt einer geratenen, und solange die Feuchte nach dem Giessen noch steigt, ebenfalls.
 """
@@ -21,8 +23,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from itertools import accumulate
 import logging
 import math
 import statistics
@@ -106,6 +109,18 @@ CALM, WOBBLE = 20, 3.0
 # Liegt der beruhigte Stand unter dem Mindestwert und der Messwert darüber, bleibt dieser Teil des Abstands: fällig ist erst, was der Sensor zeigt
 ABOVE = 0.5
 
+# ----- Früher -----
+# So schnell veraltet eine frühere Trocknung, in Tagen. SHARE: an gemessenen Töpfen war die Mitte aus Rechnung und früheren Dauern besser als
+# jedes allein
+OLDER, SHARE = 30.0, 0.5
+# Verglichen wird, wenn eine Trocknung mindestens diesen Teil des Wegs und so viele Punkte zeigt
+SEEN, SEEN_POINTS = 0.4, 1.5
+# So viele Stunden lang muss eine Trocknung sein, um etwas zu sagen, und so viele nach dem höchsten Stand zählen nicht: da läuft freies Wasser ab
+DRYING, SETTLED = 36, 12
+# Eine Abweichung (Logarithmus des Verhältnisses) zählt höchstens als MISS. So weit streut sie üblicherweise: solange erst eine Trocknung bekannt
+# ist, sagt sie darum wenig
+MISS, USUALLY = 1.0, 0.3
+
 # ----- Bereich -----
 # Der Verlust über je BLOCK Stunden wich früher um ein Verhältnis vom Erwarteten ab; dessen Logarithmus, höchstens EDGE, streut um s. Bis zum
 # 10. und 90. Perzentil der Tage sind es dann NARROW + WIDER * s, höchstens WIDEST: an nachgestellten und gemessenen Töpfen so bestimmt, dass
@@ -132,6 +147,41 @@ class Part:
 
 
 @dataclass(frozen=True, slots=True)
+class Drying:
+    """Eine frühere Trocknung: vor so vielen Tagen zu Ende, und die Stunden mit dem Stand, der nur fällt."""
+
+    ago: float
+    at: list[int]
+    low: list[float]
+
+    def shown(self, limit: float) -> int | None:
+        """Stunde, in der der Sensor erstmals höchstens `limit` meldete."""
+        return next((i for i, low in zip(self.at, self.low, strict=True) if low <= limit), None)
+
+    def reached(self, level: float) -> float | None:
+        """
+        Stunde, in der die Erde `level` erreichte. Ein Sensor mit ganzen Prozenten steht lange auf derselben Zahl, wirklich so feucht war es in der
+        Mitte dieser Zeit: dazwischen verbindet eine Gerade.
+        """
+        if level > self.low[0] or level < self.low[-1]:
+            return None
+        n = next(n for n, low in enumerate(self.low) if low <= level)
+        after = self._middle(n)
+        if n == 0 or self.low[n] == level:
+            return after
+        before = self._middle(n - 1)
+        return before + (after - before) * (self.low[n - 1] - level) / (self.low[n - 1] - self.low[n])
+
+    def _middle(self, n: int) -> float:
+        first = last = n
+        while first and self.low[first - 1] == self.low[n]:
+            first -= 1
+        while last + 1 < len(self.low) and self.low[last + 1] == self.low[n]:
+            last += 1
+        return (self.at[first] + self.at[last]) / 2
+
+
+@dataclass(frozen=True, slots=True)
 class Model:
     """
     Was über einen Topf gelernt wurde. Üblicher Verlust je Tag bei Feuchte m: base + slope * (m - centre), mal `factor` für das Wetter der letzten
@@ -153,6 +203,9 @@ class Model:
     doubt: float = COARSE
     # So trocken war die Erde beim Lernen schon: darunter ist die Gerade nur verlängert
     lowest: float = 0.0
+    # Der Stand, bei dem frühere Trocknungen verglichen werden
+    level: float = 0.0
+    dried: tuple[Drying, ...] = ()
 
     def rate(self, level: float, weather: float) -> float:
         """Verlust je Tag bei diesem Wetter. Nie weniger als `floor`: die Gerade gilt nur, wo der Topf schon war."""
@@ -375,6 +428,23 @@ def holds(known: list[Loss], expected: list[float]) -> float:
     return min(1.0, max(0.0, (sum(a * b for a, b in pairs) + PROVEN) / (sum(a * a for a, _ in pairs) + PROVEN)))
 
 
+def dryings(parts: list[Part], count: int) -> tuple[Drying, ...]:
+    """
+    Die abgeschlossenen Trocknungen als fallende Linie. Mitte aus dem tiefsten Stand bis dahin und dem höchsten danach: der tiefste allein läge um
+    den ganzen Tagesgang des Sensors zu tief.
+    """
+    found = []
+    for part in parts:
+        first = next((n for n, i in enumerate(part.at) if i >= part.peak + SETTLED), len(part.at)) if part.wet else 0
+        at, values = part.at[first:], part.values[first:]
+        if len(at) < DRYING:
+            continue
+        smooth = [sum(window := values[max(0, n - 2) : n + 3]) / len(window) for n in range(len(at))]
+        under, over = accumulate(smooth, min), reversed(list(accumulate(reversed(smooth), max)))
+        found.append(Drying((count - 1 - at[-1]) / 24, at, [(a + b) / 2 for a, b in zip(under, over, strict=True)]))
+    return tuple(found)
+
+
 def learn(points: list[Point], now: datetime, watered: Iterable[datetime] = ()) -> Model | None:
     """
     Was sich aus dem Verlauf über den Topf sagen lässt. `points` wie von past.load, `watered`: Giesszeiten aus dem Protokoll.
@@ -421,7 +491,22 @@ def learn(points: list[Point], now: datetime, watered: Iterable[datetime] = ()) 
         calm = sum(value - model.rate(value, factor) * (count - 1 - i) / 24 - free * (math.exp((count - 1 - i) / tau) - 1) for i, value in day) / len(day)
     spread = (SPREAD if (wide := scatter(known, expected)) is None else min(WIDEST, NARROW + WIDER * wide)) + THIN * max(0.0, 1 - len(known) / KNOWN)
     doubt, lowest = COARSE * (SHARP if calm is not None else 1), min(item[1] for item in known)
-    return Model(now, base, slope, centre, floor, factor, free, tau, calm, spread, doubt, lowest)
+    level = calm if calm is not None else sum(last.values[-5:]) / len(last.values[-5:])
+    return Model(now, base, slope, centre, floor, factor, free, tau, calm, spread, doubt, lowest, level, dryings(parts[:-1], count))
+
+
+def _agreed(off: list[tuple[float, float]]) -> float:
+    """
+    Der gemeinsame Teil von Abweichungen (Gewicht, Logarithmus): ihr Mittel, wenn sie in die gleiche Richtung zeigen, sonst fast null. Wo die Rechnung
+    stimmt, sind Abweichungen Zufall, und sie nachzuführen machte die Schätzung schlechter.
+    """
+    total = sum(weight for weight, _ in off)
+    if not total:
+        return 0.0
+    mean = sum(weight * x for weight, x in off) / total
+    # Aus wenigen lässt sich die Streuung nicht ablesen: eine angenommene zählt wie eine weitere Trocknung
+    spread = (USUALLY**2 + sum(weight * (x - mean) ** 2 for weight, x in off)) / (1 + total)
+    return mean**3 / (mean**2 + spread / total) if mean else 0.0
 
 
 def _days(model: Model, level: float, free: float, limit: float, pace: float, slows: bool = False) -> float | None:
@@ -457,6 +542,27 @@ def _days(model: Model, level: float, free: float, limit: float, pace: float, sl
     return days
 
 
+def _pace(model: Model, limit: float) -> float:
+    """
+    So viel schneller als gerechnet trocknet der Topf laut früheren Trocknungen. Verglichen wird beim Stand des Lernens und nicht beim Messwert,
+    sonst könnte mehr Feuchte weniger Tage ergeben.
+    """
+    level = max(model.level, limit + COARSE)
+    # Das Wetter der letzten Tage gab es damals nicht: verglichen wird mit dem Üblichen
+    usual = replace(model, factor=1.0)
+    found = []
+    for drying in model.dried:
+        # Nur das Stück, das auch damals getrocknet wurde. Für den Rest gilt allein die Gerade, darum zählt es anteilig
+        top = min(level, drying.low[0])
+        last, low = (drying.shown(limit), limit) if drying.low[-1] <= limit else (drying.reached(drying.low[-1]), drying.low[-1])
+        if top - low < max(SEEN * (level - limit), min(SEEN_POINTS, level - limit)) or (first := drying.reached(top)) is None:
+            continue
+        reckoned = _days(usual, top, model.free if top == level else 0.0, low, 1.0) or LONGEST
+        off = min(MISS, max(-MISS, math.log(reckoned * 24 / max(3.0, last - first))))
+        found.append((0.5 ** (drying.ago / OLDER), off * (top - low) / (level - limit)))
+    return math.exp(SHARE * _agreed(found))
+
+
 def ahead(model: Model, value: float, limit: float, now: datetime) -> dict[str, float | None] | None:
     """
     {"days", "low", "high", "rate"}: Tage, bis die Feuchte von `value` auf `limit` gefallen ist, der Bereich, in dem es in vier von fünf Fällen
@@ -475,9 +581,10 @@ def ahead(model: Model, value: float, limit: float, now: datetime) -> dict[str, 
         level = max(level, limit + ABOVE * (value - limit))
     # So trocken wie der Mindestwert war die Erde vielleicht noch nie. Ob sie dort schneller oder langsamer trocknet, zeigt erst das erste Mal
     spread = model.spread + FAR * min(1.0, max(0.0, model.lowest - limit) / (level - limit))
-    days = _days(model, level, free, limit, 1.0)
-    low = _days(model, level - model.doubt, free, limit, math.exp(spread))
-    high = _days(model, level + model.doubt, free, limit, math.exp(-spread), slows=True)
+    pace = _pace(model, limit)
+    days = _days(model, level, free, limit, pace)
+    low = _days(model, level - model.doubt, free, limit, pace * math.exp(spread))
+    high = _days(model, level + model.doubt, free, limit, pace * math.exp(-spread), slows=True)
     return {"days": days, "low": low, "high": high, "rate": (value - limit) / days if days else None}
 
 

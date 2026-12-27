@@ -148,6 +148,7 @@ Kachel, Karte und Statistik zeigen, in wie vielen Tagen die Bodenfeuchte vorauss
 
 - Wie viel verliert dieser Topf am Tag, je nachdem, wie feucht die Erde ist? Neues zählt mehr als Altes.
 - Geht es in den letzten Tagen schneller oder langsamer als üblich? Darin steckt das Wetter. Wie viel das zählt, lernt jeder Topf selbst: Hielten Abweichungen bei ihm bisher nicht an, zählen sie wenig.
+- Wie lange dauerten frühere Trocknungen dieses Topfs? Waren sie jedes Mal schneller oder langsamer als gerechnet, wird die Zahl korrigiert.
 - Giessen gilt nicht als Trocknen, auch kleine Mengen und Einträge im Protokoll. Ebenso wenig ein gezogener Sensor oder Sonne darauf.
 - War die Erde noch nie so trocken wie der Mindestwert, gilt für das unbekannte Stück der Verlust an der trockensten bekannten Stelle.
 

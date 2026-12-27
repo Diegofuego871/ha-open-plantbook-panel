@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md)
 
+## [0.7.3] - 2026-12-27
+
+### Geändert
+
+- Die Tage bis zum Giessen berücksichtigen jetzt auch, wie lange frühere Trocknungen desselben Topfs dauerten. Waren sie jedes Mal schneller oder langsamer als gerechnet, wird die Schätzung korrigiert. An drei echten Töpfen sank der mittlere Fehler bis zum Mindestwert von 0,71 auf 0,64 Tage.
+
 ## [0.7.2] - 2026-12-27
 
 ### Behoben

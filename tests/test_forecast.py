@@ -13,7 +13,7 @@ from unittest.mock import patch
 from homeassistant.util import dt as dt_util
 import pytest
 
-from custom_components.open_plantbook_panel.forecast import SOON, Model, ahead, estimate, holds, hourly, learn
+from custom_components.open_plantbook_panel.forecast import SOON, Drying, Model, _agreed, ahead, estimate, holds, hourly, learn
 
 from .common import Garden
 
@@ -141,6 +141,38 @@ def test_drier_than_ever_is_not_ever_slower() -> None:
     found = ahead(model, 23.0, 15.0, NOW)
     assert found["days"] < (model.calm - 15) / now / 0.75
     assert found["rate"] == pytest.approx(8 / found["days"]), "Abstand, Tage und Verlust passen zusammen"
+
+
+def test_earlier_dryings_show_what_a_line_cannot() -> None:
+    # Oben verliert dieser Topf drei Punkte am Tag, unter 30 % nur noch einen halben. Eine Gerade durch beides nimmt für den trockenen Teil zu viel an
+    def left(value: float) -> float:
+        days = 0.0
+        while value > 22:
+            value, days = value - (3 if value > 30 else 0.5) / 24, days + 1 / 24
+        return days
+
+    value, points, found = 45.0, [], []
+    for i in range(110 * 24 + 1):
+        points.append((NOW - timedelta(hours=110 * 24 - i), float(round(value + math.sin(i / 24 * 2 * math.pi)))))
+        if i > 70 * 24 and i % 24 == 0 and 24 < value < 40:
+            found.append((until(points, points[-1][0], 22) or 60) / left(value))
+        value = value - (3 if value > 30 else 0.5) / 24 if value > 22 else 45.0
+    assert len(found) > 20 and statistics.mean(abs(math.log(ratio)) for ratio in found) < 0.17
+
+
+def test_only_what_happens_every_time_counts() -> None:
+    # Dreimal gleich viel schneller als gerechnet: so ist dieser Topf. Einmal schneller, einmal langsamer: Zufall. Ein einziges Mal: noch kaum ein Hinweis
+    assert _agreed([(1.0, 0.5)] * 3) > 0.4
+    assert abs(_agreed([(1.0, 0.5), (1.0, -0.4), (1.0, 0.0)])) < 0.01
+    assert 0.2 < _agreed([(1.0, 0.5)]) < 0.45
+    assert _agreed([]) == 0.0
+
+
+def test_an_earlier_drying_is_a_falling_line() -> None:
+    # Ganze Prozente: 30 stand von Stunde 0 bis 9, 29 von 10 bis 19. Bei 29,5 war die Erde dazwischen, gemeldet wurden 29 ab Stunde 10
+    drying = Drying(1.0, list(range(20)), [30.0] * 10 + [29.0] * 10)
+    assert drying.reached(30) == 4.5 and drying.reached(29) == 14.5 and drying.reached(29.5) == 9.5
+    assert drying.shown(29) == 10 and drying.shown(28) is None and drying.reached(31) is None and drying.reached(28) is None
 
 
 def test_too_little_is_no_number() -> None:

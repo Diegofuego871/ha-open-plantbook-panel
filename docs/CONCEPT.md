@@ -150,7 +150,8 @@ Eine Gerade durch die letzten Werte genügt nicht: Der Tagesgang vieler Sensoren
 3. **Üblich:** eine Gerade je Topf, Verlust nach Feuchte, dazu freies Wasser nach dem Giessen. Neues zählt mehr als Altes (Halbwertszeit 30 Tage), was nicht passt, zählt wenig. Trockener, als der Topf je war, gilt der Verlust an der trockensten bekannten Stelle. Die Gerade dort zu verlängern ergab bei einem Topf des Nutzers 17 Tage für 8 %, obwohl er 0,9 % am Tag verlor. Nur das obere Ende des Bereichs rechnet weiter mit der Geraden.
 4. **Zurzeit:** Verhältnis der letzten Tage zum Üblichen, Halbwertszeit 1,5 Tage, bei langsamen Töpfen bis 6. Darin steckt das Wetter. Im Blick nach vorn verliert es sich über zwei Wochen. Wie viel es zählt, lernt jeder Topf: Sagte das Verhältnis von drei Tagen das der nächsten drei bisher schlecht voraus, zählt es wenig.
 5. **Heute:** nicht der Messwert dieser Minute, sondern der Stand der letzten 24 Stunden. Bei einem langsamen Topf ist ein Prozent sonst Tage.
-6. **Bereich:** so weit, wie der Verlust dieses Topfs früher vom Erwarteten abwich. Die wahre Dauer soll in vier von fünf Fällen darin liegen. Er steht in der Statistik, wenn beide Enden bekannt sind; Kachel und Karte zeigen nur die Zahl. Der angezeigte Verlust pro Tag ist das Mittel bis zum Giessen, damit Abstand, Tage und Verlust zusammenpassen.
+6. **Früher:** Wie lange brauchte derselbe Topf in früheren Trocknungen für das gleiche Stück? Verglichen wird mit dem Üblichen ohne Wetter. War es jedes Mal schneller oder langsamer als gerechnet, zählt das zur Hälfte mit, anteilig zum Stück des Wegs, das damals getrocknet wurde. Gehen die Abweichungen auseinander, sind sie Zufall und zählen fast nichts.
+7. **Bereich:** so weit, wie der Verlust dieses Topfs früher vom Erwarteten abwich. Die wahre Dauer soll in vier von fünf Fällen darin liegen. Er steht in der Statistik, wenn beide Enden bekannt sind; Kachel und Karte zeigen nur die Zahl. Der angezeigte Verlust pro Tag ist das Mittel bis zum Giessen, damit Abstand, Tage und Verlust zusammenpassen.
 
 Gelernt wird stündlich und zehn Minuten nach jedem Giessen im Protokoll, gerechnet mit jedem neuen Messwert. Keine Zahl gibt es unter 24 Vergleichen oder 2 Punkten Abfall und solange die Feuchte nach dem Giessen noch steigt. Über 30 Tage heisst es nur "über 30 Tage".
 
@@ -174,7 +175,21 @@ Gelernt wird stündlich und zehn Minuten nach jedem Giessen im Protokoll, gerech
 | dieselben, je Schätzung | 63 % | 63 % |
 | nachgestellt | 81 % | 80 bis 81 % |
 
-Geprüft und verworfen: Raumklima als Erklärung (der Verlust hängt bei diesen Töpfen kaum mit Temperatur, Luftfeuchte und Licht zusammen), andere feste Gewichte (besser bei diesen Töpfen, schlechter bei allen anderen) und die Dauer früherer Trocknungen (kaum noch ein Gewinn).
+**Seit 0.7.3** zählt auch, wie lange frühere Trocknungen dauerten (Schritt 6). Der mittlere Fehler ist der Betrag des Logarithmus von geschätzt zu wahr; 0,2 sind rund 22 % daneben:
+
+| | 0.7.2 | 0.7.3 |
+|---|---|---|
+| drei Töpfe des Nutzers, bis zum Mindestwert: mittlerer Fehler | 0,208 | 0,192 |
+| dieselben, in Tagen | 0,71 | 0,64 |
+| dieselben, bis zum tiefsten Stand: mittlerer Fehler | 0,359 | 0,353 |
+| der langsamste davon, 1 bis 3 Tage vor dem Ziel, in Tagen | 1,36 | 1,05 |
+| die vier Töpfe von oben, bis zum tiefsten Stand: mittlerer Fehler | 0,526 | 0,483 |
+| dieselben, fünfmal verlangsamt: höchstens Faktor 1,5 daneben | 49 % | 43 % (2 von 37 Trocknungen) |
+| nachgestellt, nicht zum Abstimmen benutzt: höchstens Faktor 1,5 daneben | 76 % | 75 % |
+
+Viel mehr liegt nicht drin: Wüsste man den Verlauf der nächsten 24 Stunden schon genau, fiele der Fehler bis zum Mindestwert nur um rund einen Viertel. Der Rest ist Zukunft.
+
+Geprüft und verworfen: aus eigenen Fehlschätzungen lernen (die vier Töpfe deutlich besser, Töpfe des Nutzers und nachgestellte schlechter), ein gemeinsamer Faktor für alle Töpfe im Haus (die Töpfe des Nutzers hängen kaum zusammen, 0,06 bis 0,16) und das Runden ganzer Prozente (18 % heisst schon unter 18,5 %; an echten Töpfen kaum ein Gewinn, nachgestellt schlechter). Ebenso Raumklima als Erklärung (der Verlust hängt bei diesen Töpfen kaum mit Temperatur, Luftfeuchte und Licht zusammen) und andere feste Gewichte (besser bei diesen Töpfen, schlechter bei allen anderen).
 
 Grenzen: Vier gemessene Töpfe sind wenig, und langsame Töpfe im Winter sind nur nachgestellt. Ein Topf, der von Woche zu Woche ganz verschieden viel verliert, bleibt schlecht zu schätzen. Die Schätzung löst keine Mitteilung aus.
 

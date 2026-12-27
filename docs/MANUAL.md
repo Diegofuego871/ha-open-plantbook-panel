@@ -148,6 +148,7 @@ Tile, card and statistics show in how many days the soil moisture will probably 
 
 - How much does this pot lose per day, depending on how moist the soil is? Recent days count more than old ones.
 - Has it been faster or slower than usual in the last days? This is where the weather comes in. Each pot learns how much this counts: if deviations did not last so far, they count little.
+- How long did earlier dryings of this pot take? If they were faster or slower than calculated every time, the number is corrected.
 - Watering does not count as drying, including small amounts and log entries. Neither does a sensor that was pulled out or stood in the sun.
 - If the soil has never been as dry as the minimum, the unknown stretch uses the loss at the driest known level.
 

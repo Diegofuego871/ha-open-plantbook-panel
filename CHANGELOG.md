@@ -2,6 +2,12 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.7.3] - 2026-12-27
+
+### Changed
+
+- The days until watering now also look at how long earlier dryings of the same pot took. If they were faster or slower than calculated every time, the estimate is corrected. On three real pots the average error until the minimum fell from 0.71 to 0.64 days.
+
 ## [0.7.2] - 2026-12-27
 
 ### Fixed
