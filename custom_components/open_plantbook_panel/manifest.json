@@ -6,10 +6,16 @@
     "mobile_app",
     "recorder"
   ],
+  "categories": [
+    "garden_plants"
+  ],
   "codeowners": [
     "@Diegofuego871"
   ],
   "config_flow": true,
+  "connectivity": [
+    "cloud"
+  ],
   "dependencies": [
     "frontend",
     "http",
