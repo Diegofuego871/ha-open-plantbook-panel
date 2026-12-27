@@ -2,7 +2,7 @@
 
 Stand 2026-12-26, alle Daten erfunden. [mockup.html](mockup.html) ist eine einzige Datei ohne Netzzugriff, gebaut aus den echten Bausteinen des Panels.
 
-**Entscheid:** offen.
+**Stand:** umgesetzt, überall A. Das Mockup zeigt den Entwurf, nicht das heutige Panel.
 
 | Thema | Varianten | Empfehlung | Warum |
 |---|---|---|---|
@@ -28,7 +28,7 @@ Stand 2026-12-26, alle Daten erfunden. [mockup.html](mockup.html) ist eine einzi
 ## Was der Bau bedeutet
 
 - Eine Person ist ein Benutzer von Home Assistant mit mindestens einem Telefon. Telefone ohne eindeutigen Benutzer und Notify-Gruppen folgen dem Standard.
-- "Schon gemeldet" und die Zahl der Wiederholungen gelten heute je Pflanze. Mit Zeiten pro Person müssen sie je Empfänger gespeichert werden, sonst nimmt die erste Uhrzeit der zweiten die Meldung weg.
+- "Schon gemeldet" und die Zahl der Wiederholungen galten je Pflanze. Mit Zeiten pro Person sind sie je Empfänger gespeichert, sonst nähme die erste Uhrzeit der zweiten die Meldung weg.
 - "Gegossen" beendet die Meldung weiterhin für alle. "Später erinnern" ebenso.
 - Bei der Pflanze gilt "Eigen" neu je Messwert statt für den ganzen Block "Wann melden".
 - Ändern dürfen nur Administratoren, auch die Zeiten der anderen.
