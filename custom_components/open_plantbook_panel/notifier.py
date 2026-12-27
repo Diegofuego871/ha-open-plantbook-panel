@@ -22,7 +22,7 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
 from . import phones
-from .calls import FAILED, MISSING, OK, TIMEOUT, async_call
+from .calls import FAILED, MISSING, OK, async_call
 from .const import DOMAIN, METRICS, PANEL_URL_PATH, PICTURE_URL, SIDES
 from .content import compose
 from .log import Log
