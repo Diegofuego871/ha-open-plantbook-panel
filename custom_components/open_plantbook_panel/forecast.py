@@ -140,7 +140,9 @@ class Forecast:
 
     @callback
     def async_start(self) -> None:
-        self._unsubs = [async_at_started(self.hass, self._again_now), async_track_time_interval(self.hass, self._again_now, EVERY)]
+        self._unsubs = [async_track_time_interval(self.hass, self._again_now, EVERY)]
+        # Erst danach: Läuft Home Assistant schon, lernt das sofort, und async_wake() tut ohne _unsubs nichts
+        self._unsubs.append(async_at_started(self.hass, self._again_now))
 
     @callback
     def async_stop(self) -> None:

@@ -130,3 +130,14 @@ async def test_a_failure_stays_quiet(recorder_mock, garden: Garden, caplog: pyte
 
 async def test_without_recorder_there_is_no_estimate(garden: Garden) -> None:
     assert garden.manager.view(await garden.plant(sensors={"moisture": await garden.sense("moisture", 40)}))["dry"] is None
+
+
+async def test_the_estimate_is_back_right_after_a_reload(recorder_mock, garden: Garden) -> None:
+    now = dt_util.utcnow()
+    with patch("custom_components.open_plantbook_panel.forecast.load", return_value=[(at - NOW + now, value) for at, value in pot(20)[0]]):
+        key = await garden.plant(sensors={"moisture": await garden.sense("moisture", 40)})
+        await garden.hass.async_block_till_done(wait_background_tasks=True)
+        before = garden.manager.view(key)["dry"]
+        await garden.restart()
+        await garden.hass.async_block_till_done(wait_background_tasks=True)
+        assert before and garden.manager.view(key)["dry"] == before
