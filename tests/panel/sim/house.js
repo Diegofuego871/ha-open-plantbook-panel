@@ -311,6 +311,7 @@ export class House {
       async fetchWithAuth(path, init) {
         house.calls.push({ type: "fetch", path, method: init?.method, size: init?.body?.size });
         house.sent = init?.body;
+        await new Promise((ok) => setTimeout(ok, house.slow || 0));
         const error = house.fail.fetch;
         return new Response(JSON.stringify(error ? { error } : { file: hex("9") }), { status: error ? 400 : 200 });
       },
