@@ -30,10 +30,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: PanelConfigEntry) -> bool:
     manager = Manager(hass, entry, str((await async_get_integration(hass, DOMAIN)).version))
-    await manager.async_start()
-    entry.runtime_data = hass.data[DATA_MANAGER] = manager
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    await async_register_panel(hass)
+    try:
+        await manager.async_start()
+        entry.runtime_data = hass.data[DATA_MANAGER] = manager
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        await async_register_panel(hass)
+    except BaseException:
+        # Sonst liefe dieser Verwalter weiter, und nach dem nächsten Laden käme jede Mitteilung doppelt
+        if hass.data.pop(DATA_MANAGER, None) is not None:
+            # Blieben die Plattformen geladen, hingen ihre Entitäten nach dem nächsten Laden noch am gestoppten Verwalter
+            await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+        await manager.async_stop()
+        raise
     return True
 
 

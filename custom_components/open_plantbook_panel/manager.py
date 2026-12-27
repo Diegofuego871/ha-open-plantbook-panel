@@ -56,6 +56,8 @@ class Manager:
         self.async_changed()
 
     async def async_stop(self) -> None:
+        # Scheiterte schon das Laden, ist hier alles leer: geschrieben ginge verloren, was in den Dateien steht
+        loaded = bool(self._unsubs)
         for unsub in self._unsubs:
             unsub()
         self._unsubs = []
@@ -63,9 +65,10 @@ class Manager:
         self.forecast.async_stop()
         self.tracker.async_stop()
         await self.notifier.async_stop()
-        await self.states.async_save_now()
-        await self.log.async_stop()
-        await self.book.async_stop()
+        if loaded:
+            await self.states.async_save_now()
+            await self.log.async_stop()
+            await self.book.async_stop()
 
     # ----- Geräte -----
 

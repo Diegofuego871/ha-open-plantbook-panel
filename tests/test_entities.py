@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+from copy import deepcopy
+from unittest.mock import patch
 
 import pytest
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.storage import Store
 
-from custom_components.open_plantbook_panel.const import DOMAIN
+from custom_components.open_plantbook_panel.const import DATA_MANAGER, DOMAIN, STORE_BOOK, STORE_CARE, STORE_LOG, STORE_SETTINGS, STORE_STATE
+from custom_components.open_plantbook_panel.tracker import Tracker
 
 from .common import Garden
 
@@ -143,3 +147,57 @@ async def test_removing_the_integration_removes_its_files(garden: Garden, hass_s
     await garden.hass.config_entries.async_remove(garden.entry.entry_id)
     await garden.wait(minutes=5)
     assert not [name for name in hass_storage if name.startswith(DOMAIN)]
+
+
+@pytest.mark.parametrize("where", [
+    "custom_components.open_plantbook_panel.manager.async_tidy", "homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
+    "custom_components.open_plantbook_panel.async_register_panel",
+])
+async def test_a_failed_setup_leaves_nothing_behind(garden: Garden, monkeypatch: pytest.MonkeyPatch, where: str) -> None:
+    hass, entry = garden.hass, garden.entry
+    await garden.plant(sensors={"moisture": await garden.sense("moisture", 14)}, limits={"moisture": [20, 60]})
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    with patch(where, side_effect=RuntimeError):
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_ERROR and DATA_MANAGER not in hass.data
+
+    judging, evaluate = set(), Tracker.async_evaluate
+
+    def spy(tracker: Tracker, key: str) -> None:
+        judging.add(tracker)
+        evaluate(tracker, key)
+
+    monkeypatch.setattr(Tracker, "async_evaluate", spy)
+    await garden.wait(minutes=2)
+    assert not judging, "der erste Verwalter arbeitet weiter"
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await garden.wait(minutes=2)
+    assert judging == {garden.manager.tracker}
+    # Die Entitäten hängen am neuen Verwalter, nicht am gestoppten
+    assert garden.state("sensor.plant_monstera_status") == "problem"
+    await garden.sense("moisture", 40)
+    assert garden.state("sensor.plant_monstera_status") == "ok"
+
+
+@pytest.mark.parametrize("store", [STORE_SETTINGS, STORE_STATE, STORE_LOG, STORE_BOOK, STORE_CARE])
+async def test_a_file_that_cannot_be_read_costs_no_data(garden: Garden, hass_storage, store: str) -> None:
+    """Etwa nach einem Schritt zurück auf eine ältere Fassung: Was nicht geladen ist, darf auch nicht leer zurückgeschrieben werden."""
+    hass, entry, load = garden.hass, garden.entry, Store.async_load
+    key = await garden.plant(sensors={"moisture": await garden.sense("moisture", 14)})
+    garden.manager.tracker.async_done(key, "water")
+    log = garden.log(key)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    before = deepcopy({name: data for name, data in hass_storage.items() if name.startswith(DOMAIN)})
+    assert set(before) >= {STORE_SETTINGS, STORE_STATE, STORE_LOG, STORE_BOOK}
+
+    async def refuse(this: Store) -> dict | None:
+        if this.key == store:
+            raise HomeAssistantError
+        return await load(this)
+
+    with patch.object(Store, "async_load", refuse):
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+        await garden.wait(minutes=5)
+    assert {name: data for name, data in hass_storage.items() if name.startswith(DOMAIN)} == before
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert garden.manager.view(key)["watered"] and garden.log(key) == log
