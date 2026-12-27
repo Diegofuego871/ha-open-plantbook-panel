@@ -12,7 +12,7 @@ Eine Installation statt drei. Sie ersetzt Plant Monitor (mit Flower Card) und di
 | Thema | Entscheid | Von |
 |---|---|---|
 | Varianten im Mockup | überall A, "Sensoren und Grenzwerte" B (getrennt) | Nutzer |
-| Lichtsumme (DLI), VPD, Vorhersage, Upload | nicht in 1.0. DLI, VPD und Vorhersage in 1.1, Upload in 1.2 | Empfehlung, Nutzer hat nicht widersprochen |
+| Lichtsumme (DLI), VPD, Vorhersage, Upload | nicht in 1.0. DLI, VPD und Vorhersage in 1.1, Upload in 1.2 (Vorhersage seit 0.3.0) | Empfehlung, Nutzer hat nicht widersprochen |
 | "Gegossen" im Panel | jeder Benutzer (Entscheid 2026-12-26), mit Rückfrage, wenn der Sensor in den letzten 12 Stunden kein Giessen erkannt hat. Alles andere nur Administratoren. Der Knopf in der Mitteilung geht für jeden Empfänger, die Knopf-Entität folgt den Rechten von Home Assistant | ebenso |
 | Bilder von OpenPlantbook | direkt laden, nicht kopieren. Deren Bildserver sieht dabei die IP-Adresse des Browsers oder Telefons | ebenso |
 | Name "Open Plantbook Panel" | behalten, mit Hinweis "inoffizielles Projekt" | ebenso |
@@ -50,7 +50,8 @@ Verworfen: ein Eintrag oder Untereintrag je Pflanze. Beides führt Einstellungen
 Pflanze   id, Name, Bereich, Art (pid), Bild {Quelle, Adresse, Ausschnitt}
           sensors {Messwert: Entität}      je Messwert frei wählbar, auch aus verschiedenen Geräten
           battery [Entität]                mehrere möglich, der schwächste zählt
-          limits {Messwert: min, max, Herkunft}
+          limits {Messwert: [min, max]}
+          detect, detect_points, detect_confirm      Giessen erkennen: ja oder nein, ab wie vielen Punkten, durch wie viele Meldungen bestätigt
           show {Zusatzwerte, Farbe}        immer je Pflanze
           own {recipients?, rules?, repeat?, text?, show?}      nur was vom Standard abweicht
           tasks [{Art, alle N Tage, zuletzt}]
@@ -83,13 +84,13 @@ Entity-IDs entstehen aus einem festen englischen Schlüssel, z. B. `sensor.plant
 |---|---|
 | `sensor.plant_<name>_status` | `ok`, `problem`, `no_data` |
 | `sensor.plant_<name>_reason` | wichtigster Grund, z. B. `moisture_low`; alle Gründe als Attribut |
-| `binary_sensor.plant_<name>_problem` | für einfache Automationen |
+| `binary_sensor.plant_<name>_problem`, `_care_due` | für einfache Automationen: ein Problem, eine fällige Aufgabe |
 | `number.plant_<name>_<messwert>_min` / `_max` | Grenzwerte, nur für zugeordnete Messwerte |
-| `sensor.plant_<name>_last_watered`, `_next_care` | Zeitpunkte |
+| `sensor.plant_<name>_last_watered`, `_last_fertilized`, `_next_care` | Zeitpunkte |
 | `button.plant_<name>_watered`, `_fertilized` | bestätigen, auch von der Karte |
 | `sensor.plant_<name>_card` | Daten für die Karte, wie im V-ZUG Panel |
 
-Dazu ein Gerät fürs Haus: Pflanzen mit Problem, fällige Aufgaben, Aufgabenliste (`todo`). Messwerte werden nicht als eigene Entitäten gespiegelt: Sie stehen schon beim Sensor, eine Kopie verdoppelte nur die Datenbank.
+Dazu ein Gerät fürs Haus: Pflanzen mit Problem, Pflanzen mit fälliger Pflege, Pflanzen ohne Daten, Aufgabenliste (`todo`). Messwerte werden nicht als eigene Entitäten gespiegelt: Sie stehen schon beim Sensor, eine Kopie verdoppelte nur die Datenbank.
 
 ## Meldungslogik
 
@@ -218,7 +219,7 @@ Hochladen, am Telefon aufnehmen oder Adresse angeben. Das Gerät verkleinert das
 | Eigene Bilder | Hochladen nur Administratoren, laden mit Anmeldung oder signierter Adresse |
 | Bildadresse von Hand | nur `https`, `/local/` und Mediathek. Home Assistant ruft sie nicht selbst ab |
 | Knöpfe in Mitteilungen | `event.context.user_id` muss einem Empfänger gehören. Kennungen im Knopf sind zufällig |
-| Zugangsdaten | nur im Konfigurationseintrag, dort im Klartext wie bei jeder Integration. Ein Test sucht sie in Panel, Zuständen, Fehlern, Diagnose und Log |
+| Zugangsdaten | nur im Konfigurationseintrag, dort im Klartext wie bei jeder Integration. Tests suchen sie in den Antworten ans Panel, in Zuständen, im Zwischenspeicher und im Log, auch wenn OpenPlantbook Abfragen oder die Anmeldung ablehnt. Diagnosedaten gibt es keine, ein Test verlangt sonst dieselbe Prüfung |
 
 ## Was aus dem V-ZUG Panel kommt
 
@@ -250,7 +251,8 @@ Quelle: README der drei Projekte, nur Funktionsumfang.
 | Pflegeaufgaben giessen, düngen, umtopfen, schneiden, Aufgabenliste | Version 1, eigene Aufgabenliste statt einer fremden |
 | Zähler über das ganze Haus, Pflegetipps, Namen in der eigenen Sprache | Version 1 |
 | Eigene Auslöser und Bedingungen in Automationen | über die Entitäten möglich, eigene Auslöser später |
-| Dampfdruckdefizit (VPD), Vorhersage der nächsten Bewässerung | 1.1 |
+| Vorhersage der nächsten Bewässerung | seit 0.3.0, siehe "Tage bis zum Giessen" |
+| Dampfdruckdefizit (VPD) | 1.1 |
 | Lichtsumme (DLI) | 1.1, siehe Entscheide |
 | Messwerte zu OpenPlantbook hochladen | 1.2, siehe Entscheide |
 | Neu: Mitteilungen ohne YAML mit Empfängern, Gruppen, Zeiten, Knöpfen, Sammelmeldung | Version 1 |
@@ -266,7 +268,7 @@ Jede Etappe mit Tests, HACS und hassfest laufen in GitHub Actions.
 
 ## Später
 
-- 1.1: Lichtsumme (DLI), VPD, Vorhersage der nächsten Bewässerung, eigene Auslöser für Automationen.
+- 1.1: Lichtsumme (DLI), VPD, eigene Auslöser für Automationen.
 - 1.2: Upload von Messwerten zu OpenPlantbook, nur nach ausdrücklicher Zustimmung.
 - Import aus dem Plant Monitor. Routinen mit Tönen und Aktionen.
 
