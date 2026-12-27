@@ -47,6 +47,9 @@ function thin(points, most) {
   }
   return [...new Set(out)];
 }
+// In einer Schleife: Math.min(...liste) sprengt bei sehr vielen Werten den Stapel
+export const lowest = (list) => list.reduce((a, b) => Math.min(a, b), Infinity);
+export const highest = (list) => list.reduce((a, b) => Math.max(a, b), -Infinity);
 const nice = (span, count) => { const raw = span / count; const ten = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].map((x) => x * ten).find((x) => x >= raw); };
 
 // Beschriftet wird, wo etwas beginnt: Monat, Tag oder jede dritte Stunde, höchstens `most` Mal in gleichen Abständen
@@ -111,7 +114,7 @@ export function showTip({ wrap, tip }, x, title, text) {
 // Die senkrechte Achse: runde Schritte, und die Grenzwerte nur, wenn sie die Werte nicht flach drückten
 export function scaleOf(ctx, k, values, [min, max]) {
   const [low, high] = [ctx.shown(k, min), ctx.shown(k, max)];
-  const [bottom, top] = [Math.min(...values), Math.max(...values)];
+  const [bottom, top] = [lowest(values), highest(values)];
   const span = Math.max(top - bottom, (high - low) * 0.05, 1);
   const inside = (v) => v >= bottom - span * 3 && v <= top + span * 3;
   const [from, to] = [Math.min(bottom, ...[low, high].filter(inside)), Math.max(top, ...[low, high].filter(inside))];
@@ -176,15 +179,15 @@ export function chart(ctx, k, points, limits, days, drops = []) {
   });
 
   const sum = (list) => list.reduce((a, b) => a + b, 0) / list.length;
-  const values = [["chartLow", Math.min(...known.map((p) => p.low ?? p.y))], ["chartMean", sum(known.map((p) => p.y))], ["chartHigh", Math.max(...known.map((p) => p.high ?? p.y))]];
+  const values = [["chartLow", lowest(known.map((p) => p.low ?? p.y))], ["chartMean", sum(known.map((p) => p.y))], ["chartHigh", highest(known.map((p) => p.high ?? p.y))]];
   const facts = factsOf(values.map(([key, v]) => [(part) => ctx.value(k, v * part), t(key)]));
   const table = () => {
     // Je Stunde oder je Tag eine Zeile, das Neuste zuerst
     const list = new Map();
-    for (const p of known) { const key = days > 1 ? ctx.dayOf(p.at) : Math.floor(p.at / HOUR); list.set(key, [...(list.get(key) || []), p]); }
+    for (const p of known) { const key = days > 1 ? ctx.dayOf(p.at) : Math.floor(p.at / HOUR); if (list.has(key)) list.get(key).push(p); else list.set(key, [p]); }
     return h("div", { class: "pb-tablebox" }, h("table", { class: "pb-table" }, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, t("chartTime")), ["chartLow", "chartMean", "chartHigh"].map((c) => h("th", { scope: "col" }, t(c))))),
       h("tbody", {}, [...list.values()].reverse().map((part) => h("tr", {}, h("td", {}, days > 1 ? ctx.date(part[0].at, { day: "numeric", month: "short" }) : ctx.when(Math.floor(part[0].at / HOUR) * HOUR)),
-        [Math.min(...part.map((p) => p.low ?? p.y)), sum(part.map((p) => p.y)), Math.max(...part.map((p) => p.high ?? p.y))].map((v) => h("td", {}, ctx.value(k, v))))))));
+        [lowest(part.map((p) => p.low ?? p.y)), sum(part.map((p) => p.y)), highest(part.map((p) => p.high ?? p.y))].map((v) => h("td", {}, ctx.value(k, v))))))));
   };
   const more = h("div");
   const toggle = button(t("chartTable"), { iconName: "list", "aria-expanded": "false", onclick: () => { const on = toggle.getAttribute("aria-expanded") !== "true"; toggle.setAttribute("aria-expanded", String(on)); more.replaceChildren(on ? table() : ""); } });

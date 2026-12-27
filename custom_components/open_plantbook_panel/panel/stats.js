@@ -1,7 +1,7 @@
 // Statistik einer Pflanze: Verlauf, Anteil im guten Bereich, tiefster und höchster Wert, Giessen. Öffnet sich beim Antippen einer Pflanze, für alle
 // Benutzer. Jede Grafik baut sich bei jeder Auswahl neu auf (play in chart.js).
 const V = new URL(import.meta.url).search;
-const [{ h, icon, chips, tabs }, { METRICS, NAMES, DAY }, { HOUR, PERIODS, chart, factsOf, gridOf, load, play, plot, scaleOf, showTip, words }, { lead }, { block, info }] = await Promise.all(
+const [{ h, icon, chips, tabs }, { METRICS, NAMES, DAY }, { HOUR, PERIODS, chart, factsOf, gridOf, highest, load, lowest, play, plot, scaleOf, showTip, words }, { lead }, { block, info }] = await Promise.all(
   ["ui", "metrics", "chart", "tiles", "parts"].map((name) => import(`./${name}.js${V}`)));
 
 const WATER = "#2563eb";
@@ -101,7 +101,7 @@ function spans(ctx, k, points, limits, days) {
     const hour = Math.floor(at / HOUR) * HOUR;
     const item = { tick: ctx.date(days === 1 ? hour : at, names), name: days === 1 ? ctx.when(hour) : ctx.date(at, full), title: t("noValue") };
     if (!values.length) return item;
-    const [low, high] = [Math.min(...values), Math.max(...values)];
+    const [low, high] = [lowest(values), highest(values)];
     return { ...item, from: ctx.shown(k, low), to: ctx.shown(k, high), title: low === high ? ctx.value(k, low) : ctx.range(k, [low, high]) };
   });
   const scale = scaleOf(ctx, k, list.filter((item) => item.from !== undefined).flatMap((item) => [item.from, item.to]), limits);

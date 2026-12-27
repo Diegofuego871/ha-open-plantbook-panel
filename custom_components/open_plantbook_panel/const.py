@@ -73,7 +73,7 @@ PANEL_ICON = "mdi:flower"
 PANEL_STATIC_URL_PATH = f"/{DOMAIN}_files"
 PANEL_URL_PATH = "open-plantbook-panel"
 # Cache-Buster: erhöhen, sobald sich nach einer Veröffentlichung eine Datei unter panel/ ändert
-PANEL_VERSION = "10"
+PANEL_VERSION = "11"
 DATA_STATIC = f"{DOMAIN}_static"
 
 # Eigene Bilder: Ordner unter .storage, höchste Grösse beim Hochladen, Kantenlänge nach dem Verkleinern
