@@ -2,6 +2,12 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.4.1] - 2026-12-27
+
+### Changed
+
+- When a window stays open after saving, the "Save" button turns green and says "Saved".
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

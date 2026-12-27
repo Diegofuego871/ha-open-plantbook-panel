@@ -271,6 +271,20 @@ export const confirm = (root, t, { title, text, ok, danger = true }) =>
     });
   });
 
+const savedTimers = new WeakMap();
+// Bleibt das Fenster nach dem Speichern offen, sagt es der Knopf selbst: dort schaut man hin, der Hinweis erscheint weit weg davon
+export function showSaved(el, text) {
+  const known = savedTimers.get(el);
+  clearTimeout(known?.timer);
+  const label = el.querySelector("span:last-child");
+  const before = known?.before ?? label.textContent;
+  label.textContent = text;
+  el.classList.remove("pb-done");
+  void el.offsetWidth; // sonst zeichnet sich der Haken beim zweiten Mal nicht neu
+  el.classList.add("pb-done");
+  savedTimers.set(el, { before, timer: setTimeout(() => { label.textContent = before; el.classList.remove("pb-done"); savedTimers.delete(el); }, 3000) });
+}
+
 let timer;
 export function toast(root, text, error = false) {
   let el = root.querySelector(".pb-toast");

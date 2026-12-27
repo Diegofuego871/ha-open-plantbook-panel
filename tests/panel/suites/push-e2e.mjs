@@ -146,8 +146,19 @@ for (const mobile of devices) {
   await page.evaluate(() => { window.__server.foreign = true; });
   await dialog.locator('[data-key="save"]').click();
   await frame.locator(".pb-toast", { hasText: "inzwischen anderswo geändert" }).waitFor();
-  await dialog.locator('[data-key="save"]').click();
+  const saveBtn = dialog.locator('[data-key="save"]');
+  const look = () => saveBtn.evaluate((el) => ({ text: el.textContent, done: el.classList.contains("pb-done"), width: Math.round(el.getBoundingClientRect().width) }));
+  const idleLook = await look();
+  check("Nicht gespeichert: der Knopf behauptet nichts", idleLook.text === "Speichern" && !idleLook.done, JSON.stringify(idleLook));
+  await saveBtn.click();
   await dialog.getByText("Alle Pflegetipps sind übersetzt.").waitFor();
+  const doneLook = await look();
+  await shot("saved");
+  check("Gespeichert: der Knopf sagt es selbst", doneLook.text === "Gespeichert" && doneLook.done && doneLook.width === idleLook.width, JSON.stringify([idleLook, doneLook]));
+  // Nochmals speichern, solange er es noch sagt: danach steht wieder "Speichern" da
+  await saveBtn.click();
+  await dialog.locator('[data-key="save"]:not(.pb-done)').waitFor();
+  check("Danach heisst er wieder wie vorher", JSON.stringify(await look()) === JSON.stringify(idleLook), JSON.stringify(await look()));
   check("Speichern lässt das Fenster offen", await dialog.isVisible());
   ({ house } = await last("save_house"));
   check("Gespeichert: Standardwerte", house.defaults.recipients.list.join() === `group:${group.id}` && house.defaults.rules.humidity.low && !house.defaults.rules.humidity.high && house.defaults.rules.humidity.hours === 48 && house.defaults.repeat.times === 5, JSON.stringify(house.defaults));

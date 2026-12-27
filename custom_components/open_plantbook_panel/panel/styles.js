@@ -44,6 +44,11 @@ b { font-weight: 600; }
 .pb-btn { min-height: 44px; padding: 0 18px; border: 1px solid var(--pb-line); border-radius: 22px; background: var(--pb-card); color: var(--pb-text); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 500; text-decoration: none; transition: transform .12s; }
 .pb-btn.pb-primary { background: var(--pb-accent); border-color: transparent; color: var(--pb-on-accent); }
 .pb-btn.pb-danger { background: var(--pb-red); border-color: transparent; color: light-dark(#fff, #2b0705); }
+/* Gleich breit für "Speichern" und "Gespeichert": beim Drücken springt nichts */
+.pb-save { min-width: 156px; transition: transform .12s, background .2s, color .2s; }
+.pb-btn.pb-done { background: #15803d; color: #fff; opacity: 1; }
+.pb-done .pb-i { animation: pb-tick .45s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes pb-tick { from { clip-path: inset(0 100% 0 0); transform: scale(1.7); } to { clip-path: inset(0 0 0 0); transform: none; } }
 .pb-empty { max-width: 460px; margin: 10vh auto; padding: 0 12px; text-align: center; }
 .pb-empty h2 { margin-bottom: 8px; font-size: 20px; }
 .pb-empty p { margin-bottom: 18px; color: var(--pb-muted); line-height: 1.5; }

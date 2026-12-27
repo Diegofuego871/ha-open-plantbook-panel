@@ -1,6 +1,6 @@
 // Fenster "Einstellungen" fürs ganze Haus: Empfänger und Gruppen, Standard der Meldungen, Zeiten, Kartendesign, Allgemeines.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, badge, field, toggle, stepper, tabs, openDialog, confirm, toast }, { SHOW, preview, same }, { createTile }, { block, designPart, discard, info, line, origin, slot, withPreview }, push, { timesList }] = await Promise.all(["ui", "metrics", "tiles", "parts", "push", "times"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, button, badge, field, toggle, stepper, tabs, openDialog, confirm, showSaved, toast }, { SHOW, preview, same }, { createTile }, { block, designPart, discard, info, line, origin, slot, withPreview }, push, { timesList }] = await Promise.all(["ui", "metrics", "tiles", "parts", "push", "times"].map((name) => import(`./${name}.js${V}`)));
 const { nameOf, notePreview, openGroup, recipientsEdit, repeatEdit, rulesEdit, textEdit, told, usersOf } = push;
 
 // onDone: das Fenster einer Pflanze darunter zeigt den Standard und muss ihn nachführen. Nur dann schliesst "Speichern": es führt dorthin zurück
@@ -158,7 +158,7 @@ export async function openHub(ctx, tab = "people", onDone = null) {
   const draw = () => { pane.replaceChildren(panes[now]()); dialog.content.scrollTop = 0; };
   const second = h("div");
   const show = (next) => { now = next; second.replaceChildren(...(now === "basis" ? [topics()] : [])); draw(); };
-  const save = button(t("save"), { iconName: "check", primary: true, "data-key": "save", onclick: () => ctx.busy(save, async () => {
+  const save = button(t("save"), { iconName: "check", primary: true, extra: "pb-save", "data-key": "save", onclick: () => ctx.busy(save, async () => {
     try {
       if (!same(house, before)) {
         // Was während des Speicherns noch geändert wird, ist nicht gespeichert: gemerkt wird, was gesendet wurde
@@ -176,6 +176,7 @@ export async function openHub(ctx, tab = "people", onDone = null) {
     // Was inzwischen geändert wurde, fehlt noch auf dem Server: dann offen bleiben
     if (onDone && same(house, before)) return void dialog.close();
     // Offen bleiben: wer hier speichert, ist oft noch nicht fertig (Rückmeldung des Nutzers)
+    if (same(house, before)) showSaved(save, t("saved"));
     refreshCare();
   }) });
   const dialog = openDialog(root, t, {

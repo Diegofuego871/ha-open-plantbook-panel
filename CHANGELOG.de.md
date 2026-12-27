@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md)
 
+## [0.4.1] - 2026-12-27
+
+### Geändert
+
+- Bleibt ein Fenster nach dem Speichern offen, wird der Knopf "Speichern" grün und zeigt "Gespeichert".
+
 ## [0.4.0] - 2026-12-27
 
 ### Neu
