@@ -6,7 +6,7 @@ for (const mobile of devices) {
   const { ctx, page, frame, errors } = await open(browser, { mobile });
   const dialog = frame.getByRole("dialog").first();
   const top = frame.getByRole("dialog").last();
-  const tile = (name) => frame.locator(".pb-area .pb-tile, .pb-frame .pb-tile, .pb-tile").filter({ hasText: name }).first();
+  const tile = (name) => frame.locator(".pb-tile").filter({ hasText: name }).first();
   const compact = async (name) => (await tile(name).getAttribute("class")).includes("pb-compact");
   const fits = async (what) => { check(`${what}: nichts ragt hinaus`, !(await overflow(frame)), await overflow(frame)); check(`${what}: gross genug`, !(await tooSmall(frame)), await tooSmall(frame)); };
   const own = await page.evaluate(() => {

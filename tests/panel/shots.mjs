@@ -1,9 +1,9 @@
 // Bilder für README und Handbuch, mit erfundenen Daten und gezeichneten Pflanzen: CHROMIUM_PATH=... node shots.mjs
 import { fileURLToPath } from "node:url";
-import { launch, open } from "./lib.mjs";
+import { PORT, launch, open } from "./lib.mjs";
 import { startServer } from "./server.mjs";
 
-const server = await startServer(8980);
+const server = await startServer(PORT);
 const browser = await launch();
 const out = (name) => fileURLToPath(new URL(`../../docs/images/${name}.jpg`, import.meta.url));
 const settings = async (f, tab) => { await f.locator('[data-key="settings"]').first().click(); await f.locator(`[data-tab="${tab}"]`).click(); };

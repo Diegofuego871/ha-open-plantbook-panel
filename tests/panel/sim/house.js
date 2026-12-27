@@ -47,7 +47,7 @@ const AI = [{ id: "ai_task.beispiel", name: "Beispiel <b>KI</b>" }];
 const plant = (name, more = {}) => {
   const { color = "#3f8f4f", extra = [], ...design } = more.show || {};
   const sensors = more.sensors || {};
-  return { name, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, battery: [], own: {}, tasks: [], detect: true, detect_points: 10, detect_confirm: 3, ...more, sensors, limits: { ...Object.fromEntries(Object.keys(sensors).map((k) => [k, [...DEF[k]]])), ...more.limits }, show: { color, extra }, own: { ...more.own, ...(Object.keys(design).length && { show: { ...structuredClone(DESIGN), ...design } }) } };
+  return { name, species: null, picture: { from: "none", url: "", file: "", pos: [50, 50] }, battery: [], tasks: [], detect: true, detect_points: 10, detect_confirm: 3, ...more, sensors, limits: { ...Object.fromEntries(Object.keys(sensors).map((k) => [k, [...DEF[k]]])), ...more.limits }, show: { color, extra }, own: { ...more.own, ...(Object.keys(design).length && { show: { ...structuredClone(DESIGN), ...design } }) } };
 };
 const species = (latin, common) => ({ pid: "", latin, common, image: "", image_source: "", image_license: "", limits: {}, care: {} });
 const BOOK = Object.fromEntries([["monstera erfunden", "Monstera erfunden", "Fensterblatt", [15, 55]], ["monstera klein", "Monstera klein", "", [25, 65]], ["pilea erfunden", "Pilea <b>erfunden</b>", "Ufopflanze", [18, 50]]].map(([pid, latin, common, moisture]) => [pid, {
