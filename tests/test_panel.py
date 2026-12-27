@@ -7,19 +7,24 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from unittest.mock import Mock
 
 from aiohttp import web
 import pytest
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, DATA_PANELS
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from yarl import URL
 
-from custom_components.open_plantbook_panel.const import METRICS, PANEL_ELEMENT, PANEL_STATIC_URL_PATH, PANEL_URL_PATH, PANEL_VERSION, TASK_KINDS
+from custom_components.open_plantbook_panel import panel as panel_module
+from custom_components.open_plantbook_panel.const import METRICS, PANEL_ELEMENT, PANEL_ENTRY_FILE, PANEL_STATIC_URL_PATH, PANEL_URL_PATH, PANEL_VERSION, TASK_KINDS
 from custom_components.open_plantbook_panel.content import PIECES
 from custom_components.open_plantbook_panel.panel import PanelFilesView, _panel_files
 from custom_components.open_plantbook_panel.settings import SHOW
 from custom_components.open_plantbook_panel.texts import TEXTS
 from custom_components.open_plantbook_panel.tracker import REASONS
+
+from .common import Garden
 
 PANEL = Path(__file__).resolve().parents[1] / "custom_components" / "open_plantbook_panel" / "panel"
 
@@ -40,6 +45,18 @@ async def test_register_unload_and_reload(hass: HomeAssistant, garden) -> None:
     assert PANEL_URL_PATH not in hass.data[DATA_PANELS] and not hass.data[DATA_EXTRA_MODULE_URL]
     assert await hass.config_entries.async_setup(garden.entry.entry_id)
     assert PANEL_URL_PATH in hass.data[DATA_PANELS] and hass.data[DATA_EXTRA_MODULE_URL] == {card}
+
+
+async def test_files_after_a_failed_start(hass: HomeAssistant, freezer, hass_client_no_auth, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Scheitert die Dateisuche beim ersten Mal, liefert das Neuladen die Dateien trotzdem."""
+    garden = Garden(hass, freezer)
+    with monkeypatch.context() as broken:
+        broken.setattr(panel_module, "_panel_files", Mock(side_effect=OSError))
+        await garden.start()
+    assert garden.entry.state is ConfigEntryState.SETUP_ERROR
+    assert await hass.config_entries.async_reload(garden.entry.entry_id)
+    response = await (await hass_client_no_auth()).get(f"{PANEL_STATIC_URL_PATH}/{PANEL_ENTRY_FILE}")
+    assert response.status == 200
 
 
 async def test_files_without_login(hass: HomeAssistant, garden, hass_client_no_auth) -> None:

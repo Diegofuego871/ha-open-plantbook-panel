@@ -63,9 +63,11 @@ def _panel_files() -> dict[str, Path]:
 
 async def async_register_panel(hass: HomeAssistant) -> None:
     if not hass.data.get(DATA_STATIC):
+        # Erst die Dateien suchen: scheitert das, holt es das nächste Laden nach
+        view = PanelFilesView(await hass.async_add_executor_job(_panel_files))
         # Eine View lässt sich nicht abmelden: nur einmal pro Lauf von Home Assistant
         hass.data[DATA_STATIC] = True
-        hass.http.register_view(PanelFilesView(await hass.async_add_executor_job(_panel_files)))
+        hass.http.register_view(view)
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,
