@@ -112,6 +112,8 @@ async def ws_log(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
         return
     admin, names = connection.user.is_admin, {}
     entries = []
+    # Zurücknehmen darf nur ein Administrator
+    undoable = manager.tracker.undoable(msg["plant_id"]) if admin else set()
     for item in manager.log.entries(msg["plant_id"]):
         data = {key: value for key, value in item["data"].items() if key in PUBLIC or (admin and key in ("targets", "missed"))}
         found = {"id": item["id"], "at": item["at"], "kind": item["kind"], "data": data}
@@ -120,6 +122,8 @@ async def ws_log(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
                 user = await hass.auth.async_get_user(user_id)
                 names[user_id] = user.name if user else None
             found["who"] = names[user_id]
+        if item["id"] in undoable:
+            found["undo"] = True
         entries.append(found)
     connection.send_result(msg["id"], {"entries": entries})
 
@@ -242,14 +246,18 @@ def _past(value: Any) -> datetime:
 )
 @callback
 def ws_done(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
-    """Gegossen, gedüngt oder eine Aufgabe erledigt. `at`: es war schon früher. Ohne Administratorrechte nur "Gegossen", und nur jetzt."""
+    """
+    Gegossen, gedüngt oder eine Aufgabe erledigt. `at`: es war schon früher. Ohne Administratorrechte nur "Gegossen", und nur jetzt.
+    Die Antwort nennt den Eintrag, damit das Panel ihn gleich zurücknehmen kann.
+    """
     if not connection.user.is_admin and (msg["kind"] != "water" or "at" in msg or not _may_water(connection)):
         raise Unauthorized
     if (manager := _manager(hass, connection, msg)) is not None:
         # Die Aufgabe nennt nur ein Administrator: sonst liesse sich unter "Gegossen" eine andere abhaken
         task_id = msg.get("task_id") if connection.user.is_admin else None
-        manager.tracker.async_done(msg["plant_id"], msg["kind"], task_id=task_id, user=connection.user.id, at=msg.get("at"))
-        connection.send_result(msg["id"])
+        entry_id = manager.tracker.async_done(msg["plant_id"], msg["kind"], task_id=task_id, user=connection.user.id, at=msg.get("at"))
+        entry = manager.log.get(msg["plant_id"], entry_id) if entry_id else None
+        connection.send_result(msg["id"], {"entry_id": entry_id, "at": entry["at"] if entry else None})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/find_waterings", vol.Required("plant_id"): str})

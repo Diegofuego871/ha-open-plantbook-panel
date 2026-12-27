@@ -29,9 +29,13 @@ for (const mobile of devices) {
   check("Folgt dem Zustand", /45/.test(await card.locator(".pb-big").textContent()));
   await page.evaluate(() => window.__server.set("sensor.topf_1_feuchte", 14));
   await card.locator(".pb-do").click();
-  await page.getByRole("dialog").getByRole("button", { name: "Ja, gegossen" }).click();
-  await page.waitForFunction(() => window.__server.calls.some((c) => c.type === "service"));
-  check("Knopf drückt die Knopf-Entität", (await page.evaluate(() => window.__server.calls.find((c) => c.type === "service"))).entity_id === "button.plant_aaaa_watered");
+  await card.locator('[data-key="undo"]').waitFor();
+  const [entry] = await page.evaluate(() => window.__server.calls.filter((c) => c.type.endsWith("/done")));
+  check("Administrator: über den Befehl des Panels, ohne Rückfrage, auf beiden Karten Rückgängig", entry.kind === "water" && (await page.getByRole("dialog").count()) === 0 && (await own.locator('[data-key="undo"]').count()) === 1);
+  await page.waitForTimeout(750);
+  await own.locator('[data-key="undo"]').click();
+  await card.locator('[data-key="done"]').waitFor();
+  check("Auf der Karte zurückgenommen", (await page.evaluate(() => window.__server.calls.filter((c) => c.type.endsWith("/undo")).length)) === 1);
   check("Karte passt in ihre Spalte", await card.evaluate((el) => el.shadowRoot.querySelector(".pb-tile").scrollWidth <= el.clientWidth));
   await page.screenshot({ path: `${outDir}card-${mobile ? "mobile" : "desktop"}.png` });
 

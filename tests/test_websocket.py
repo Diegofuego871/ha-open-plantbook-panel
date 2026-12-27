@@ -80,11 +80,13 @@ async def test_done_earlier_and_undo(garden: Garden, ask) -> None:
     key = await garden.plant()
     now = dt_util.utcnow()
     early = now - dt_util.dt.timedelta(days=2)
-    assert await ask("done", plant_id=key, kind="water", at=early.isoformat()) is None
+    assert (await ask("done", plant_id=key, kind="water", at=early.isoformat()))["entry_id"]
     assert dt_util.parse_datetime(garden.manager.view(key)["watered"]) == early
-    assert await ask("done", plant_id=key, kind="water") is None
-    assert dt_util.parse_datetime(garden.manager.view(key)["watered"]) >= now
+    made = await ask("done", plant_id=key, kind="water")
+    assert now <= dt_util.parse_datetime(garden.manager.view(key)["watered"]) <= dt_util.parse_datetime(made["at"])
     first, second = (await ask("log", plant_id=key))["entries"]
+    assert second["id"] == made["entry_id"] and ("undo" not in first, second["undo"]) == (True, True)
+    assert await ask("done", plant_id=key, kind="water") == {"entry_id": None, "at": None}
     assert await ask("undo", plant_id=key, entry_id=first["id"]) == "cannot_undo"
     assert await ask("undo", plant_id=key, entry_id=second["id"]) is None
     assert dt_util.parse_datetime(garden.manager.view(key)["watered"]) == early

@@ -17,7 +17,6 @@ from datetime import datetime, timedelta
 import logging
 from typing import Any
 
-from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
@@ -41,7 +40,6 @@ EVENT_ACTION = "mobile_app_notification_action"
 BUNDLE_TAG, TEST_TAG = f"{DOMAIN}_bundle", f"{DOMAIN}_test"
 URGENT = tuple(f"{metric}_{side}" for metric in ("temperature", "soil_temperature") for side in SIDES)
 # So lange darf ein Telefon das Bild abholen, etwa weil es gerade ohne Netz war
-PICTURE_VALID = timedelta(hours=24)
 # Solange es noch keine Pflanze gibt
 COLOR = "#3f8f4f"
 # Telefon sicher nicht erreicht (Dienst fehlt, App nicht verbunden): so oft und in diesem Abstand nochmals, je Mitteilung
@@ -462,8 +460,8 @@ class Notifier:
 
     def picture(self, plant: dict[str, Any], *, icon: bool = False) -> str | None:
         """
-        Das Telefon lädt das Bild selbst: eigene und Bilder der Mediathek mit einer signierten, kurz gültigen Adresse. `icon`: vom eigenen Bild
-        nur der gewählte Ausschnitt.
+        Das Telefon lädt das Bild selbst. Bei einer Adresse ohne Server melden sich beide Apps dafür an, eine Unterschrift braucht es nicht. Sie schadet
+        sogar: Die iPhone-App bis 2026.12 macht aus dem "?" davor ein "%3F", und es kommt 404. `icon`: vom eigenen Bild nur der gewählte Ausschnitt.
         """
         picture = plant["picture"]
         path = {
@@ -471,9 +469,7 @@ class Notifier:
             "opb": picture["url"] or (plant["species"] or {}).get("image", ""),
         }.get(picture["from"], "")
         if icon and path and picture["from"] == "own":
-            path += "?icon=" + ",".join(f"{part:g}" for part in (*picture["pos"], picture["zoom"]))
-        if path.startswith(("/api/", "/media/")):
-            return async_sign_path(self.hass, path, PICTURE_VALID, use_content_user=True)
+            path += "/" + ",".join(f"{part:g}" for part in (*picture["pos"], picture["zoom"]))
         return path or None
 
     def _data(self, name: str, plants: list[dict[str, Any]], *, large: bool = False) -> dict[str, Any]:

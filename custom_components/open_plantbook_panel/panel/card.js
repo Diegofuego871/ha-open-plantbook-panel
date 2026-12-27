@@ -1,12 +1,13 @@
 // Dashboard-Karte: eine Pflanze genau so, wie sie im Panel steht, oder mit eigener Anzeige. Home Assistant lädt dieses Modul in seiner eigenen
 // Oberfläche, für jeden Benutzer. Sie liest den Sensor "Karte" der Pflanze und drückt die Knöpfe "Gegossen" und "Gedüngt": beides folgt den
-// Rechten von Home Assistant. Befehle des Panels ruft erst das Fenster, das sich beim Antippen öffnet (window.js).
+// Rechten von Home Assistant. Bei Administratoren trägt sie es über den Befehl des Panels ein: Nur dessen Antwort nennt den Eintrag, den "Rückgängig"
+// braucht. Weitere Befehle ruft erst das Fenster, das sich beim Antippen öffnet (window.js).
 const V = new URL(import.meta.url).search;
 const { translate } = await import(`./strings.js${V}`);
 
 // Home Assistant lädt dieses Modul auf jeder Seite: den Rest erst, wenn eine Karte zu sehen ist
 let parts;
-const load = () => (parts ||= import(`./frame.js${V}`).then(({ startTo }) => startTo("tiles", V)).then(({ styles: { STYLES }, tiles: { createTile, reallyWatered }, metrics: { localContext } }) => ({ STYLES, createTile, reallyWatered, localContext })).catch(() => { parts = null; }));
+const load = () => (parts ||= import(`./frame.js${V}`).then(({ startTo }) => startTo("tiles", V)).then(({ styles: { STYLES }, tiles: { createTile, markDone, reallyWatered, watchDone }, context: { panelContext } }) => ({ STYLES, createTile, markDone, reallyWatered, watchDone, panelContext })).catch(() => { parts = null; }));
 const say = (hass, key) => translate(hass?.locale?.language || hass?.language || "en", key);
 
 const PLATFORM = "open_plantbook_panel";
@@ -41,9 +42,9 @@ class PlantCard extends HTMLElement {
     const found = await load();
     this._loading = false;
     if (!found) return; // ohne Verbindung: der nächste Stand von Home Assistant versucht es nochmals
-    this._ctx = found.localContext(() => this._hass);
-    this._create = found.createTile;
-    this._ask = found.reallyWatered;
+    this._ctx = found.panelContext({ root: this.shadowRoot, hass: () => this._hass, data: () => ({ admin: !!this._hass.user?.is_admin }) });
+    this._parts = found;
+    this._watch();
     const style = document.createElement("style");
     style.textContent = found.STYLES + CARD;
     this.shadowRoot.append(style, this._none);
@@ -99,7 +100,7 @@ class PlantCard extends HTMLElement {
       return;
     }
     if (!this._tile) {
-      this._tile = this._create(this._ctx, { can: (kind) => this._can(kind), on: { open: (el) => this._open(el), done: (kind, task, el) => this._done(kind, task, el) } });
+      this._tile = this._parts.createTile(this._ctx, { can: (kind) => this._can(kind), on: { open: (el) => this._open(el), done: (kind, task, el) => this._done(kind, task, el) } });
       this.shadowRoot.append(this._tile.el);
     }
     this._tile.update(plant, show);
@@ -132,12 +133,12 @@ class PlantCard extends HTMLElement {
 
   async _done(kind, task, el) {
     if (this.preview || el.disabled) return;
-    if (kind === "water" && !await this._ask(this._ctx, this.shadowRoot, viewOf(this._hass, this._config.device_id))) return;
+    const plant = viewOf(this._hass, this._config.device_id);
+    if (this._hass.user?.is_admin) return void await this._parts.markDone(this._ctx, plant, kind, task, el);
+    if (kind === "water" && !await this._parts.reallyWatered(this._ctx, this.shadowRoot, plant)) return;
     el.disabled = true;
     try {
-      const entity_id = this._button(kind);
-      if (entity_id) await this._hass.callService("button", "press", { entity_id });
-      else await this._hass.callWS({ type: `${PLATFORM}/done`, plant_id: viewOf(this._hass, this._config.device_id).id, kind, ...(task && { task_id: task.id }) });
+      await this._hass.callService("button", "press", { entity_id: this._button(kind) });
     } catch (err) {
       // Den Grund, etwa fehlende Rechte, zeigt Home Assistant selbst
     } finally {
@@ -149,9 +150,17 @@ class PlantCard extends HTMLElement {
     // "heute" wird um Mitternacht zu "gestern", auch ohne neuen Zustand
     clearInterval(this._clock);
     this._clock = setInterval(() => this._tile && this._draw(true), 30000);
+    this._watch();
+  }
+
+  // "Rückgängig" erscheint und verschwindet, ohne dass sich ein Zustand ändert, auch wenn das Fenster darüber den Eintrag machte
+  _watch() {
+    this._unwatch?.();
+    this._unwatch = this.isConnected ? this._parts?.watchDone(() => this._tile && this._draw(true)) : null;
   }
 
   disconnectedCallback() {
+    this._unwatch?.();
     clearInterval(this._clock);
   }
 

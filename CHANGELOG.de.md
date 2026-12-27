@@ -9,11 +9,20 @@
 - Erinnerungen nach Zeitplan gelten auf Wunsch für mehrere Pflanzen. "Neue Erinnerung" fragt der Reihe nach: was, wie oft, ab wann, welche Pflanzen. Oben steht der ganze Satz. "Erledigt" zählt weiterhin je Pflanze.
 - Das erste und das nächste Mal lassen sich wählen, als Tag im Kalender oder mit einem Tipp.
 - Winterpause: von November bis Februar keine Erinnerung, danach ab 1. März.
+- "Rückgängig": Nach dem Tipp auf "Gegossen" und alle anderen Knöpfe zum Abhaken wird derselbe Knopf zu "Rückgängig", bis zum Neuladen der Seite, höchstens 12 Stunden. Die Rückfrage entfällt für Administratoren. Wer nicht zurücknehmen darf, wird weiterhin gefragt.
 
 ### Geändert
 
 - Die Liste "Nach Zeitplan" zeigt auf einen Blick, was in wie vielen Tagen ansteht und für welche Pflanzen. Änderungen daran werden sofort gespeichert.
 - "So funktioniert die Erkennung" ist kein Knopf mehr, sondern eine unauffällige Zeile zum Aufklappen unter "Früheres Giessen erkennen".
+- Der Knopf sagt, was du getan hast: bei eigenen Aufgaben "Blätter abwischen erledigt" statt nur "Erledigt".
+- Statistik: Das Band im Verlauf zeigt ab 30 Tagen auch kurze Ausschläge, zwei Kreise markieren den tiefsten und den höchsten Wert, und in den Kennzahlen steht ihr Datum. Bisher standen dort Werte, die in der Linie nicht zu sehen waren.
+
+### Behoben
+
+- Mitteilungen auf dem iPhone: Statt eines eigenen Bildes kam "Failed to load attachment, 404".
+- Zurücknehmen stellt den ganzen Stand davor her. Bisher kam die Mitteilung sofort nochmals, und "Später erinnern" war verloren.
+- Von mehreren eigenen Aufgaben liess sich nur die zuletzt erledigte zurücknehmen.
 
 ### Hinweise
 

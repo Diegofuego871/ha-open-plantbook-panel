@@ -140,3 +140,27 @@ async def test_the_panel_saves_a_task(hass: HomeAssistant, garden: Garden, hass_
     assert (await save(base={"task": {**FEED, "every": 7}, "plant_ids": [one, two]}))["error"]["code"] == "conflict"
     await garden.change(two, tasks=[{"kind": "own", "every": 5} for _ in range(TASKS_MAX)])
     assert (await save())["error"]["code"] == "too_many_tasks"
+
+
+async def test_each_own_task_can_be_undone(garden: Garden) -> None:
+    """Zwei eigene Aufgaben: Wer beide abhakt, kann auch die erste zurücknehmen. Von derselben nur die letzte Erledigung."""
+    tracker, log = garden.manager.tracker, garden.manager.log
+    tasks = [TASK({"id": one * 32, "kind": "own", "name": name, "every": 7}) for one, name in (("a", "Blätter abwischen"), ("b", "Topf drehen"))]
+    key = await garden.plant(tasks=tasks)
+    begin = [task["last"] for task in tracker.tasks(key)]
+    first = tracker.async_done(key, "own", task_id="a" * 32)
+    second = tracker.async_done(key, "own", task_id="b" * 32)
+    await garden.wait(hours=1)
+    third = tracker.async_done(key, "own", task_id="b" * 32)
+    assert [item["id"] for item in log.entries(key)] == [first, second, third]
+    assert tracker.undoable(key) == {first, third}
+    assert not tracker.async_undo(key, second)
+    assert all(tracker.async_undo(key, entry) for entry in (first, third, second))
+    assert [task["last"] for task in tracker.tasks(key)] == begin
+
+
+async def test_watered_twice_within_a_minute_has_one_entry(garden: Garden) -> None:
+    key = await garden.plant()
+    assert garden.manager.tracker.async_done(key, "water")
+    # Nichts eingetragen, also auch nichts, was dieser Tipp zurücknehmen dürfte
+    assert garden.manager.tracker.async_done(key, "water") is None

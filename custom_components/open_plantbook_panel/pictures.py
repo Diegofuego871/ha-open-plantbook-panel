@@ -141,12 +141,14 @@ class UploadView(HomeAssistantView):
 
 
 class PictureView(HomeAssistantView):
-    """Ausliefern, mit Anmeldung oder signierter Adresse. Mit `icon=x,y,zoom` nur der Ausschnitt, klein."""
+    """Ausliefern, mit Anmeldung oder signierter Adresse. Mit `part` (x,y,zoom) nur der Ausschnitt, klein."""
 
     url = PICTURE_URL + "/{name}"
+    # Als Pfad statt hinter einem "?": das übersteht jede App (siehe picture() in notifier.py)
+    extra_urls = [PICTURE_URL + "/{name}/{part}"]
     name = f"api:{DOMAIN}:picture"
 
-    async def get(self, request: web.Request, name: str) -> web.StreamResponse:
+    async def get(self, request: web.Request, name: str, part: str | None = None) -> web.StreamResponse:
         hass = request.app[KEY_HASS]
         # Nur Kennungen: ein Pfad aus der Anfrage erreicht das Dateisystem nie
         if not NAME.fullmatch(name):
@@ -156,10 +158,10 @@ class PictureView(HomeAssistantView):
             raise web.HTTPNotFound
         # Eine Kennung bekommt nie ein anderes Bild
         headers = {"Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Type": "image/jpeg"}
-        if (wanted := request.query.get("icon")) is None:
+        if part is None:
             return web.FileResponse(path, headers=headers)
         try:
-            x, y, zoom = CROP([float(part) for part in wanted.split(",")])
+            x, y, zoom = CROP([float(item) for item in part.split(",")])
         except (ValueError, vol.Invalid):
             raise web.HTTPBadRequest from None
         return web.Response(body=await hass.async_add_executor_job(cut, path, x, y, zoom), headers=headers)

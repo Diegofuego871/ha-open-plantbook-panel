@@ -1,21 +1,13 @@
 // Fenster einer Pflanze zum Nachsehen: Statistik, Übersicht, Protokoll, Pflege. Für alle Benutzer; ausser "Gegossen" sehen die Knöpfe nur Administratoren.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, same, verdict }, { bar, batteryIcon, paintFace, reallyWatered }, { picture }, { statsPane }, { info, line }, { careRows, credit }, { openFind }] = await Promise.all(
+const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, same, verdict }, { bar, batteryIcon, covers, doneText, forgetDone, lastDone, markDone, paintFace, undoButton, watchDone }, { picture }, { statsPane }, { info, line }, { careRows, credit }, { openFind }] = await Promise.all(
   ["ui", "metrics", "tiles", "pictures", "stats", "parts", "species", "past"].map((name) => import(`./${name}.js${V}`)));
 
 const PAGE = 60;
 const GROUPS = { logCare: ["watered", "fertilized", "done", "added"], logProblems: ["start", "end"], logSent: ["sent"] };
-const DO = { watered: "water", fertilized: "feed" };
 
 // "Gegossen" darf jeder eintragen, alles andere nur ein Administrator (Entscheid des Nutzers); der Server prüft es selbst
 export const mayDo = (ctx, kind) => ctx.data().admin || (kind === "water" && !!ctx.data().water);
-
-export async function markDone(ctx, plant, kind, task, el, at) {
-  if (kind === "water" && !at && !await reallyWatered(ctx, ctx.root, plant)) return false;
-  const ok = await ctx.busy(el, () => ctx.call("done", { plant_id: plant.id, kind, ...(task && { task_id: task.id }), ...(at && { at }) }));
-  if (ok) toast(ctx.root, ctx.t("doneToast", { name: plant.name }));
-  return ok;
-}
 
 // Ein Eintrag des Protokolls als Satz: [Symbol, Text, Zusatz]
 export function sentence(ctx, entry) {
@@ -78,7 +70,8 @@ export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } 
       const plant = live();
       const state = verdict(ctx, plant);
       image = picture(ctx, plant, image);
-      const act = (kind) => button(t(`done_${kind}`), { iconName: TASKS[kind][0], primary: state.act === kind, "data-key": `do:${kind}`, onclick: (e) => markDone(ctx, plant, kind, null, e.currentTarget) });
+      const last = lastDone(plant);
+      const act = (kind) => (covers(last, kind) ? undoButton(ctx, plant, last, `undo:${kind}`) : button(t(`done_${kind}`), { iconName: TASKS[kind][0], primary: state.act === kind, "data-key": `do:${kind}`, onclick: (e) => markDone(ctx, plant, kind, null, e.currentTarget) }));
       const reads = NAMES.filter((k) => plant.readings[k]);
       return h("div", { class: `pb-hero2 pb-s-${state.tone}` },
         h("div", { class: "pb-lefty" }, image, plant.picture.from === "opb" && plant.picture.url === plant.species?.image && credit(plant.species), h("div", { class: "pb-verdict" }, icon(state.icon, 22), h("span", {}, state.text)), h("span", { class: "pb-sub" }, plant.watered ? t("lastWatered", { when: ctx.ago(plant.watered) }) : t("neverWatered")),
@@ -88,7 +81,7 @@ export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } 
           plant.battery.map((b) => h("div", { class: "pb-read" }, icon(batteryIcon(b.value), 22), h("span", { class: "pb-tx" }, h("b", {}, t("battery")), h("span", { class: "pb-sub" }, source(b.entity))), h("span", { class: "pb-now" }, b.value === null ? "–" : `${ctx.number(b.value, 0)}\u00a0%`)))),
         !reads.length && info(t("noReadings")),
         plant.tasks.length > 0 && [h("div", { class: "pb-grouphead" }, h("h3", {}, t("tasks"))), plant.tasks.map((task) => line(badge(TASKS[task.kind][0], TASKS[task.kind][1]), ctx.task(task), `${ctx.ahead(task.next)}, ${task.every === 1 ? t("everyDay") : t("everyShort", { count: task.every })}`,
-          mayDo(ctx, task.kind) && button(t("done_own"), { iconName: "check", "data-key": `task:${task.id}`, onclick: (e) => markDone(ctx, plant, task.kind, task, e.currentTarget) })))]));
+          mayDo(ctx, task.kind) && (covers(last, task.kind, task) ? undoButton(ctx, plant, last, `undo:${task.id}`) : button(task.kind === "own" ? t("done_own") : doneText(ctx, task.kind, task), { iconName: "check", "data-key": `task:${task.id}`, onclick: (e) => markDone(ctx, plant, task.kind, task, e.currentTarget) }))))]));
     },
     stats: () => {
       const { el, refresh } = statsPane(ctx, { live, state: choice, alive: () => now === "stats" && pane.contains(el), add: (again) => admin() && h("div", { class: "pb-actions" },
@@ -104,17 +97,14 @@ export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } 
         // Nachgetragenes steht dort, wo es hingehört, nicht zuoberst
         const time = (e) => Date.parse(e.data.earlier || e.at);
         const found = entries.filter((e) => !kinds || kinds.includes(e.kind)).reverse().sort((a, b) => time(b) - time(a));
-        const newest = new Set();
-        const can = new Set();
-        // Zurücknehmen geht nur beim jeweils letzten seiner Art
-        for (const e of [...entries].reverse()) { const key = `${e.kind}:${e.data.task || ""}`; if ((DO[e.kind] || e.kind === "done") && !newest.has(key)) { newest.add(key); can.add(e.id); } }
         list.replaceChildren(...found.slice(0, shown).map((entry) => {
           const [sign, text, more] = sentence(ctx, entry);
           const at = entry.data.earlier || entry.at;
           return h("div", { class: "pb-ev", "data-kind": entry.kind }, icon(sign), h("span", { class: "pb-tx" }, h("span", {}, text), more && h("span", { class: "pb-sub" }, more)), h("time", { datetime: at }, ctx.when(at)),
-            admin() && can.has(entry.id) && iconButton("restore", t("logUndo"), async (e) => {
+            // Zurücknehmen geht nur beim jeweils letzten seiner Art, das weiss der Server
+            admin() && entry.undo && iconButton("restore", t("logUndo"), async (e) => {
               const el = e.currentTarget;
-              if (await confirm(root, t, { title: t("undoTitle"), text: t("undoText"), ok: t("logUndo") }) && await ctx.busy(el, () => ctx.call("undo", { plant_id: id, entry_id: entry.id }))) await fetch();
+              if (await confirm(root, t, { title: t("undoTitle"), text: t("undoText"), ok: t("logUndo") }) && await ctx.busy(el, () => ctx.call("undo", { plant_id: id, entry_id: entry.id }))) { forgetDone(entry.id); await fetch(); }
             }));
         }));
         if (!found.length) list.append(info(t("logEmpty")));
@@ -152,23 +142,27 @@ export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } 
     dialog.content.scrollTop = 0;
   };
   const head = () => { const plant = live(); paintFace(ctx, dialog, plant, [plant.species?.latin, plant.area].filter(Boolean).join(" · ")); gear.hidden = !admin(); };
-  let last = JSON.stringify([live(), admin()]);
-  const stop = ctx.onData(() => {
+  const state = () => JSON.stringify([live(), admin(), live() && lastDone(live())?.entry]);
+  let last = state();
+  const follow = () => {
     const plant = live();
     if (!plant) { dialog.close(); return void toast(root, t("err_unknown_plant"), true); }
-    const next = JSON.stringify([plant, admin()]);
+    const next = state();
     if (next === last) return;
     last = next;
     head();
     if (now === "now") {
       const key = root.activeElement?.dataset.key;
       pane.replaceChildren(panes.now());
-      if (key) pane.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+      // "do:" und "undo:" sind derselbe Knopf vor und nach dem Tipp
+      const keys = key ? [key, key.replace(/^(do|task):/, "undo:"), key.replace(/^undo:/, "do:"), key.replace(/^undo:/, "task:")] : [];
+      keys.map((one) => pane.querySelector(`[data-key="${CSS.escape(one)}"]`)).find(Boolean)?.focus({ preventScroll: true });
     } else pane.refresh?.();
-  });
+  };
+  const stops = [ctx.onData(follow), watchDone(follow)];
   const gear = iconButton("cog", t("settingsOf", { name: live().name }), () => ctx.busy(gear, async () => (await import(`./settings-dialog.js${V}`)).openSettings(ctx, id)), { title: t("settings"), "data-key": "gear" });
   const bars = tabs([["stats", "chart", "tabStats"], ["now", "leaf", "tabNow"], ["log", "history", "tabLog"], ["care", "info", "tabCare"]].map(([key, iconName, label]) => ({ id: key, iconName, label: t(label) })), tab, (next) => show(next));
-  const dialog = openDialog(root, t, { title: live().name, look: { color: live().show.color, symbol: "leaf", where: "" }, tools: gear, bar: h("div", { class: "pb-tabs" }, bars), body: pane, onClose: () => { stop(); onClose(); } });
+  const dialog = openDialog(root, t, { title: live().name, look: { color: live().show.color, symbol: "leaf", where: "" }, tools: gear, bar: h("div", { class: "pb-tabs" }, bars), body: pane, onClose: () => { for (const stop of stops) stop(); onClose(); } });
   head();
   show(tab);
   return dialog;

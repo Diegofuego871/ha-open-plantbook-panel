@@ -1,6 +1,6 @@
 // Kachel einer Pflanze: Ring um das Bild (Entscheid "Kachel A"). Gleich im Panel, in der Vorschau und auf der Dashboard-Karte.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, iconButton, confirm }, { DAY, METRICS, TASKS, verdict }, { picture }] = await Promise.all(["ui", "metrics", "pictures"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, iconButton, confirm, toast }, { DAY, METRICS, TASKS, verdict }, { picture }] = await Promise.all(["ui", "metrics", "pictures"].map((name) => import(`./${name}.js${V}`)));
 
 export const batteryIcon = (value) => (value === null || value < 20 ? "battery20" : value < 60 ? "battery50" : "battery");
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -55,7 +55,66 @@ export function lead(ctx, k, r, dry) {
   return h("div", { class: `pb-lead2 pb-${mood}` }, h("span", { class: "pb-far" }, icon(k === "moisture" ? "can" : METRICS[k].icon, 17), text), bar(k, r), h("span", { class: "pb-ends" }, ends));
 }
 
-// "Gegossen" fragt zuerst nach, ausser der Sensor hat das Giessen gerade selbst erkannt (Wunsch des Nutzers): ein Fehltipp verschöbe sonst alle Fristen
+// Der Knopf sagt, was man getan hat, auch bei eigenen Aufgaben: "Erledigt" allein liess offen, was (Rückmeldung des Nutzers)
+export const doneText = (ctx, kind, task) => (kind === "own" && task?.name ? ctx.t("doneNamed", { name: task.name }) : ctx.t(`done_${kind}`));
+
+/*
+ * Was zuletzt auf diesem Gerät eingetragen wurde, je Pflanze: Der Knopf wird dort zu "Rückgängig". Nur im Speicher der Seite, also bis zum Neuladen
+ * (Wunsch des Nutzers), und höchstens 12 Stunden: Ein Tablet an der Wand lädt nie neu, und dort soll "Gegossen" wieder kommen.
+ * Panel, Karten und Fenster auf derselben Seite teilen sich den Stand.
+ */
+const made = new Map();
+const watchers = new Set();
+const tell = () => { for (const watcher of [...watchers]) watcher(); };
+export const watchDone = (watcher) => { watchers.add(watcher); return () => watchers.delete(watcher); };
+export function lastDone(plant) {
+  const last = made.get(plant.id);
+  if (!last || Date.now() - last.since > DAY / 2) return null;
+  // Inzwischen nochmals gegossen, an einem anderen Ort oder vom Sensor erkannt: dann ist dies nicht mehr das Letzte
+  const newer = { water: plant.watered, feed: plant.fertilized }[last.kind];
+  return newer && Date.parse(newer) > Date.parse(last.at) ? null : last;
+}
+// Giessen und Düngen gelten für die ganze Pflanze, alles andere für seine Aufgabe
+export const covers = (last, kind, task) => !!last && last.kind === kind && (["water", "feed"].includes(kind) || last.task === task?.id);
+export function forgetDone(entryId) {
+  for (const [id, last] of made) if (last.entry === entryId) { made.delete(id); tell(); }
+}
+
+export async function markDone(ctx, plant, kind, task, el, at) {
+  // Zurücknehmen darf nur ein Administrator. Alle anderen fragt der Knopf darum weiterhin vorher
+  if (kind === "water" && !at && !ctx.data().admin && !await reallyWatered(ctx, ctx.root, plant)) return false;
+  let entry;
+  const ok = await ctx.busy(el, async () => { entry = await ctx.call("done", { plant_id: plant.id, kind, ...(task && { task_id: task.id }), ...(at && { at }) }); });
+  if (!ok) return false;
+  if (entry?.entry_id && !at && ctx.data().admin) {
+    made.set(plant.id, { entry: entry.entry_id, at: entry.at, kind, task: task?.id, text: doneText(ctx, kind, task), since: Date.now() });
+    tell();
+  }
+  toast(ctx.root, ctx.t("doneToast", { name: plant.name, what: doneText(ctx, kind, task) }));
+  return true;
+}
+export async function takeBack(ctx, plant, last, el) {
+  // Der zweite Tipp eines Doppeltipps trifft schon den verwandelten Knopf: er nähme gleich wieder zurück, was der erste eintrug
+  if (Date.now() - last.since < 700) return;
+  const ok = await ctx.busy(el, async () => {
+    try {
+      await ctx.call("undo", { plant_id: plant.id, entry_id: last.entry });
+    } catch (err) {
+      if (err?.code === "cannot_undo") forgetDone(last.entry);
+      throw err;
+    }
+  });
+  if (!ok) return;
+  forgetDone(last.entry);
+  toast(ctx.root, ctx.t("undoneToast", { name: plant.name, what: last.text }));
+}
+export const undoButton = (ctx, plant, last, key = "undo") => h("button", {
+  type: "button", class: "pb-btn pb-do pb-undo", "data-key": key, "aria-label": ctx.t("undoNamed", { what: last.text }), title: ctx.t("undoNamed", { what: last.text }),
+  // Springt einmal hoch. Zeichnet sich die Kachel dabei neu, geht die Bewegung dort weiter, wo sie war
+  style: `animation-delay:${last.since - Date.now()}ms`, onclick: (e) => takeBack(ctx, plant, last, e.currentTarget),
+}, icon("restore", 18), h("span", {}, ctx.t("undo")));
+
+// "Gegossen" fragt zuerst nach, ausser der Sensor hat das Giessen gerade selbst erkannt: ein Fehltipp verschöbe sonst alle Fristen
 export async function reallyWatered(ctx, root, plant) {
   if (plant.soaked && Date.now() - Date.parse(plant.soaked) < DAY / 2) return true;
   const { t } = ctx;
@@ -124,7 +183,8 @@ export function createTile(ctx, { on = {}, preview = false, can = () => true } =
     const { t } = ctx;
     const extras = show.extra.map((id) => extraOf(ctx, id));
     const recent = plant.watered && Date.now() - Date.parse(plant.watered) < 60000;
-    const now = JSON.stringify([plant, show, extras, ctx.dayOf(Date.now()), recent, ctx.t("title"), plant.tasks.map((task) => can(task.kind)), can("water")]);
+    const last = preview || !on.done || show.water === "never" ? null : lastDone(plant);
+    const now = JSON.stringify([last?.entry, plant, show, extras, ctx.dayOf(Date.now()), recent, ctx.t("title"), plant.tasks.map((task) => can(task.kind)), can("water")]);
     if (now === seen) return;
     seen = now;
 
@@ -147,9 +207,12 @@ export function createTile(ctx, { on = {}, preview = false, can = () => true } =
 
     // Was gerade nötig ist, sonst auf Wunsch immer "Gegossen"
     const act = state.act && can(state.act) ? state.act : show.water === "always" && can("water") ? "water" : null;
-    const face = act && show.water !== "never" ? [icon(TASKS[act][0], 18), h("span", {}, t(`done_${act}`))] : null;
+    const face = act && show.water !== "never" ? [icon(TASKS[act][0], 18), h("span", {}, doneText(ctx, act, state.act === act ? state.task : null))] : null;
     const cls = `pb-btn pb-do${state.act === act ? " pb-urgent" : ""}`;
-    const done = face && (preview ? h("span", { class: cls }, face) : on.done && h("button", { type: "button", class: cls, "data-key": "done", onclick: (e) => on.done(act, state.act === act ? state.task : undefined, e.currentTarget) }, face));
+    // Nach dem Tipp steht an derselben Stelle "Rückgängig". Ist noch etwas anderes fällig, stehen beide da
+    const mark = face && !(last && (state.act !== act || covers(last, act, state.task))) && (preview ? h("span", { class: cls }, face) : on.done && h("button", { type: "button", class: cls, "data-key": "done", onclick: (e) => on.done(act, state.act === act ? state.task : undefined, e.currentTarget) }, face));
+    const back = last && undoButton(ctx, plant, last);
+    const done = mark && back ? h("div", { class: "pb-pair" }, mark, back) : mark || back;
 
     const name = h("div", { class: "pb-tx" }, h("h3", {}, plant.name), show.latin && plant.species?.latin && h("span", { class: "pb-sub pb-latin" }, plant.species.latin));
     const gear = on.settings && iconButton("cog", t("settingsOf", { name: plant.name }), on.settings, { "data-key": "settings" });
@@ -168,13 +231,13 @@ export function createTile(ctx, { on = {}, preview = false, can = () => true } =
     }
     const text = (k) => (show.units ? ctx.value(k, plant.readings[k].value) : ctx.plain(k, plant.readings[k].value));
     const about = (k) => { const r = plant.readings[k]; return `${ctx.metric(k)}: ${ctx.value(k, r.value)}, ${t(`is_${r.is}`)} (${ctx.range(k, [r.min, r.max])})`; };
-    const mark = (r) => (r.is === "low" ? "↓" : r.is === "high" ? "↑" : "");
+    const arrow = (r) => (r.is === "low" ? "↓" : r.is === "high" ? "↑" : "");
     if (show.image) image = picture(ctx, plant, image);
 
     const info = h("div", { class: "pb-info" }, line, big, goal && h("span", { class: "pb-sub" }, goal), main && show.ring === "moisture" && plant.dry && h("span", { class: "pb-sub" }, t("dryUntil", { days: dryTime(ctx, plant.dry) })));
     const meters = bars.length > 0 && h("div", { class: `pb-meters pb-per${show.bars}` }, bars.map((k) => {
       const r = plant.readings[k];
-      return h("div", { class: `pb-meter pb-${r.is}`, title: about(k) }, h("span", { class: "pb-mv" }, icon(METRICS[k].icon, 17), h("b", {}, text(k)), mark(r) && h("em", {}, mark(r))), bar(k, r));
+      return h("div", { class: `pb-meter pb-${r.is}`, title: about(k) }, h("span", { class: "pb-mv" }, icon(METRICS[k].icon, 17), h("b", {}, text(k)), arrow(r) && h("em", {}, arrow(r))), bar(k, r));
     }));
     const row = (facts.length > 0 || extras.length > 0) && h("div", { class: "pb-facts2" }, facts.map(([sign, words]) => h("span", {}, icon(sign, 16), words)), extras.map((x) => h("span", { title: x.name }, icon(x.icon, 16), x.value)));
     const open = on.open && h("button", { type: "button", class: "pb-open", "aria-label": t("openPlant", { name: plant.name }), "data-key": "open", onclick: (e) => on.open(e.currentTarget) });
@@ -186,10 +249,12 @@ export function createTile(ctx, { on = {}, preview = false, can = () => true } =
     const focus = el.contains(root.activeElement) ? root.activeElement.dataset.key : null;
     const parts = compact
       ? [open, h("div", { class: "pb-tl" }, pic, name, h("div", { class: "pb-cr" }, big, line), gear, grip), main && main.value !== null && lead(ctx, show.ring, main, plant.dry),
-        (bars.length > 0 || battery) && h("div", { class: "pb-mini" }, bars.map((k) => h("span", { class: `pb-${plant.readings[k].is}`, title: about(k) }, icon(METRICS[k].icon, 15), `${text(k)}${mark(plant.readings[k]) ? ` ${mark(plant.readings[k])}` : ""}`)), battery), row, done]
+        (bars.length > 0 || battery) && h("div", { class: "pb-mini" }, bars.map((k) => h("span", { class: `pb-${plant.readings[k].is}`, title: about(k) }, icon(METRICS[k].icon, 15), `${text(k)}${arrow(plant.readings[k]) ? ` ${arrow(plant.readings[k])}` : ""}`)), battery), row, done]
       : [open, h("div", { class: "pb-tl" }, name, battery, gear, grip), h("div", { class: "pb-ringrow" }, pic, info), meters, row, done];
     el.replaceChildren(...parts.filter(Boolean));
-    if (focus) el.querySelector(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
+    // Verwandelt sich der Knopf, bleibt der Fokus auf ihm
+    const twin = { done: "undo", undo: "done" }[focus];
+    if (focus) (el.querySelector(`[data-key="${focus}"]`) || (twin && el.querySelector(`[data-key="${twin}"]`)))?.focus({ preventScroll: true });
   }
   return { el, update };
 }

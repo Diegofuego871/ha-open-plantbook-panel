@@ -64,6 +64,30 @@ for (const mobile of devices) {
   const ends = await dialog.locator(".pb-chartbox").first().evaluate((el) => { const pen = el.querySelector(".pb-curve").getAttribute("d").split(/[ML]/).at(-1).split(" ").map(Number); const dot = el.querySelector(".pb-end2"); return [pen, [Number(dot.getAttribute("cx")), Number(dot.getAttribute("cy"))]]; });
   check("Der Endpunkt ist der jetzige Wert", Math.abs(ends[0][0] - ends[1][0]) < 1 && Math.abs(ends[0][1] - ends[1][1]) < 1, JSON.stringify(ends));
   await page.screenshot({ path: `${outDir}stats-${mobile ? "mobile" : "desktop"}.png` });
+  // Kurze Ausschläge stehen in den Kennzahlen, also muss man sie auch im Verlauf sehen, und nur die des gewählten Zeitraums (Rückmeldung des Nutzers)
+  await page.evaluate(() => { window.__server.spikes = [{ back: 5, max: 70 }, { back: 20, min: 2 }, { back: 60, max: 90 }, { back: 150, min: 0 }]; });
+  const dayOf = (back) => page.evaluate((n) => new Intl.DateTimeFormat("de", { day: "numeric", month: "short" }).format(new Date(Date.now() - n * 86400000 + 1800000)), back);
+  for (const [name, low, high, from, to] of [["7 Tage"], ["30 Tage", 2, 70, 20, 5], ["3 Mon.", 2, 90, 20, 60], ["6 Mon.", 0, 90, 150, 60]]) {
+    await tab(name).click();
+    if (!from) { await dialog.locator(".pb-curve").waitFor({ state: "attached" }); check("Einzelne Werte brauchen kein Band", (await dialog.locator(".pb-range").count()) === 0); continue; }
+    // Am Telefon zählen die Kennzahlen erst hoch, wenn man sie sieht
+    await dialog.locator(".pb-range").waitFor({ state: "attached" });
+    await dialog.locator(".pb-chartbox").first().evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await dialog.locator(".pb-facts").first().scrollIntoViewIfNeeded();
+    await dialog.locator(".pb-facts b", { hasText: new RegExp(`^${high}\\s%$`) }).first().waitFor();
+    await page.waitForTimeout(1100);
+    const { all, marks, fits } = await dialog.locator(".pb-chartbox").first().evaluate((el) => {
+      const boxes = [...el.parentElement.querySelectorAll(".pb-facts > div")].map((box) => [...box.children].map((x) => x.textContent.replace(/\u00a0/g, " ")));
+      const band = el.querySelector(".pb-range").getBBox();
+      const found = [...el.querySelectorAll(".pb-peak.pb-in")].map((x) => Number(x.getAttribute("cy")));
+      return { all: boxes, marks: found, fits: Math.abs(band.y - found[1]) < 0.2 && Math.abs(band.y + band.height - found[0]) < 0.2 };
+    });
+    check(`${name}: tiefster und höchster Wert nur aus diesem Zeitraum, mit Datum`, all[0][0] === `${low} %` && all[2][0] === `${high} %` && all[0][2] === await dayOf(from) && all[2][2] === await dayOf(to) && all[1].length === 2, JSON.stringify([all, await dayOf(from), await dayOf(to)]));
+    check(`${name}: beide sind im Verlauf zu sehen`, marks.length === 2 && fits, JSON.stringify([marks, fits]));
+    await page.screenshot({ path: `${outDir}stats-spread-${low}-${high}-${mobile ? "mobile" : "desktop"}.png` });
+  }
+  check("Mit Band ragt nichts hinaus", !(await overflow(frame)), await overflow(frame));
+  await page.evaluate(() => { window.__server.spikes = null; });
   await dialog.getByRole("radio", { name: "Helligkeit" }).click();
   await dialog.locator(".pb-curve").waitFor({ state: "attached" });
   await dialog.locator(".pb-col").first().waitFor({ state: "attached" });

@@ -9,11 +9,20 @@
 - Reminders on a schedule can apply to several plants. "New reminder" asks step by step: what, how often, starting when, which plants. The whole sentence is shown at the top. "Done" still counts per plant.
 - You can choose the first and the next time, as a day in the calendar or with one tap.
 - Winter break: no reminder from November to February, then from 1 March.
+- "Undo": after tapping "Watered" or any other button that marks something as done, the same button turns into "Undo", until the page is reloaded, 12 hours at most. Administrators are no longer asked first. Users who may not undo still are.
 
 ### Changed
 
 - The list "On schedule" shows at a glance what is coming up in how many days and for which plants. Changes to it are saved at once.
 - "How the detection works" is no longer a button but a quiet line to unfold below "Detect past watering".
+- The button says what you did: "Wipe leaves: done" for your own tasks instead of just "Done".
+- Statistics: from 30 days on, the band in the history also shows short spikes, two circles mark the lowest and the highest value, and the figures below show their date. Until now they showed values that could not be seen in the line.
+
+### Fixed
+
+- Notifications on the iPhone: your own picture failed with "Failed to load attachment, 404".
+- Undoing restores everything as it was. Until now the notification came again at once and "Remind me later" was lost.
+- Of several own tasks, only the one done last could be undone.
 
 ### Notes
 

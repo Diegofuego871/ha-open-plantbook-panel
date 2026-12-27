@@ -88,13 +88,19 @@ Tapping a plant opens its statistics, for every user. Choose the reading or "Wat
 - **Lowest and highest value** per hour, day, week or month.
 - **Watering:** how many days lay in between, from the log.
 
+Lowest, average and highest below the history apply to the chosen period, with their date. From 30 days on, the line shows the mean per hour, for one year per day. The light band behind it reaches from the lowest to the highest value, so short spikes are visible too. Two circles mark the lowest and the highest.
+
 ![Statistics of a plant](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/detail-en.jpg)
 
 Next to it are overview, log and care. Only the cog opens the settings.
 
 ## Watered
 
-The button is there for every user. If the sensor has not noticed any watering within the last 12 hours, it asks first. A notification cannot ask, there the tap counts at once.
+The button is there for every user. It always says what you did: "Watered", "Fertilized", "Repotted", or the name of your own task, such as "Wipe leaves: done".
+
+**Undo:** after the tap, the same button turns into "Undo", on the tile, on the card and in the window. Tapping it restores everything as it was: times, open reminders and "Remind me later". If another task is due, both buttons stand side by side. "Undo" stays until you reload the page or the plant is watered again, 12 hours at most. After that, use the log.
+
+Only administrators can undo. For everyone else "Watered" therefore asks first, unless the sensor has noticed a watering within the last 12 hours. A notification can do neither, there the tap counts at once.
 
 "Watered" several times within one minute counts once, even when pressed in different places. After undoing it in the log, it works again at once.
 

@@ -261,7 +261,7 @@ async def test_watered_twice_within_a_minute_counts_once(garden: Garden, ask) ->
     await press()
     first = garden.manager.states.of(key)["watered"]
     await garden.wait(seconds=30)
-    assert await ask("done", plant_id=key, kind="water") is None
+    assert await ask("done", plant_id=key, kind="water") == {"entry_id": None, "at": None}
     await garden.wait(seconds=28)
     await press()
     assert garden.log(key) == ["start:moisture_low", "watered:entity"]

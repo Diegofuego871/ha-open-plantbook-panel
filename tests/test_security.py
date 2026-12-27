@@ -197,9 +197,9 @@ def test_no_diagnostics_without_a_look_at_the_credentials() -> None:
 async def test_every_address_needs_a_login(hass: HomeAssistant, garden: Garden, hass_client_no_auth) -> None:
     """Am laufenden Server statt am Quelltext: ohne Anmeldung antwortet nur der Quelltext des Panels."""
     own = {resource.canonical for resource in hass.http.app.router.resources() if DOMAIN in resource.canonical}
-    assert own == {f"/{DOMAIN}_files/{{name}}", f"/api/{DOMAIN}/picture", f"/api/{DOMAIN}/picture/{{name}}"}
+    assert own == {f"/{DOMAIN}_files/{{name}}", f"/api/{DOMAIN}/picture", f"/api/{DOMAIN}/picture/{{name}}", f"/api/{DOMAIN}/picture/{{name}}/{{part}}"}
     client = await hass_client_no_auth()
-    for address in (f"/api/{DOMAIN}/picture/{KEY}", f"/api/{DOMAIN}/picture/{KEY}?authSig=falsch"):
+    for address in (f"/api/{DOMAIN}/picture/{KEY}", f"/api/{DOMAIN}/picture/{KEY}?authSig=falsch", f"/api/{DOMAIN}/picture/{KEY}/50,50,1"):
         assert (await client.get(address)).status == 401
     assert (await client.post(f"/api/{DOMAIN}/picture", data=jpeg())).status == 401
 

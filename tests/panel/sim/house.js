@@ -249,7 +249,11 @@ export class House {
         return { results: all.map((id) => ({ name: NOTIFY.find((x) => x.id === id)?.name || id, result: this.dead === id ? "failed" : "ok" })) };
       },
       test_target: () => ({ results: [{ name: NOTIFY.find((x) => x.id === msg.target).name, result: this.dead === msg.target ? "failed" : "ok" }] }),
-      log: () => ({ entries: (this.logs[msg.plant_id] || []).map(({ who, ...entry }) => ({ ...entry, ...(this.admin && who && { who }) })) }),
+      log: () => {
+        const last = {};
+        for (const e of this.logs[msg.plant_id] || []) if (["watered", "fertilized", "done"].includes(e.kind)) last[`${e.kind}${e.data.task || ""}`] = e.id;
+        return { entries: (this.logs[msg.plant_id] || []).map(({ who, before, ...entry }) => ({ ...entry, ...(this.admin && who && { who }), ...(this.admin && Object.values(last).includes(entry.id) && { undo: true }) })) };
+      },
       // f, g, h und so weiter: Jede neue Pflanze hat eine eigene Kennung, schon im ersten Zeichen (siehe rename)
       add_plant: () => { const id = hex(String.fromCharCode(102 + this.added++)); this.plants[id] = structuredClone(msg.plant); this.order.push(id); this.seats[id] = msg.area_id; return { id }; },
       save_plant: () => { if (this.foreign) { this.foreign = false; throw { code: "conflict" }; } this.plants[msg.plant_id] = structuredClone(msg.plant); if ("area_id" in msg) this.seats[msg.plant_id] = msg.area_id; },
@@ -268,9 +272,12 @@ export class House {
       done: () => {
         const at = msg.at || ago(0);
         const now = (this.done[msg.plant_id] ||= {});
+        const before = structuredClone(now);
         if (msg.kind === "water") now.watered = at;
         for (const x of this.plants[msg.plant_id].tasks) if (x.id === msg.task_id || (!msg.task_id && x.kind === msg.kind)) { (now.tasks ||= {})[x.id] = at; delete now.starts?.[x.id]; }
-        (this.logs[msg.plant_id] ||= []).push({ id: `n${this.calls.length}`, at: ago(0), kind: { water: "watered", feed: "fertilized" }[msg.kind] || "done", data: { how: "panel", ...(msg.at && { earlier: msg.at }) }, who: "Kim" });
+        const entry_id = `n${this.calls.length}`;
+        (this.logs[msg.plant_id] ||= []).push({ id: entry_id, before, at: ago(0), kind: { water: "watered", feed: "fertilized" }[msg.kind] || "done", data: { how: "panel", ...(msg.kind !== "water" && msg.kind !== "feed" && { task: msg.kind }), ...(msg.at && { earlier: msg.at }) }, who: "Kim" });
+        return { entry_id, at: ago(0) };
       },
       learn_threshold: () => (this.unknown ? { points: null, count: 0, from: null, to: null, wobble: null, at: null, usual: 10 } : { points: 13, count: 9, from: 26, to: 34, wobble: null, at: ago(msg.again ? 0 : 0.2), usual: 10 }),
       find_waterings: () => ({ points: 13, auto: true, learned: true, since: ago(60), found: this.unknown ? [] : [[14, 22, 51], [20.4, 18, 47], [29, 21, 38]].filter(([d]) => !(this.logs[msg.plant_id] || []).some((e) => e.kind === "watered" && Math.abs(Date.parse(e.data.earlier || e.at) - Date.parse(ago(d))) < DAY / 2)).map(([d, from, to]) => ({ at: ago(d), from, to })) }),
@@ -287,7 +294,12 @@ export class House {
         for (const { at, from, to } of msg.items) (this.logs[msg.plant_id] ||= []).push({ id: `h${at}`, at: ago(0), kind: "watered", data: { how: "history", earlier: at, from, to }, who: "Kim" });
         return { added: msg.items.length };
       },
-      undo: () => { this.logs[msg.plant_id] = this.logs[msg.plant_id].filter((e) => e.id !== msg.entry_id); },
+      undo: () => {
+        const entry = this.logs[msg.plant_id].find((e) => e.id === msg.entry_id);
+        if (!entry) throw { code: "cannot_undo" };
+        if (entry.before) this.done[msg.plant_id] = entry.before;
+        this.logs[msg.plant_id] = this.logs[msg.plant_id].filter((e) => e !== entry);
+      },
       book_search: () => {
         const words = msg.text.toLowerCase().split(/\s+/).filter(Boolean);
         const all = Object.values(BOOK).filter((x) => words.every((w) => `${x.latin} ${x.common}`.toLowerCase().includes(w)));
@@ -301,6 +313,8 @@ export class House {
       "recorder/statistics_during_period": () => {
         const list = [];
         for (let at = Date.parse(msg.start_time); at < Date.now(); at += msg.period === "day" ? DAY : 3600000) { const mean = this.case === "demo" && /feuchte/.test(msg.statistic_ids[0]) ? this.dry(at) : 40 + 12 * Math.sin(at / 2e8); list.push({ start: at, end: at + 3600000, mean, min: mean - 3, max: mean + 3 }); }
+        // Kurze Ausschläge innerhalb einer Stunde: im Mittel nicht zu sehen
+        for (const { back, ...peak } of this.spikes || []) { const hit = list.find((x) => x.end >= Date.now() - back * DAY); if (back * DAY < Date.now() - Date.parse(msg.start_time)) Object.assign(hit, peak); }
         return { [msg.statistic_ids[0]]: this.noStatistics ? [] : list };
       },
     };

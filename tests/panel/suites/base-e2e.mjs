@@ -38,30 +38,6 @@ for (const mobile of devices) {
   await page.evaluate(() => { for (const w of ["feuchte", "leitwert", "licht"]) window.__server.set(`sensor.topf_3_${w}`, 40); });
   check("Ist der Filter leer, steht wieder alles da", (await frame.locator(".pb-tile").count()) === 5);
 
-  const ask = frame.getByRole("dialog");
-  await monstera.locator(".pb-do").click();
-  check("Rückfrage nennt Pflanze und Messwert", /Monstera <b>EG<\/b>.*kein Giessen erkannt.*14/s.test(await ask.textContent()));
-  await ask.getByRole("button", { name: "Abbrechen" }).click();
-  await ask.waitFor({ state: "detached" });
-  await page.waitForTimeout(100);
-  check("Abgebrochen: nichts eingetragen", (await calls(page, "done")).length === 0);
-  await monstera.locator(".pb-do").click();
-  await ask.getByRole("button", { name: "Ja, gegossen" }).click();
-  await page.waitForFunction(() => window.__server.calls.some((c) => c.type.endsWith("/done")));
-  const [call] = await calls(page, "done");
-  check("Gegossen direkt auf der Kachel", call?.kind === "water" && call.plant_id === (await page.evaluate(() => window.ID.monstera)));
-  await tile("Efeutute").locator(".pb-do").click();
-  check("Rückfrage auch ohne Sensor", /beginnt neu/.test(await ask.textContent()));
-  await ask.getByRole("button", { name: "Ja, gegossen" }).click();
-  await page.waitForFunction(() => window.__server.calls.filter((c) => c.type.endsWith("/done")).length === 2);
-  check("Fällige Aufgabe trägt ihre Kennung", (await calls(page, "done"))[1].task_id === "2".repeat(32));
-
-  // Hat der Sensor das Giessen gerade selbst erkannt, braucht es keine Rückfrage
-  await page.evaluate(() => { window.__server.soaked = { [window.ID.monstera]: new Date(Date.now() - 3600000).toISOString() }; window.__server.publish(); });
-  await monstera.locator(".pb-do").click();
-  await page.waitForFunction(() => window.__server.calls.filter((c) => c.type.endsWith("/done")).length === 3);
-  check("Erkanntes Giessen: ohne Rückfrage", (await ask.count()) === 0);
-
   // Kompakte Kachel: wie weit noch bis zum Giessen
   await page.evaluate(() => { window.__server.plants[window.ID.monstera].own.show = { ...window.__server.house.defaults.show, layout: "compact" }; window.__server.publish(); });
   const far = async (value) => { await page.evaluate((v) => window.__server.set("sensor.topf_1_feuchte", v), value); return [(await monstera.locator(".pb-far").textContent()).replace(/\u00a0/g, " "), await monstera.locator(".pb-lead2").getAttribute("class")]; };

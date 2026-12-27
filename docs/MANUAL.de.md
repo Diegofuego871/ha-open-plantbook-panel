@@ -88,13 +88,19 @@ Antippen einer Pflanze öffnet ihre Statistik, für alle Benutzer. Oben wählst 
 - **Tiefster und höchster Wert** je Stunde, Tag, Woche oder Monat.
 - **Giessen:** wie viele Tage dazwischen lagen, aus dem Protokoll.
 
+Tiefster Wert, Durchschnitt und höchster Wert unter dem Verlauf gelten für den gewählten Zeitraum, mit Datum. Ab 30 Tagen zeigt die Linie das Mittel je Stunde, bei einem Jahr je Tag. Das helle Band dahinter reicht vom tiefsten bis zum höchsten Wert, so sind auch kurze Ausschläge zu sehen. Zwei Kreise markieren den tiefsten und den höchsten.
+
 ![Statistik einer Pflanze](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/detail-de.jpg)
 
 Daneben stehen Übersicht, Protokoll und Pflege. Die Einstellungen öffnet nur das Zahnrad.
 
 ## Gegossen
 
-Der Knopf steht allen Benutzern zur Verfügung. Hat der Sensor in den letzten 12 Stunden kein Giessen erkannt, fragt er zuerst nach. In einer Mitteilung geht das nicht, dort gilt der Tipp sofort.
+Der Knopf steht allen Benutzern zur Verfügung. Er sagt immer, was du getan hast: "Gegossen", "Gedüngt", "Umgetopft" oder bei eigenen Aufgaben deren Namen, etwa "Blätter abwischen erledigt".
+
+**Rückgängig:** Nach dem Tipp wird derselbe Knopf zu "Rückgängig", auf der Kachel, auf der Karte und im Fenster. Ein Tipp darauf stellt alles her wie zuvor: Zeiten, offene Erinnerungen und "Später erinnern". Ist noch eine andere Aufgabe fällig, stehen beide Knöpfe nebeneinander. "Rückgängig" bleibt, bis du die Seite neu lädst oder nochmals gegossen wird, höchstens 12 Stunden. Danach geht es im Protokoll.
+
+Zurücknehmen können nur Administratoren. Alle anderen fragt "Gegossen" darum zuerst, ausser der Sensor hat in den letzten 12 Stunden ein Giessen erkannt. In einer Mitteilung geht beides nicht, dort gilt der Tipp sofort.
 
 Mehrmals "Gegossen" innert einer Minute zählt einmal, auch wenn es an verschiedenen Orten gedrückt wird. Nach dem Zurücknehmen im Protokoll geht es sofort wieder.
 

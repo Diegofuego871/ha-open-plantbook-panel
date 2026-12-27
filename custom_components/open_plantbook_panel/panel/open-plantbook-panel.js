@@ -1,6 +1,6 @@
 // Panel: Kopf, Kacheln und die Verbindung zum Server. Der Server schickt bei jeder Änderung den ganzen Stand.
 const V = new URL(import.meta.url).search;
-const [{ STYLES }, { h, icon, button, iconButton, chips }, { createTile }, { follow, panelContext }, { verdict }, { LOGO, DRAWING }, { openAdd, openSettings }, { markDone, mayDo, openDetail }, { sorter }, { openHub }] = await Promise.all(
+const [{ STYLES }, { h, icon, button, iconButton, chips }, { createTile, markDone, watchDone }, { follow, panelContext }, { verdict }, { LOGO, DRAWING }, { openAdd, openSettings }, { mayDo, openDetail }, { sorter }, { openHub }] = await Promise.all(
   ["styles", "ui", "tiles", "context", "metrics", "pictures", "settings-dialog", "detail", "order", "hub"].map((name) => import(`./${name}.js${V}`)));
 
 class OpenPlantbookPanel extends HTMLElement {
@@ -44,6 +44,7 @@ class OpenPlantbookPanel extends HTMLElement {
     }
     // "heute" wird um Mitternacht zu "gestern", auch ohne neuen Messwert
     this._clock = setInterval(() => this._data && this._patch(), 30000);
+    this._unwatch = watchDone(() => this._data && this._patch());
     if (this._hass) this._subscribe();
   }
 
@@ -65,6 +66,7 @@ class OpenPlantbookPanel extends HTMLElement {
     this._sorter.cancel();
     this._areaSorter.cancel();
     clearInterval(this._clock);
+    this._unwatch?.();
     this._state?.close();
     this._state = null;
   }

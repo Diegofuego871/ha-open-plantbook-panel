@@ -8,10 +8,12 @@ import os
 from pathlib import Path
 import time
 from unittest.mock import AsyncMock
+from urllib.parse import quote
 
 import pytest
 from homeassistant.core import HomeAssistant
 from PIL import Image
+from yarl import URL as YarlURL
 
 from custom_components.open_plantbook_panel import pictures
 from custom_components.open_plantbook_panel.const import PICTURE_EDGE
@@ -78,7 +80,7 @@ async def test_the_chosen_part_as_a_small_square(hass: HomeAssistant, garden: Ga
     file = (await (await client.post(URL, data=out.getvalue())).json())["file"]
 
     async def middle(icon: str) -> tuple[int, int, int]:
-        answer = await client.get(f"{URL}/{file}", params={"icon": icon})
+        answer = await client.get(f"{URL}/{file}/{icon}")
         assert answer.status == 200 and answer.headers["Content-Type"] == "image/jpeg" and "private" in answer.headers["Cache-Control"]
         found = opened(await answer.read())
         assert found.size == (256, 256)
@@ -86,21 +88,25 @@ async def test_the_chosen_part_as_a_small_square(hass: HomeAssistant, garden: Ga
 
     red, blue = await middle("50,0,1"), await middle("50,100,2.5")
     assert red[0] > 240 and red[2] < 15 and blue[2] > 240 and blue[0] < 15
-    for wrong in ("", "1,2", "1,2,3,4", "a,b,c", "50,50,0", "50,50,9", "-1,50,1", "nan,50,1", "50,101,1"):
-        assert (await client.get(f"{URL}/{file}", params={"icon": wrong})).status == 400, wrong
+    for wrong in ("1,2", "1,2,3,4", "a,b,c", "50,50,0", "50,50,9", "-1,50,1", "nan,50,1", "50,101,1"):
+        assert (await client.get(f"{URL}/{file}/{wrong}")).status == 400, wrong
 
 
-async def test_the_phone_loads_both_pictures_without_a_login(hass: HomeAssistant, garden: Garden, hass_client, hass_client_no_auth) -> None:
+async def test_the_phone_loads_both_pictures(hass: HomeAssistant, garden: Garden, hass_client, hass_client_no_auth, hass_read_only_access_token: str) -> None:
+    """
+    Die Apps melden sich bei einer Adresse ohne Server selbst an. Die iPhone-App bis 2026.12 hängt sie ganz als Pfad an, aus "?" wird dabei "%3F":
+    Mit einer Unterschrift im Anhang kam 404, und das Bild fehlte.
+    """
     file = (await (await (await hass_client()).post(URL, data=jpeg())).json())["file"]
     key = await garden.plant(picture={"from": "own", "file": file, "pos": [33.3, 100], "zoom": 1.25})
     plant = garden.manager.settings.plants[key]
-    phone = await hass_client_no_auth()
+    phone, stranger = await hass_client(hass_read_only_access_token), await hass_client_no_auth()
     for icon, size in ((True, (256, 256)), (False, (40, 30))):
         address = garden.manager.notifier.picture(plant, icon=icon)
-        answer = await phone.get(address)
-        assert answer.status == 200 and opened(await answer.read()).size == size
-    # Die Unterschrift gilt nur für diesen Ausschnitt
-    assert (await phone.get(garden.manager.notifier.picture(plant, icon=True).replace("1.25", "2"))).status == 401
+        for sent in (address, quote(address, safe="/,")):
+            answer = await phone.get(YarlURL(sent, encoded=True))
+            assert answer.status == 200 and opened(await answer.read()).size == size
+        assert (await stranger.get(address)).status == 401
 
 
 async def test_everyone_sees_a_picture_but_only_admins_upload(hass: HomeAssistant, garden: Garden, hass_client, hass_read_only_access_token: str) -> None:

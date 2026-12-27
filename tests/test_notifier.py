@@ -786,6 +786,41 @@ async def test_remind_me_later(garden: Garden, post: Post) -> None:
     assert not post.sent
 
 
+async def test_undo_brings_back_everything(garden: Garden, post: Post) -> None:
+    """Ein Fehltipp, gleich zurückgenommen: Es kommt nicht sofort alles nochmals, und "Später erinnern" gilt weiter."""
+    await house(garden, at=[], quiet=False, snooze=2)
+    key = await garden.plant("Efeu", tasks=[{"id": "a" * 32, "kind": "own", "name": "Blätter abwischen", "every": 7}])
+    tracker, state = garden.manager.tracker, garden.manager.states.of(key)
+    await garden.wait(days=7, step=timedelta(hours=12))
+    assert len(post.take()) == 1
+    told = state["tasks"]["a" * 32]
+    assert told["count"] == 1
+
+    assert tracker.async_undo(key, tracker.async_done(key, "own", task_id="a" * 32))
+    await garden.wait(minutes=5)
+    assert not post.take() and state["tasks"]["a" * 32] == told
+
+    await press(garden, f"OPBP_LATER_{key}", "Anna")
+    snoozed = state["snoozed"]
+    assert snoozed and tracker.async_undo(key, tracker.async_done(key, "own", task_id="a" * 32))
+    assert state["snoozed"] == snoozed
+    post.sent.clear()
+    await garden.wait(minutes=125)
+    assert len(post.take()) == 1
+
+
+async def test_undo_keeps_an_earlier_watering(garden: Garden, post: Post) -> None:
+    """Vor einer Stunde gegossen, der Sensor braucht noch: Ein zweites, zurückgenommenes "Gegossen" weckt die Meldung nicht."""
+    await house(garden, at=[], quiet=False)
+    key = await dry(garden)
+    tracker, conditions = garden.manager.tracker, lambda: garden.manager.states.of(key)["conditions"]
+    tracker.async_done(key, "water")
+    acked = conditions()["moisture_low"]["acked"]
+    await garden.wait(hours=1)
+    assert acked and tracker.async_undo(key, tracker.async_done(key, "water"))
+    assert conditions()["moisture_low"]["acked"] == acked
+
+
 async def test_done_does_not_hide_what_came_later(garden: Garden, post: Post) -> None:
     """ "Gegossen" gilt nur für das, wovon die Mitteilung sprach."""
     await house(garden, at=[], quiet=False)
@@ -827,10 +862,10 @@ async def test_own_text_and_picture(garden: Garden, post: Post) -> None:
     assert data["data"]["image"] == "/local/bild.jpg"
 
 
-@pytest.mark.parametrize(("picture", "image"), [({"from": "own", "file": "a" * 32}, f"/api/open_plantbook_panel/picture/{'a' * 32}?authSig="), ({"from": "url", "url": "/media/local/x.jpg"}, "/media/local/x.jpg?authSig=")])
-async def test_private_pictures_get_a_signed_address(garden: Garden, picture: dict, image: str) -> None:
+@pytest.mark.parametrize(("picture", "image"), [({"from": "own", "file": "a" * 32}, f"/api/open_plantbook_panel/picture/{'a' * 32}"), ({"from": "url", "url": "/media/local/x.jpg"}, "/media/local/x.jpg")])
+async def test_picture_addresses_have_no_question_mark(garden: Garden, picture: dict, image: str) -> None:
     key = await garden.plant(picture=picture)
-    assert garden.manager.notifier.picture(garden.manager.settings.plants[key]).startswith(image)
+    assert garden.manager.notifier.picture(garden.manager.settings.plants[key]) == image
 
 
 async def test_the_sender_is_the_picture_of_the_plant(garden: Garden, post: Post) -> None:
@@ -838,8 +873,8 @@ async def test_the_sender_is_the_picture_of_the_plant(garden: Garden, post: Post
     key = await dry(garden, picture={"from": "own", "file": "a" * 32, "pos": [30, 70], "zoom": 2}, show={"color": "#aa3311"})
     await until(garden, "18:00")
     ((_, data),) = post.take()
-    assert data["data"]["icon_url"].startswith(f"/api/open_plantbook_panel/picture/{'a' * 32}?icon=30,70,2&authSig=")
-    assert data["data"]["image"].startswith(f"/api/open_plantbook_panel/picture/{'a' * 32}?authSig=")
+    assert data["data"]["icon_url"].startswith(f"/api/open_plantbook_panel/picture/{'a' * 32}/30,70,2")
+    assert data["data"]["image"].startswith(f"/api/open_plantbook_panel/picture/{'a' * 32}")
     # Lädt das Telefon das Bild nicht, bleibt das Symbol in der Farbe der Pflanze
     assert data["data"]["notification_icon"] == "mdi:sprout" and data["data"]["color"] == "#aa3311"
     # Abgeschaltet gilt für beide Bilder

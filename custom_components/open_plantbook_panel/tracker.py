@@ -347,8 +347,11 @@ class Tracker:
         return all(task in known and abs(now - parse(known[task]["last"])) < SAME for task in tasks)
 
     @callback
-    def async_done(self, key: str, kind: str, *, task_id: str | None = None, how: str = "panel", user: str | None = None, at: datetime | None = None, **data: Any) -> None:
-        """Gegossen, gedüngt oder eine andere Aufgabe erledigt. `at`: schon früher, ohne laufende Probleme zu berühren. "Gegossen" zählt je Minute einmal."""
+    def async_done(self, key: str, kind: str, *, task_id: str | None = None, how: str = "panel", user: str | None = None, at: datetime | None = None, **data: Any) -> str | None:
+        """
+        Gegossen, gedüngt oder eine andere Aufgabe erledigt. `at`: schon früher, ohne laufende Probleme zu berühren. "Gegossen" zählt je Minute einmal.
+        Liefert die Kennung des Eintrags im Protokoll, None beim wiederholten "Gegossen".
+        """
         plant, state, now = self.settings.plants[key], self.states.of(key), dt_util.utcnow()
         stamp = (at or now).isoformat()
         before: dict[str, Any] = {"tasks": {}}
@@ -365,22 +368,27 @@ class Tracker:
                     before["tasks"][task["id"]] = old["last"]
                     if old["next"]:
                         before.setdefault("next", {})[task["id"]] = old["next"]
+                    if old["told"] and at is None:
+                        before.setdefault("told", {})[task["id"]] = {name: old[name] for name in ("told", "count", "by")}
                 state["tasks"] = {**state["tasks"], task["id"]: TASK({"last": stamp})}
         if field and newest:
             before[field] = state[field]
             state[field] = stamp
         if at is None:
-            state["snoozed"] = None
+            before["snoozed"], state["snoozed"] = state["snoozed"], None
             # Beim zweiten Mal nur, was seither dazukam
             if (cure := CURES.get(kind)) and cure in state["conditions"] and not (repeated and state["conditions"][cure]["acked"]):
+                before["acked"] = state["conditions"][cure]["acked"]
                 state["conditions"] = {**state["conditions"], cure: {**state["conditions"][cure], "acked": stamp}}
+        entry_id = None
         if not repeated:
             name = next((task["name"] for task in plant["tasks"] if task["id"] == task_id), "")
             event = {"water": "watered", "feed": "fertilized"}.get(kind, "done")
-            self.log.async_add(key, event, user=user, how=how, before=before, **({"task": kind, "name": name} if event == "done" else {}), **({"earlier": stamp} if at else {}), **data)
+            entry_id = self.log.async_add(key, event, user=user, how=how, before=before, **({"task": kind, "name": name} if event == "done" else {}), **({"earlier": stamp} if at else {}), **data)
         self.states.async_save()
         self.on_judged(key, now)
         self._changed()
+        return entry_id
 
     @callback
     def async_acknowledge(self, key: str, reasons: set[str], user: str | None = None) -> None:
@@ -402,22 +410,34 @@ class Tracker:
         self._changed()
 
     @callback
+    def undoable(self, key: str) -> set[str]:
+        """Was sich zurücknehmen lässt: je Art und Aufgabe der letzte Eintrag, sonst stimmten die Zeiten nicht mehr."""
+        last = {}
+        for item in self.log.entries(key):
+            if item["kind"] in ("watered", "fertilized", "done"):
+                # Mehrere eigene Aufgaben haben dieselbe Art. Welche es war, sagt der Stand davor
+                tasks = frozenset((item["data"].get("before") or {}).get("tasks") or ()) if item["kind"] == "done" else None
+                last[item["kind"], item["data"].get("task"), tasks] = item["id"]
+        return set(last.values())
+
+    @callback
     def async_undo(self, key: str, entry_id: str) -> bool:
-        """Ein falsch erkanntes Giessen zurücknehmen. Nur das jeweils letzte lässt sich zurücknehmen, sonst stimmten die Zeiten nicht mehr."""
-        entry = self.log.get(key, entry_id)
-        same = [item for item in self.log.entries(key) if entry and item["kind"] == entry["kind"] and item["data"].get("task") == entry["data"].get("task")]
-        if entry is None or entry["kind"] not in ("watered", "fertilized", "done") or same[-1]["id"] != entry_id:
+        """Einen Eintrag zurücknehmen, ein Fehltipp oder falsch erkanntes Giessen. Danach gilt der ganze Stand davor, auch was schon gemeldet war."""
+        if (entry := self.log.get(key, entry_id)) is None or entry_id not in self.undoable(key):
             return False
         state, before = self.states.of(key), entry["data"].get("before") or {}
-        starts = before.get("next") or {}
+        starts, told = before.get("next") or {}, before.get("told") or {}
         for field in ("watered", "fertilized"):
             if field in before:
                 state[field] = before[field] if parse(before[field]) else None
-        state["tasks"] = {**state["tasks"], **{task_id: TASK({"last": last, "next": starts.get(task_id)}) for task_id, last in (before.get("tasks") or {}).items() if task_id in state["tasks"] and parse(last)}}
+        state["tasks"] = {**state["tasks"], **{task_id: TASK({"last": last, "next": starts.get(task_id), **(told.get(task_id) or {})}) for task_id, last in (before.get("tasks") or {}).items() if task_id in state["tasks"] and parse(last)}}
         if cure := {"watered": "moisture_low", "fertilized": "conductivity_low"}.get(entry["kind"]):
             # Ein nachgetragener Eintrag hat das laufende Problem nie berührt
             if cure in state["conditions"] and not entry["data"].get("earlier"):
-                state["conditions"] = {**state["conditions"], cure: {**state["conditions"][cure], "acked": None}}
+                state["conditions"] = {**state["conditions"], cure: {**state["conditions"][cure], "acked": before.get("acked")}}
+        # Ein seither neu gewähltes "Später erinnern" geht vor
+        if state["snoozed"] is None and (until := parse(before.get("snoozed"))) and until > dt_util.utcnow():
+            state["snoozed"] = before["snoozed"]
         self.log.async_drop(key, entry_id)
         self.states.async_save()
         self.async_evaluate(key)

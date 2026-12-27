@@ -156,13 +156,38 @@ function atPeaks(drops, points) {
   return [...new Set(drops.map((at) => tops.filter((top) => top >= at - BEFORE && top <= at + AFTER).sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0] ?? at))].sort((a, b) => a - b);
 }
 
+// Die Statistik kennt je Abschnitt Mittel, tiefsten und höchsten Wert. Die Linie zeigt das Mittel: Ein kurzer Ausschlag steht darin nicht, in den
+// Kennzahlen aber schon, und dann sehen sie falsch aus (Rückmeldung des Nutzers). Das Band zeigt ihn. Je Bildpunkt eine Spanne, mindestens 1,5 breit
+function bandOf(points, x, y) {
+  let path = "";
+  let spans = new Map();
+  const close = () => {
+    const list = [...spans.values()];
+    if (list.length) path += `M${list.map((s) => `${(s.at - 0.75).toFixed(1)} ${s.top.toFixed(1)}L${(s.at + 0.75).toFixed(1)} ${s.top.toFixed(1)}`).join("L")}L${list.reverse().map((s) => `${(s.at + 0.75).toFixed(1)} ${s.bottom.toFixed(1)}L${(s.at - 0.75).toFixed(1)} ${s.bottom.toFixed(1)}`).join("L")}Z`;
+    spans = new Map();
+  };
+  for (const p of points) {
+    if (p.y === null) { close(); continue; }
+    const at = Math.round(x(p.at));
+    const [top, bottom] = [y(p.high ?? p.y), y(p.low ?? p.y)];
+    const span = spans.get(at);
+    if (span) Object.assign(span, { top: Math.min(span.top, top), bottom: Math.max(span.bottom, bottom) });
+    else spans.set(at, { at, top, bottom });
+  }
+  close();
+  return path;
+}
+
 // Der Verlauf zeichnet sich von links nach rechts, der Endpunkt fährt mit. drops: Zeitpunkte, zu denen gegossen wurde
 export function chart(ctx, k, points, limits, days, drops = []) {
   const { t } = ctx;
   const known = points.filter((p) => p.y !== null);
   // Ein Jahr zeigt Tagesmittel: darin ist kein Anstieg innert Stunden zu sehen
   const poured = days > DAILY ? drops : atPeaks(drops, points);
-  const { y0, y1, zone, step, rows } = scaleOf(ctx, k, known.map((p) => ctx.shown(k, p.y)), limits);
+  const [low, high] = [(p) => p.low ?? p.y, (p) => p.high ?? p.y];
+  const [deepest, tallest] = [known.reduce((a, b) => (low(b) < low(a) ? b : a)), known.reduce((a, b) => (high(b) > high(a) ? b : a))];
+  const spread = known.some((p) => high(p) > low(p));
+  const { y0, y1, zone, step, rows } = scaleOf(ctx, k, known.flatMap((p) => [ctx.shown(k, low(p)), ctx.shown(k, high(p))]), limits);
   const [start, end] = [Date.now() - days * DAY, Date.now()];
   const label = (at) => ctx.date(at, days > MONTHS ? { month: "short" } : days > 1 ? { day: "numeric", month: "short" } : { hour: "2-digit", minute: "2-digit" });
   const wrap = plot(METRICS[k].color, (W, { box, tip }) => {
@@ -179,18 +204,21 @@ export function chart(ctx, k, points, limits, days, drops = []) {
     const inside = poured.filter((at) => at >= start && at <= end);
     box.innerHTML = `<svg height="${H}" role="img">${gridOf(rows, y, L, W - R)}<rect class="pb-goodzone" x="${L}" y="${y(zone[1])}" width="${W - L - R}" height="${Math.max(0, y(zone[0]) - y(zone[1]))}"/>${
       times.map((at) => `<text x="${x(at)}" y="${H - 4}" text-anchor="middle"></text>`).join("")}${inside.map((at) => `<g class="pb-pour"><line x1="${x(at)}" x2="${x(at)}" y1="10" y2="${H - B}"/><path transform="translate(${x(at) - 9} ${H - B - 20}) scale(.75)" d="${ICONS.water}"/></g>`).join("")
-    }<svg class="pb-reveal" height="${H}"><path class="pb-curve" d="${path}"/></svg><circle class="pb-end2" r="5"/><g></g></svg>`; // nur eigene Zahlen
+    }<svg class="pb-reveal" height="${H}">${spread ? `<path class="pb-range" d="${bandOf(points, x, (v) => y(ctx.shown(k, v)))}"/>` : ""}<path class="pb-curve" d="${path}"/></svg><circle class="pb-end2" r="5"/>${[[deepest, low], [tallest, high]].map(([p, of]) => `<circle class="pb-peak" r="4" cx="${x(p.at)}" cy="${y(ctx.shown(k, of(p)))}"/>`).join("")}<g></g></svg>`; // nur eigene Zahlen
     const svg = box.firstChild;
     svg.setAttribute("aria-label", t("chartOf", { name: ctx.metric(k) }));
     words(svg, [...rows.map((v) => ctx.number(v, step < 1 ? 1 : 0)), ...times.map(label)]);
     const [reveal, dot, cross, marks] = [svg.querySelector(".pb-reveal"), svg.querySelector(".pb-end2"), svg.lastChild, [...svg.querySelectorAll(".pb-pour")]];
+    const peaked = [...svg.querySelectorAll(".pb-peak")];
     svg.onpointerleave = () => { tip.hidden = true; cross.innerHTML = ""; };
     svg.onpointermove = svg.onpointerdown = (e) => {
       const at = start + ((e.clientX - wrap.getBoundingClientRect().left - L) / (W - L - R)) * (end - start);
       const near = known.reduce((a, b) => (Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a));
       const px = x(near.at);
       cross.innerHTML = `<line class="pb-cross" x1="${px}" x2="${px}" y1="10" y2="${H - B}"/><circle class="pb-end2" cx="${px}" cy="${y(ctx.shown(k, near.y))}" r="5"/>`;
-      showTip({ wrap, tip }, px, ctx.value(k, near.y), days > DAILY ? ctx.date(near.at, { day: "numeric", month: "short", year: "numeric" }) : ctx.when(near.at));
+      const about = days > DAILY ? ctx.date(near.at, { day: "numeric", month: "short", year: "numeric" }) : ctx.when(near.at);
+      const [from, to] = [ctx.plain(k, low(near)), ctx.plain(k, high(near))];
+      showTip({ wrap, tip }, px, ctx.value(k, near.y), from === to ? about : `${about}, ${ctx.range(k, [low(near), high(near)])}`);
     };
     const last = drawn.at(-1);
     return (part) => {
@@ -205,28 +233,31 @@ export function chart(ctx, k, points, limits, days, drops = []) {
       dot.setAttribute("cy", y(ctx.shown(k, value)));
       dot.style.opacity = part && (part === 1 || now >= drawn[0].at) ? 1 : 0;
       marks.forEach((el, i) => el.classList.toggle("pb-in", inside[i] <= now));
+      peaked.forEach((el, i) => el.classList.toggle("pb-in", [deepest, tallest][i].at <= now));
     };
   });
 
   const sum = (list) => list.reduce((a, b) => a + b, 0) / list.length;
-  const values = [["chartLow", lowest(known.map((p) => p.low ?? p.y))], ["chartMean", sum(known.map((p) => p.y))], ["chartHigh", highest(known.map((p) => p.high ?? p.y))]];
-  const facts = factsOf(values.map(([key, v]) => [(part) => ctx.value(k, v * part), t(key)]));
+  // Mit Datum: so ist klar, dass sie zum gewählten Zeitraum gehören, und wo sie im Verlauf stehen
+  const when = (p) => (days === 1 ? ctx.clock(p.at) : ctx.date(p.at, { day: "numeric", month: "short" }));
+  const values = [["chartLow", low(deepest), when(deepest)], ["chartMean", sum(known.map((p) => p.y))], ["chartHigh", high(tallest), when(tallest)]];
+  const facts = factsOf(values.map(([key, v, at]) => [(part) => ctx.value(k, v * part), t(key), at]));
   const table = () => {
     // Je Stunde oder je Tag eine Zeile, das Neuste zuerst
     const list = new Map();
     for (const p of known) { const key = days > 1 ? ctx.dayOf(p.at) : Math.floor(p.at / HOUR); if (list.has(key)) list.get(key).push(p); else list.set(key, [p]); }
     return h("div", { class: "pb-tablebox" }, h("table", { class: "pb-table" }, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, t("chartTime")), ["chartLow", "chartMean", "chartHigh"].map((c) => h("th", { scope: "col" }, t(c))))),
       h("tbody", {}, [...list.values()].reverse().map((part) => h("tr", {}, h("td", {}, days > 1 ? ctx.date(part[0].at, { day: "numeric", month: "short" }) : ctx.when(Math.floor(part[0].at / HOUR) * HOUR)),
-        [lowest(part.map((p) => p.low ?? p.y)), sum(part.map((p) => p.y)), highest(part.map((p) => p.high ?? p.y))].map((v) => h("td", {}, ctx.value(k, v))))))));
+        [lowest(part.map(low)), sum(part.map((p) => p.y)), highest(part.map(high))].map((v) => h("td", {}, ctx.value(k, v))))))));
   };
   const more = h("div");
   const toggle = button(t("chartTable"), { iconName: "list", "aria-expanded": "false", onclick: () => { const on = toggle.getAttribute("aria-expanded") !== "true"; toggle.setAttribute("aria-expanded", String(on)); more.replaceChildren(on ? table() : ""); } });
-  return h("div", {}, wrap, h("p", { class: "pb-sub pb-keys" }, h("span", {}, h("i", { class: "pb-goodmark" }), t("chartText")), poured.some((at) => at >= start) && h("span", {}, icon("water", 16), t("chartDrops"))), facts, h("div", { class: "pb-actions" }, toggle), more);
+  return h("div", {}, wrap, h("p", { class: "pb-sub pb-keys", style: `--c:${METRICS[k].color}` }, h("span", {}, h("i", { class: "pb-goodmark" }), t("chartText")), spread && h("span", {}, h("i", { class: "pb-spanmark" }), t("spanTitle")), poured.some((at) => at >= start) && h("span", {}, icon("water", 16), t("chartDrops"))), facts, h("div", { class: "pb-actions" }, toggle), more);
 }
 
-// Kennzahlen, die beim Aufbau hochzählen: [Anteil => Text, Beschriftung]
+// Kennzahlen, die beim Aufbau hochzählen: [Anteil => Text, Beschriftung, Zusatz]
 export function factsOf(list) {
-  const el = h("div", { class: "pb-facts" }, list.map(([, name]) => h("div", {}, h("b"), h("span", {}, name))));
+  const el = h("div", { class: "pb-facts" }, list.map(([, name, more]) => h("div", {}, h("b"), h("span", {}, name), more && h("span", {}, more))));
   play(el, (part) => list.forEach(([text], i) => { el.children[i].firstChild.textContent = text(part); }));
   return el;
 }
