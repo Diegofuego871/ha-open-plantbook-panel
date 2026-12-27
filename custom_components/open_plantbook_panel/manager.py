@@ -134,13 +134,14 @@ class Manager:
         return key
 
     async def async_remove_plant(self, key: str) -> None:
+        picture = self.settings.plants.get(key, {}).get("picture", {}).get("file")
         await self.settings.async_remove_plant(key)
         self.states.async_forget(key)
         self.log.async_forget(key)
-        await self.async_tidy_pictures()
+        await self.async_tidy_pictures(picture)
 
-    async def async_tidy_pictures(self) -> None:
-        await async_tidy(self.hass, {plant["picture"]["file"] for plant in self.settings.plants.values()})
+    async def async_tidy_pictures(self, gone: str | None = None) -> None:
+        await async_tidy(self.hass, {plant["picture"]["file"] for plant in self.settings.plants.values()}, gone)
 
     # ----- Stand -----
 

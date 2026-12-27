@@ -71,18 +71,18 @@ def _store(path: Path, data: bytes) -> str:
     return name
 
 
-def _tidy(path: Path, used: set[str]) -> None:
+def _tidy(path: Path, used: set[str], gone: str | None) -> None:
     if not path.is_dir():
         return
     for file in path.glob("*.jpg"):
-        if file.stem not in used and time.time() - file.stat().st_mtime > GRACE:
+        if file.stem not in used and (file.stem == gone or time.time() - file.stat().st_mtime > GRACE):
             file.unlink(missing_ok=True)
 
 
-async def async_tidy(hass: HomeAssistant, used: set[str]) -> None:
-    """Bilder, die zu keiner Pflanze (mehr) gehören, verschwinden nach einer Stunde beim nächsten Aufräumen."""
+async def async_tidy(hass: HomeAssistant, used: set[str], gone: str | None = None) -> None:
+    """Bilder, die zu keiner Pflanze (mehr) gehören, verschwinden nach einer Stunde beim nächsten Aufräumen, `gone` sofort: seine Pflanze wurde eben entfernt."""
     try:
-        await hass.async_add_executor_job(_tidy, folder(hass), used)
+        await hass.async_add_executor_job(_tidy, folder(hass), used, gone)
     except OSError as err:
         _LOGGER.warning("Unused pictures could not be removed: %s", type(err).__name__)
 

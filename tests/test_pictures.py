@@ -96,6 +96,23 @@ async def test_upload_errors(hass: HomeAssistant, garden: Garden, hass_client, m
     assert await error(jpeg()) == (503, "not_loaded")
 
 
+async def test_a_removed_plant_takes_its_picture_along(hass: HomeAssistant, garden: Garden, hass_client) -> None:
+    """Auch ein eben erst hochgeladenes: Das Panel sagt beim Entfernen zu, dass es gelöscht wird."""
+    client = await hass_client()
+    own, shared, waiting = [(await (await client.post(URL, data=jpeg())).json())["file"] for _ in range(3)]
+    first, second, third = [await garden.plant(picture={"from": "own", "file": file}) for file in (own, shared, shared)]
+
+    async def left() -> list[bool]:
+        return [(await client.get(f"{URL}/{file}")).status == 200 for file in (own, shared, waiting)]
+
+    await garden.manager.async_remove_plant(first)
+    # Was eine andere Pflanze benutzt oder noch auf das Speichern wartet, bleibt
+    await garden.manager.async_remove_plant(second)
+    assert await left() == [False, True, True]
+    await garden.manager.async_remove_plant(third)
+    assert await left() == [False, False, True]
+
+
 async def test_unused_pictures_disappear(hass: HomeAssistant, garden: Garden, hass_client) -> None:
     client = await hass_client()
     used, old, fresh = [(await (await client.post(URL, data=jpeg())).json())["file"] for _ in range(3)]
