@@ -10,6 +10,7 @@ Zusagen zur Anmeldung, vollständig statt am Beispiel (Vorbild: V-ZUG Panel).
 from __future__ import annotations
 
 import builtins
+from datetime import timedelta
 import json
 import os
 from pathlib import Path
@@ -18,9 +19,10 @@ import sys
 import threading
 
 import pytest
-from homeassistant.auth.const import GROUP_ID_USER
+from homeassistant.auth.const import GROUP_ID_READ_ONLY, GROUP_ID_USER
 from homeassistant.components.websocket_api import DOMAIN as WS_DOMAIN
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import Unauthorized
 from homeassistant.util import dt as dt_util
 
 from custom_components.open_plantbook_panel import const
@@ -135,6 +137,35 @@ async def test_every_user_may_water_and_nothing_else(hass: HomeAssistant, garden
     assert garden.manager.view(key)["watered"] and garden.manager.states.of(key)["tasks"][feed["id"]]["last"] == before
     assert garden.manager.states.of(key)["tasks"][water["id"]]["last"] == garden.manager.view(key)["watered"]
     assert garden.manager.log.entries(key)[-1]["user"] == user.id
+
+
+async def test_entities_follow_the_rights_of_home_assistant(hass: HomeAssistant, garden: Garden, hass_admin_user) -> None:
+    """
+    Entscheid des Nutzers (2026-12-27): Grenzwerte, Aufgabenliste und die Knöpfe "Gegossen" und "Gedüngt" sind gewöhnliche Entitäten. Jeder normale
+    Benutzer darf sie bedienen, nur wen Home Assistant bloss lesen lässt, nicht. So steht es in CONCEPT.md und im Handbuch.
+    """
+    sensor = await garden.sense("moisture", 40)
+    key = await garden.plant(sensors={"moisture": sensor}, limits={"moisture": [20, 60]}, tasks=[{"kind": "own", "every": 1, "name": "Drehen"}])
+    await garden.wait(days=1, step=timedelta(minutes=30), alive=(sensor,))
+    (item,) = hass.data["entity_components"]["todo"].get_entity("todo.plant_care").todo_items
+    calls = (
+        ("number", "set_value", {"entity_id": "number.plant_monstera_moisture_min", "value": 25}),
+        ("button", "press", {"entity_id": "button.plant_monstera_watered"}),
+        ("button", "press", {"entity_id": "button.plant_monstera_fertilized"}),
+        ("todo", "update_item", {"entity_id": "todo.plant_care", "item": item.uid, "status": "completed"}),
+    )
+    # hass_admin_user: ohne ihn wäre der erste neue Benutzer der Besitzer und dürfte alles
+    guest = await hass.auth.async_create_user("Gast", group_ids=[GROUP_ID_READ_ONLY])
+    child = await hass.auth.async_create_user("Kind", group_ids=[GROUP_ID_USER])
+    before = garden.manager.log.entries(key)
+    for domain, service, data in calls:
+        with pytest.raises(Unauthorized):
+            await hass.services.async_call(domain, service, data, blocking=True, context=Context(user_id=guest.id))
+    assert garden.manager.settings.plants[key]["limits"]["moisture"] == [20, 60] and garden.manager.log.entries(key) == before
+    for domain, service, data in calls:
+        await hass.services.async_call(domain, service, data, blocking=True, context=Context(user_id=child.id))
+    assert garden.manager.settings.plants[key]["limits"]["moisture"] == [25, 60]
+    assert [(entry["kind"], entry["user"]) for entry in garden.manager.log.entries(key)[-3:]] == [("watered", child.id), ("fertilized", child.id), ("done", child.id)]
 
 
 async def test_a_user_who_loses_the_admin_right_sees_less_at_once(hass: HomeAssistant, garden: Garden, hass_ws_client, hass_admin_user) -> None:

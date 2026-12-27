@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.open_plantbook_panel import log
 from custom_components.open_plantbook_panel.const import STORE_STATE
-from custom_components.open_plantbook_panel.state import STATE, parse
+from custom_components.open_plantbook_panel.state import STATE, TASK, parse
 
 from .common import Garden
 
@@ -186,6 +187,44 @@ async def test_the_check_survives_a_restart(garden: Garden) -> None:
     assert garden.log(key) == ["watered:sensor"]
 
 
+@pytest.mark.parametrize("reload", [False, True])
+async def test_another_soil_sensor_is_no_watering(garden: Garden, hass_storage, reload: bool) -> None:
+    """Der neue Sensor zeigt mehr als der alte: Der Unterschied zwischen zweien ist kein Giessen, auch nicht über einen Neustart hinweg."""
+    key, _ = await monstera(garden, 14)
+    await garden.wait(minutes=5)
+    other = await garden.sense("moisture", 45, "neu")
+    await garden.change(key, sensors={"moisture": other})
+    # Auch nach einem Absturz gilt der alte Verlauf nicht mehr: er ist gleich auf der Platte ersetzt
+    await garden.wait(seconds=2)
+    assert [value for _, value in hass_storage[STORE_STATE]["data"]["plants"][key]["soak"]["samples"]] == [45]
+    if reload:
+        await garden.restart()
+    await garden.wait(minutes=30, step=timedelta(minutes=5), alive=(other,))
+    assert garden.manager.states.of(key)["watered"] is None and garden.log(key) == ["start:moisture_low", "end:moisture_low"]
+    # Giessen danach zählt wieder
+    await garden.sense("moisture", 58, "neu")
+    await garden.wait(minutes=12, step=timedelta(minutes=6), alive=(other,))
+    assert garden.log(key)[-1] == "watered:sensor"
+
+
+async def test_the_check_goes_on_when_the_sensor_is_renamed(garden: Garden) -> None:
+    registry = er.async_get(garden.hass)
+    registry.async_get_or_create("sensor", "test", "m", suggested_object_id="topf_moisture")
+    key, _ = await monstera(garden, 25)
+    await garden.wait(hours=1)
+    await garden.sense("moisture", 45)
+    registry.async_update_entity("sensor.topf_moisture", new_entity_id="sensor.neu_moisture")
+    await garden.sense("moisture", 45, "neu")
+    assert garden.manager.settings.plants[key]["sensors"] == {"moisture": "sensor.neu_moisture"}
+    await garden.wait(minutes=12, step=timedelta(minutes=6), alive=("sensor.neu_moisture",))
+    assert garden.log(key) == ["watered:sensor"]
+    # Danach wieder ein anderer Sensor unter dem alten Namen: das ist keine Umbenennung mehr
+    await garden.wait(hours=7, step=timedelta(minutes=30), alive=("sensor.neu_moisture",))
+    await garden.change(key, sensors={"moisture": await garden.sense("moisture", 59)})
+    await garden.wait(minutes=30, step=timedelta(minutes=5), alive=("sensor.topf_moisture",))
+    assert garden.log(key) == ["watered:sensor"]
+
+
 async def test_a_wrong_detection_can_be_undone(garden: Garden) -> None:
     key, _ = await monstera(garden, 30, tasks=[{"id": "a" * 32, "kind": "water", "every": 7}])
     garden.manager.tracker.async_done(key, "water")
@@ -213,6 +252,96 @@ async def test_pressing_watered_hides_the_problem_until_the_sensor_had_time(gard
     # Immer noch trocken: beginnt von vorn
     assert garden.state(STATUS) == "problem"
     assert dt_util.utcnow() - parse(garden.manager.states.of(key)["conditions"]["moisture_low"]["since"]) <= timedelta(hours=1)
+
+
+async def test_watered_twice_within_a_minute_counts_once(garden: Garden, ask) -> None:
+    """Knopf-Entität, Panel und nochmals: der erste Eintrag gilt, und niemand bekommt einen Fehler."""
+    key, _ = await monstera(garden, 14, tasks=[{"id": "a" * 32, "kind": "water", "every": 7}])
+    press = lambda: garden.hass.services.async_call("button", "press", {"entity_id": "button.plant_monstera_watered"}, blocking=True)  # noqa: E731
+    await press()
+    first = garden.manager.states.of(key)["watered"]
+    await garden.wait(seconds=30)
+    assert await ask("done", plant_id=key, kind="water") is None
+    await garden.wait(seconds=28)
+    await press()
+    assert garden.log(key) == ["start:moisture_low", "watered:entity"]
+    assert garden.manager.states.of(key)["watered"] == first == garden.manager.tracker.tasks(key)[0]["last"]
+    # Eine Minute nach dem ersten Eintrag zählt es wieder, auch wenn dazwischen weiter gedrückt wurde
+    await garden.wait(seconds=2)
+    await press()
+    assert garden.log(key)[1:] == ["watered:entity"] * 2 and garden.manager.states.of(key)["watered"] != first
+
+
+async def test_nobody_pushes_the_log_out_with_watered(garden: Garden) -> None:
+    key = await garden.plant()
+    garden.manager.tracker.async_done(key, "feed")
+    for _ in range(1100):
+        garden.manager.tracker.async_done(key, "water")
+    assert garden.log(key) == ["fertilized:panel", "watered:panel"]
+
+
+async def test_watered_undone_and_watered_again_at_once(garden: Garden) -> None:
+    key, _ = await monstera(garden, 14)
+    tracker = garden.manager.tracker
+    tracker.async_done(key, "water")
+    assert tracker.async_undo(key, garden.manager.log.entries(key)[-1]["id"])
+    assert garden.state(STATUS) == "problem" and garden.manager.states.of(key)["watered"] is None
+    garden.freezer.tick(5)
+    tracker.async_done(key, "water")
+    await garden.hass.async_block_till_done()
+    assert garden.state(STATUS) == "ok" and parse(garden.manager.states.of(key)["watered"]) == dt_util.utcnow()
+
+
+async def test_an_added_date_and_watered_now_are_two_things(garden: Garden) -> None:
+    key, _ = await monstera(garden, 14)
+    tracker, now = garden.manager.tracker, dt_util.utcnow()
+    for at in (now - timedelta(seconds=40), now - timedelta(seconds=20), None):
+        tracker.async_done(key, "water", at=at)
+    tracker.async_done(key, "water", at=now - timedelta(seconds=10))
+    assert len([item for item in garden.log(key) if item == "watered:panel"]) == 4
+    assert parse(garden.manager.states.of(key)["watered"]) == now and garden.manager.states.of(key)["conditions"]["moisture_low"]["acked"]
+
+
+async def test_a_repeated_watered_still_does_what_is_left(garden: Garden) -> None:
+    """Zwei Aufgaben zum Giessen, einzeln abgehakt; ein Problem und "Später erinnern", die erst danach kamen: nichts davon bleibt liegen."""
+    first, second = [{"id": letter * 32, "kind": "water", "every": every} for letter, every in (("a", 7), ("b", 9))]
+    key, _ = await monstera(garden, 40, tasks=[first, second])
+    tracker, state = garden.manager.tracker, garden.manager.states.of(key)
+    await garden.wait(hours=1)
+    for task in (first, second, first):
+        garden.freezer.tick(5)
+        tracker.async_done(key, "water", task_id=task["id"])
+    assert len(garden.log(key)) == 2
+    assert {task["id"]: dt_util.utcnow() - parse(task["last"]) for task in tracker.tasks(key)} == {first["id"]: timedelta(seconds=10), second["id"]: timedelta(seconds=5)}
+    await garden.sense("moisture", 12)
+    state["snoozed"] = (dt_util.utcnow() + timedelta(hours=3)).isoformat()
+    assert garden.state(STATUS) == "problem"
+    tracker.async_done(key, "water")
+    await garden.hass.async_block_till_done()
+    assert garden.state(STATUS) == "ok" and state["snoozed"] is None
+    assert garden.log(key) == ["watered:panel", "watered:panel", "start:moisture_low"]
+
+
+async def test_a_problem_ends_when_its_sensor_is_removed(garden: Garden) -> None:
+    """Sonst bliebe im Protokoll ein Beginn ohne Ende. Einen Wert gibt es dazu nicht."""
+    key, sensor = await monstera(garden, 14, battery=[await garden.sense("battery", 9)])
+    air = await garden.sense("temperature", 20)
+    assert garden.log(key) == ["start:moisture_low", "start:battery"]
+    await garden.change(key, sensors={"temperature": air}, battery=[])
+    await garden.wait(minutes=5)
+    assert garden.log(key)[2:] == ["end:moisture_low", "end:battery"] and garden.state(STATUS) == "ok"
+    assert [entry["data"] for entry in garden.manager.log.entries(key)[2:]] == [{"reason": "moisture_low"}, {"reason": "battery"}]
+    # Ein anderer Sensor statt keinem: das Problem läuft weiter, wenn auch der neue es zeigt
+    await garden.change(key, sensors={"moisture": sensor})
+    await garden.change(key, sensors={"moisture": await garden.sense("moisture", 13, "neu")})
+    assert garden.log(key)[4:] == ["start:moisture_low"]
+
+
+async def test_a_silent_end_for_what_was_never_logged(garden: Garden) -> None:
+    """Was abgeschaltet ist, steht nicht im Protokoll: weder sein Beginn noch sein Ende."""
+    key, _ = await monstera(garden, 14, own={"rules": {"moisture": {"low": False, "high": False}}})
+    await garden.change(key, sensors={})
+    assert garden.log(key) == []
 
 
 async def test_battery(garden: Garden) -> None:
@@ -261,6 +390,97 @@ async def test_an_older_date_does_not_replace_a_newer_one(garden: Garden) -> Non
     assert garden.manager.states.of(key)["conditions"]["moisture_low"]["acked"]
     assert garden.manager.tracker.async_undo(key, garden.manager.log.entries(key)[-1]["id"])
     assert parse(garden.manager.states.of(key)["watered"]) == now and garden.manager.states.of(key)["conditions"]["moisture_low"]["acked"]
+
+
+OTHER = [{"id": "c" * 32, "kind": kind, "every": 30, "name": name} for kind, name in (("own", "Drehen"), ("repot", ""), ("cut", ""))]
+
+
+def ago(**span: float) -> datetime:
+    return dt_util.utcnow() - timedelta(**span)
+
+
+@pytest.mark.parametrize("task", OTHER, ids=lambda task: task["kind"])
+async def test_an_older_date_never_moves_a_task_back(garden: Garden, task: dict) -> None:
+    """Umtopfen, Schneiden und eigene Aufgaben wie Giessen: Älteres als die letzte Erledigung steht nur im Protokoll."""
+    key = await garden.plant("Efeu", tasks=[task])
+    tracker, begin = garden.manager.tracker, dt_util.utcnow()
+
+    def last() -> datetime:
+        return parse(tracker.tasks(key)[0]["last"])
+
+    def done(at: datetime | None = None) -> None:
+        tracker.async_done(key, task["kind"], task_id=task["id"], at=at)
+
+    def undo() -> None:
+        assert tracker.async_undo(key, garden.manager.log.entries(key)[-1]["id"])
+
+    # Noch nie erledigt: der Startpunkt ist nur der Tag des Anlegens, davor darf etwas nachgetragen werden
+    await garden.wait(hours=1)
+    done(old := ago(days=20))
+    assert last() == old
+    done(ago(days=40))
+    assert last() == old and len(garden.log(key)) == 2
+    done(newer := ago(days=10))
+    assert last() == newer
+    done()
+    now = dt_util.utcnow()
+    done(ago(days=5))
+    assert last() == now
+    await garden.restart()
+    tracker = garden.manager.tracker
+    done(ago(days=4))
+    assert last() == now and len(garden.log(key)) == 6
+    # Zurücknehmen, das Letzte zuerst: Was nur im Protokoll stand, ändert auch dabei nichts
+    for expected in (now, now, newer, old, old, begin):
+        undo()
+        assert last() == expected
+    # Alles zurückgenommen: wieder ein blosser Startpunkt
+    done(old)
+    assert last() == old
+
+
+async def test_two_own_tasks_do_not_mix(garden: Garden) -> None:
+    first, second = [{"id": letter * 32, "kind": "own", "every": 30, "name": "Drehen"} for letter in "cd"]
+    key = await garden.plant("Efeu", tasks=[first, second])
+    garden.manager.tracker.async_done(key, "own", task_id=first["id"])
+    garden.manager.tracker.async_done(key, "own", task_id=second["id"], at=ago(days=9))
+    assert {task["id"]: parse(task["last"]) for task in garden.manager.tracker.tasks(key)} == {first["id"]: dt_util.utcnow(), second["id"]: ago(days=9)}
+
+
+@pytest.mark.parametrize("why", ["age", "size"])
+async def test_a_date_counts_as_done_once_the_log_has_forgotten(garden: Garden, monkeypatch: pytest.MonkeyPatch, why: str) -> None:
+    """Das Protokoll reicht nicht unbegrenzt zurück, Umtopfen liegt oft Jahre auseinander: im Zweifel bleibt der Zeitplan."""
+    key = await garden.plant("Efeu", tasks=[OTHER[1]])
+    garden.manager.tracker.async_done(key, "repot", task_id=OTHER[1]["id"])
+    done = dt_util.utcnow()
+    if why == "age":
+        garden.freezer.tick(timedelta(days=370))
+        garden.manager.log.async_prune()
+    else:
+        garden.freezer.tick(timedelta(days=1))
+        monkeypatch.setattr(log, "LOG_MAX", 3)
+        for _ in range(3):
+            garden.manager.tracker.async_done(key, "feed")
+    assert not [entry for entry in garden.manager.log.entries(key) if entry["kind"] == "done"]
+    garden.manager.tracker.async_done(key, "repot", task_id=OTHER[1]["id"], at=done - timedelta(days=30))
+    assert parse(garden.manager.tracker.tasks(key)[0]["last"]) == done
+    garden.manager.tracker.async_done(key, "repot", task_id=OTHER[1]["id"], at=done + timedelta(hours=5))
+    assert parse(garden.manager.tracker.tasks(key)[0]["last"]) == done + timedelta(hours=5)
+
+
+async def test_a_log_from_before_is_understood(garden: Garden) -> None:
+    """Bis 0.3.0 schob jedes Nachtragen "Zuletzt" zurück. Dieser Stand bleibt gültig, und Zurücknehmen stellt weiterhin her, was vorher galt."""
+    key = await garden.plant("Efeu", tasks=[OTHER[1]])
+    task, state, tracker = OTHER[1]["id"], garden.manager.states.of(key), garden.manager.tracker
+    begin, now, old = state["tasks"][task]["last"], dt_util.utcnow(), ago(days=20)
+    garden.manager.log.async_add(key, "done", how="panel", before={"tasks": {task: begin}}, task="repot", name="")
+    garden.manager.log.async_add(key, "done", how="panel", before={"tasks": {task: now.isoformat()}}, task="repot", name="", earlier=old.isoformat())
+    state["tasks"] = {task: TASK({"last": old.isoformat()})}
+    tracker.async_done(key, "repot", task_id=task, at=ago(days=10))
+    assert parse(tracker.tasks(key)[0]["last"]) == old
+    for expected in (old, now):
+        assert tracker.async_undo(key, garden.manager.log.entries(key)[-1]["id"])
+        assert parse(tracker.tasks(key)[0]["last"]) == expected
 
 
 async def test_everything_survives_a_restart(garden: Garden) -> None:

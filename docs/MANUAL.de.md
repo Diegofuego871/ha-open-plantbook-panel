@@ -88,6 +88,8 @@ Daneben stehen Übersicht, Protokoll und Pflege. Die Einstellungen öffnet nur d
 
 Der Knopf steht allen Benutzern zur Verfügung. Hat der Sensor in den letzten 12 Stunden kein Giessen erkannt, fragt er zuerst nach. In einer Mitteilung geht das nicht, dort gilt der Tipp sofort.
 
+Mehrmals "Gegossen" innert einer Minute zählt einmal, auch wenn es an verschiedenen Orten gedrückt wird. Nach dem Zurücknehmen im Protokoll geht es sofort wieder.
+
 ## Dashboard-Karte
 
 Dashboard bearbeiten, "Karte hinzufügen", nach dem Namen der Pflanze oder "Open Plantbook" suchen. Die Karte übernimmt die Anzeige aus dem Panel oder hat eine eigene.
@@ -109,12 +111,13 @@ Damit ein einzelner falscher Wert nicht zählt:
 - Fällt einer zurück, beginnt die Prüfung von vorn.
 - Wird der Sensor nur herausgezogen und wieder eingesteckt, zählt das nicht: Die Feuchte war kurz vorher schon so hoch.
 - Meldet der Sensor nach dem Anstieg nichts mehr, gilt der Wert erst nach zwei Stunden.
+- Wählst du einen anderen Sensor, beginnt der Vergleich neu.
 
 Danach endet die Erinnerung, die Meldung verschwindet von den Telefonen, der Zeitplan beginnt neu, und im Protokoll steht "erkannt" mit den Werten vorher und nachher. War es falsch, nimmst du es im Protokoll zurück. Schwelle und Anzahl Messwerte stellst du je Pflanze unter "Sensoren" ein, die Erkennung lässt sich auch ausschalten.
 
 ### Früheres Giessen suchen
 
-In der Statistik einer Pflanze unter "Giessen" sucht der Knopf "Früheres Giessen suchen" mit derselben Prüfung in den gespeicherten Messwerten, höchstens ein Jahr zurück. Du siehst jeden Fund mit Zeitpunkt und Werten, schaltest Falsches aus und trägst den Rest ein. Daneben trägst du mit "Nachtragen" ein einzelnes Giessen von Hand ein. Beides können nur Administratoren.
+In der Statistik einer Pflanze unter "Giessen" sucht der Knopf "Früheres Giessen suchen" mit derselben Prüfung in den gespeicherten Messwerten, höchstens ein Jahr zurück. Du siehst jeden Fund mit Zeitpunkt und Werten, schaltest Falsches aus und trägst den Rest ein. Daneben trägst du mit "Nachtragen" ein einzelnes Giessen von Hand ein. Beides können nur Administratoren. Ein Datum vor der letzten Erledigung steht nur im Protokoll und ändert weder "Zuletzt" noch den Zeitplan, auch bei Umtopfen, Zurückschneiden und eigenen Aufgaben.
 
 - Einzelne Messwerte bewahrt Home Assistant ab Werk zehn Tage auf, davor nur ein Mittel je Stunde. Älteres Giessen wird darum weniger sicher erkannt.
 - Steckte der Sensor früher in einem anderen Topf, gehören diese Funde nicht zu dieser Pflanze.
@@ -157,6 +160,7 @@ Unter "Mitteilungen" hat jede Pflanze einen Schalter je Messwert, dazu für schw
 - Ein eigener Schalter betrifft nur diesen Messwert. Alle anderen folgen weiter dem Standard.
 - Ein Wert, der um die Grenze schwankt, meldet sich nicht jedes Mal neu.
 - **Akku schwach** und **Sensor ausgefallen** kommen je einmal. Ein ausgefallener Sensor gilt weder als "alles gut" noch als "zu trocken".
+- Entfernst du einen Sensor, endet sein Problem ohne Mitteilung. Im Protokoll steht "vorbei", ohne Wert.
 
 ### Zeiten je Person
 
@@ -189,7 +193,7 @@ Für das Bild braucht das Telefon eine von aussen erreichbare Adresse von Home A
 ## Erinnerungen
 
 - **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens drei Mal.
-- **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden oder eigene Aufgaben, alle 1 bis 1095 Tage ab der letzten Erledigung. Das geht auch ohne Sensor.
+- **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden oder eigene Aufgaben, alle 1 bis 1095 Tage ab der letzten Erledigung. Das geht auch ohne Sensor. Verlängerst du den Abstand einer fälligen Aufgabe, meldet sie sich zum neuen Termin wieder von vorn.
 
 ## Pflegetipps übersetzen
 
@@ -209,11 +213,11 @@ Für jede Pflanze gibt es ein Gerät. Die Kennungen sind in jeder Sprache gleich
 | `sensor.plant_<name>_status` | `ok`, `problem`, `no_data` |
 | `sensor.plant_<name>_reason` | wichtigster Grund, z. B. `moisture_low`; alle als Attribut |
 | `binary_sensor.plant_<name>_problem`, `_care_due` | für einfache Automationen |
-| `number.plant_<name>_<messwert>_min`, `_max` | Grenzwerte, einstellbar |
+| `number.plant_<name>_<messwert>_min`, `_max` | Grenzwerte, einstellbar, auch für normale Benutzer |
 | `sensor.plant_<name>_last_watered`, `_last_fertilized`, `_next_care` | Zeitpunkte |
 | `button.plant_<name>_watered`, `_fertilized` | bestätigen |
 | `sensor.plant_<name>_card` | Daten der Dashboard-Karte |
-| `todo.plant_care` | was gerade zu tun ist, für alle Pflanzen. Abhaken heisst erledigt |
+| `todo.plant_care` | was gerade zu tun ist, für alle Pflanzen. Abhaken heisst erledigt, auch für normale Benutzer |
 
 Dazu kommen Zähler fürs ganze Haus: Pflanzen mit Problem, ohne Messwerte und mit fälliger Pflege.
 
@@ -224,6 +228,7 @@ Beide Integrationen laufen nebeneinander, diese ändert nichts an fremden Entit�
 ## Grenzen
 
 - **Zustellung:** Die Integration erfährt, ob die Mitteilung übergeben wurde, nicht ob sie ankam. Einen Fehler beim Push-Dienst schreibt Home Assistant nur ins Log.
+- **Telefon nicht erreichbar:** Scheitert die Übergabe sicher, versucht es die Integration nach 5 Minuten, 15 Minuten und einer Stunde nochmals. Ohne Sammelmeldung kommt nur wieder, was selbst scheiterte. Antwortet das Telefon gar nicht, kam die Mitteilung vielleicht an, und sie wird nicht wiederholt.
 - **iPhone:** Laut Doku der App lassen sich Meldungen nur entfernen, wenn die App vor Kurzem benutzt wurde.
 - **Absturz beim Senden:** Zuerst wird gespeichert, dann gesendet. Im Zweifel fällt eine Mitteilung aus, statt doppelt zu kommen. Die nächste Erinnerung kommt trotzdem.
 - **Leitfähigkeit** wird nur beurteilt, wenn die Erde feucht genug ist. In trockener Erde messen die Sensoren zu tief.
@@ -234,8 +239,8 @@ Beide Integrationen laufen nebeneinander, diese ändert nichts an fremden Entit�
 
 ## Sicherheit
 
-- Ansehen und "Gegossen" eintragen dürfen alle Benutzer, alles andere nur Administratoren. Das prüft der Server bei jedem Befehl. Empfänger, Gruppen und Namen von Personen bekommen andere gar nicht zu sehen.
-- "Gegossen" und "Gedüngt" sind Knöpfe von Home Assistant: Sie wirken für jeden, der die Entität bedienen darf.
+- Im Panel dürfen alle Benutzer ansehen und "Gegossen" eintragen, alles andere nur Administratoren. Das prüft der Server bei jedem Befehl. Empfänger, Gruppen und Namen von Personen bekommen andere gar nicht zu sehen.
+- Die Entitäten folgen den Rechten von Home Assistant: Auch normale Benutzer können dort die Grenzwerte ändern, Aufgaben in der Aufgabenliste abhaken und die Knöpfe "Gegossen" und "Gedüngt" drücken.
 - Die Zugangsdaten zu OpenPlantbook stehen nur im Eintrag der Integration, dort im Klartext wie bei jeder Integration. Sie erscheinen nie im Panel, in Zuständen oder im Log.
 - Eigene Bilder gibt es nur mit Anmeldung oder über eine signierte Adresse. In Mitteilungen gilt sie 24 Stunden.
 - An OpenPlantbook gehen nur deine Suche und die gewählte Art, keine Messwerte. Beim Laden der Bilder sieht der Dienst die IP-Adresse des Geräts, das sie anzeigt.

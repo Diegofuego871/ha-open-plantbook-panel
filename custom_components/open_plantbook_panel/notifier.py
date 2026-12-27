@@ -22,7 +22,7 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
 from . import phones
-from .calls import FAILED, MISSING, OK, TIMEOUT, async_call
+from .calls import FAILED, MISSING, OK, async_call
 from .const import DOMAIN, METRICS, PANEL_URL_PATH, PICTURE_URL, SIDES
 from .content import compose
 from .log import Log
@@ -42,7 +42,7 @@ BUNDLE_TAG, TEST_TAG = f"{DOMAIN}_bundle", f"{DOMAIN}_test"
 URGENT = tuple(f"{metric}_{side}" for metric in ("temperature", "soil_temperature") for side in SIDES)
 # So lange darf ein Telefon das Bild abholen, etwa weil es gerade ohne Netz war
 PICTURE_VALID = timedelta(hours=24)
-# Telefon sicher nicht erreicht (Dienst fehlt, App nicht verbunden): so oft und in diesem Abstand nochmals
+# Telefon sicher nicht erreicht (Dienst fehlt, App nicht verbunden): so oft und in diesem Abstand nochmals, je Mitteilung
 RETRIES = (timedelta(minutes=5), timedelta(minutes=15), timedelta(hours=1))
 LINES = 10
 
@@ -68,6 +68,19 @@ class Message:
     payload: dict[str, Any]
     # Pflanzen einer neuen Mitteilung; leer beim Entfernen und Nachführen
     keys: list[str] = field(default_factory=list)
+    # Was dieses Telefon damit zum ersten Mal hören soll oder noch schuldig geblieben ist: je Pflanze die Gründe
+    owed: dict[str, set[str]] = field(default_factory=dict)
+    # Der Empfänger bekommt Sammelmeldungen: dann gilt das Ergebnis für alles auf dem Telefon
+    together: bool = False
+
+
+@dataclass(slots=True)
+class Again:
+    """Eine Mitteilung, die ein Telefon sicher nicht bekam. `reasons`: wovon es noch nie gehört hat."""
+
+    tries: int
+    at: datetime
+    reasons: set[str]
 
 
 @dataclass(slots=True)
@@ -106,8 +119,8 @@ class Notifier:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._scheduled = self._busy = False
         self._lock = asyncio.Lock()
-        # Telefone, die sicher nichts bekommen haben: (Versuche, nächster Versuch)
-        self._again: dict[str, tuple[int, datetime]] = {}
+        # Je Telefon und Pflanze, was sicher nicht ankam. Die Kennung der Mitteilung hängt an der Pflanze (tag)
+        self._again: dict[str, dict[str, Again]] = {}
 
     @callback
     def async_start(self) -> None:
@@ -210,21 +223,12 @@ class Notifier:
     @callback
     def _note(self, plan: Plan, results: list[tuple[Message, str]]) -> None:
         now, reached, missed = dt_util.utcnow(), {}, {}
-        # Ohne Antwort kam sie vielleicht doch an: dieses Telefon ist dann nie nochmals dran, auch nicht für eine andere Mitteilung derselben Runde
-        silent = {message.target for message, result in results if message.keys and result == TIMEOUT}
         for message, result in results:
             if not message.keys:
                 continue
             for key in message.keys:
                 (reached if result == OK else missed).setdefault(key, []).append(phones.name_of(self.hass, message.target))
-            if result == OK or message.target in silent:
-                self._again.pop(message.target, None)
-            elif result in (FAILED, MISSING) and message.target.startswith(phones.PHONE):
-                tries, _ = self._again.get(message.target, (0, now))
-                if tries < len(RETRIES):
-                    self._again[message.target] = (tries + 1, now + RETRIES[tries])
-                else:
-                    del self._again[message.target]
+            self._remember(message, result, now)
         for key, reasons in plan.retried.items():
             if key in reached and key not in plan.told and key in self.settings.plants:
                 self.log.async_add(key, "sent", reasons=reasons, targets=list(dict.fromkeys(reached[key])))
@@ -233,6 +237,23 @@ class Notifier:
                 good = list(dict.fromkeys(reached.get(key, [])))
                 bad = [name for name in dict.fromkeys(missed.get(key, [])) if name not in good]
                 self.log.async_add(key, "sent", reasons=reasons, targets=good, **({"again": True} if again else {}), **({"missed": bad} if bad else {}), **({"failed": True} if not good else {}))
+
+    @callback
+    def _remember(self, message: Message, result: str, now: datetime) -> None:
+        """
+        Nochmals dran ist nur, was sicher nicht ankam. Ohne Antwort kam es vielleicht doch an: das kommt nie nochmals.
+        Ohne Sammelmeldung zählt jede Mitteilung für sich: weder verdrängt eine gelungene die Wiederholung einer anderen, noch kommt sie mit ihr nochmals.
+        """
+        if not message.target.startswith(phones.PHONE):
+            return
+        waiting = self._again.setdefault(message.target, {})
+        before = {key: item for key, item in waiting.items() if message.together or key in message.keys}
+        for key in before:
+            del waiting[key]
+        tries = max((item.tries for item in before.values()), default=0)
+        if result in (FAILED, MISSING) and tries < len(RETRIES):
+            owed = {**{key: item.reasons for key, item in before.items()}, **message.owed}
+            waiting |= {key: Again(tries + 1, now + RETRIES[tries], reasons) for key, reasons in owed.items()}
 
     # ----- Entscheiden -----
 
@@ -250,13 +271,14 @@ class Notifier:
         quiet = {item for item in everyone if is_quiet(now, times[item])}
         until = {key: at for key in found if (at := parse(self.states.of(key)["snoozed"]))}
         asleep = {item: {key for key, at in until.items() if now < after_quiet(at, times[item])} for item in everyone}
-        due: dict[str, list[str]] = {}
+        # Je Empfänger und Pflanze die Gründe, die jetzt fällig sind
+        due: dict[str, dict[str, set[str]]] = {}
         for key, reasons in found.items():
             state, known, names, again = self.states.of(key), [reason for reason in reasons if not reason.frozen], set(), []
             for item in targets[key]:
                 if item in quiet or key in asleep[item] or not (ready := self._ready(known, item, times[item], now, until.get(key))):
                     continue
-                due.setdefault(item, []).append(key)
+                due.setdefault(item, {})[key] = set(ready)
                 # Der Abstand zählt ab der vorgesehenen Uhrzeit: einige Sekunden später gesendet, verschöbe sich die nächste sonst um einen halben Tag
                 told = max(ready.values())
                 told = (told if now - told < timedelta(hours=1) else now).isoformat()
@@ -274,9 +296,12 @@ class Notifier:
                 self.states.async_save()
         for item in everyone:
             still = {key: any(_mine(reason.item, item)["told"] for reason in reasons) for key, reasons in found.items()}
-            self._for_target(plan, item, due.get(item, []), still, found, asleep[item], item in quiet, times[item]["bundle"], now)
+            if not times[item]["bundle"] and item in self._again:
+                # Erledigt, Pflanze gelöscht oder kein Empfänger mehr: was früher schon ankam, steht noch auf dem Telefon und kommt nicht nochmals
+                self._again[item] = {key: owed for key, owed in self._again[item].items() if item in targets.get(key, ()) and self._told(found[key], item) & owed.reasons}
+            self._for_target(plan, item, due.get(item, {}), still, found, asleep[item], item in quiet, times[item]["bundle"], now)
         # Wo nichts mehr steht, gibt es auch nichts zu wiederholen
-        self._again = {item: again for item, again in self._again.items() if item in self.shown}
+        self._again = {item: again for item, again in self._again.items() if again and item in self.shown}
         return plan
 
     @staticmethod
@@ -293,6 +318,11 @@ class Notifier:
         return found
 
     @staticmethod
+    def _told(reasons: list[Reason], item: str) -> set[str]:
+        """Was diesem Empfänger gemeldet wurde und noch offen ist, auch wenn der Sensor inzwischen ausgefallen ist."""
+        return {reason.id for reason in reasons if _mine(reason.item, item)["told"]}
+
+    @staticmethod
     def _fresh(reasons: list[Reason], item: str) -> list[Reason]:
         """Worüber die Mitteilung spricht: alles diesem Empfänger Gemeldete ausser dem, was ein ausgefallener Sensor offen lässt."""
         return [reason for reason in reasons if not reason.frozen and _mine(reason.item, item)["told"]]
@@ -305,30 +335,42 @@ class Notifier:
         reason.item = {**reason.item, "told": told, "count": max(one["count"] for one in by.values()), "by": by}
         state[kind] = {**state[kind], name: reason.item}
 
-    def _for_target(self, plan: Plan, item: str, due: list[str], still: dict[str, bool], found: dict[str, list[Reason]], snoozed: set[str], quiet: bool, together: bool, now: datetime) -> None:
+    def _for_target(self, plan: Plan, item: str, new: dict[str, set[str]], still: dict[str, bool], found: dict[str, list[Reason]], snoozed: set[str], quiet: bool, together: bool, now: datetime) -> None:
         old = self.shown.get(item) or {"bundle": [], "single": []}
-        retry = (again := self._again.get(item)) is not None and again[1] <= now and not quiet
+        waiting = self._again.get(item, {})
+        # Ohne Sammelmeldung nur, was selbst scheiterte. Ist sein Sensor inzwischen ausgefallen, wartet es: weder vorbei noch bestätigt
+        retry = [] if quiet else [
+            key for key, owed in waiting.items()
+            if owed.at <= now and (together or (key not in new and key not in snoozed and any(reason.id in owed.reasons for reason in self._fresh(found[key], item))))
+        ]
         gone = {key for key in (*old["bundle"], *old["single"]) if not still.get(key)}
-        if not due and not gone and not retry:
+        if not new and not gone and not retry:
             return
+        due = list(new)
         single = [key for key in old["single"] if key not in gone]
         bundle = [key for key in old["bundle"] if key not in gone]
-        if retry and not due:
-            due = [key for key in dict.fromkeys([*bundle, *single]) if key not in snoozed]
-            plan.retried |= {key: [self._log_name(reason) for reason in self._fresh(found[key], item)] for key in due}
+        if retry and not (together and due):
+            retry = [key for key in dict.fromkeys([*bundle, *single]) if key not in snoozed] if together else retry
+            plan.retried |= {key: [self._log_name(reason) for reason in self._fresh(found[key], item)] for key in retry}
+            due += retry
         clear = [tag(key) for key in old["single"] if key in gone]
         if due:
+            owed = {key: new.get(key, set()) | (waiting[key].reasons if key in waiting else set()) for key in due if key in new or key in waiting}
             # Mit Sammelmeldung steht höchstens eine Mitteilung auf dem Telefon: was noch offen ist, kommt mit hinein
             whole = [*due, *(key for key in (*bundle, *single) if key not in due and key not in snoozed)]
             if together and len(whole) > 1:
                 clear += [tag(key) for key in single if key in whole]
                 single, bundle = [key for key in single if key not in whole], whole
-                loud = [Message(item, self.bundle_payload(item, whole), due)]
+                loud = [Message(item, self.bundle_payload(item, whole), due, owed, together)]
             else:
                 if bundle:
                     clear.append(BUNDLE_TAG)
                 single, bundle = list(dict.fromkeys([*single, *due])), []
-                loud = [Message(item, self.payload(key, self._fresh(found[key], item), item), [key]) for key in due]
+                loud = [Message(item, self.payload(key, self._fresh(found[key], item), item), [key], {key: owed[key]} if key in owed else {}, together) for key in due]
+                if not together:
+                    # Eine neue Mitteilung zur selben Pflanze ersetzt die gescheiterte: ihre Versuche beginnen von vorn
+                    for key in new:
+                        waiting.pop(key, None)
             plan.messages += [*(Message(item, _clear(name)) for name in clear), *loud]
         else:
             plan.messages += [Message(item, _clear(name)) for name in clear]

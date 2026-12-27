@@ -13,7 +13,8 @@ Eine Installation statt drei. Sie ersetzt Plant Monitor (mit Flower Card) und di
 |---|---|---|
 | Varianten im Mockup | überall A, "Sensoren und Grenzwerte" B (getrennt) | Nutzer |
 | Lichtsumme (DLI), VPD, Vorhersage, Upload | nicht in 1.0. DLI, VPD und Vorhersage in 1.1, Upload in 1.2 (Vorhersage seit 0.3.0) | Empfehlung, Nutzer hat nicht widersprochen |
-| "Gegossen" im Panel | jeder Benutzer (Entscheid 2026-12-26), mit Rückfrage, wenn der Sensor in den letzten 12 Stunden kein Giessen erkannt hat. Alles andere nur Administratoren. Der Knopf in der Mitteilung geht für jeden Empfänger, die Knopf-Entität folgt den Rechten von Home Assistant | ebenso |
+| "Gegossen" im Panel | jeder Benutzer (Entscheid 2026-12-26), mit Rückfrage, wenn der Sensor in den letzten 12 Stunden kein Giessen erkannt hat. Alles andere nur Administratoren. Der Knopf in der Mitteilung geht für jeden Empfänger | ebenso |
+| Entitäten zum Bedienen | Grenzwerte (`number`), Aufgabenliste (`todo`) und die Knöpfe "Gegossen" und "Gedüngt" (`button`) folgen den Rechten von Home Assistant: Jeder normale Benutzer kann sie bedienen, auch wenn dasselbe im Panel nur Administratoren können. Keine eigene Sperre (Entscheid 2026-12-27) | Nutzer |
 | Bilder von OpenPlantbook | direkt laden, nicht kopieren. Deren Bildserver sieht dabei die IP-Adresse des Browsers oder Telefons | ebenso |
 | Name "Open Plantbook Panel" | behalten, mit Hinweis "inoffizielles Projekt" | ebenso |
 
@@ -105,6 +106,7 @@ gut ──Grenze verletzt──> wartet ──Dauer um──> gemeldet ──wie
 - **Status und Mitteilung sind zweierlei.** Der Status wechselt sofort mit dem Grenzwert, die Mitteilung kommt erst nach der eingestellten Dauer. Was unter "Was gemeldet wird" aus ist, gilt auch nicht als Problem, wird auf der Karte aber gefärbt.
 - **Hysterese:** Zurück auf "gut" erst, wenn der Wert die Grenze deutlich hinter sich hat: 5 % der Spanne zwischen Minimum und Maximum, bei Bodenfeuchte mindestens 2 Punkte, bei Temperatur mindestens 0.5 °C. Gilt auch, solange erst gewartet wird.
 - **Ausfall:** `unavailable`, `unknown`, kein Zahlenwert, unmöglicher Wert oder 24 Stunden ohne neue Meldung des Geräts. Aussetzer unter 10 Minuten werden überbrückt. Danach friert die Beurteilung ein: kein "gut", kein "zu trocken", keine Erinnerung zu diesem Messwert. Status `no_data`, sofern kein anderer Messwert ein Problem hat. Nach der eingestellten Dauer (ab Werk 12 Stunden) kommt eine eigene Mitteilung. Verglichen wird `last_reported`, nicht `last_changed`: Ein gleichbleibender Wert ist kein Ausfall.
+- **Sensor entfernt:** Ein laufendes Problem endet damit. Im Protokoll steht "vorbei" ohne Wert, die Mitteilung verschwindet, eine neue gibt es dazu nicht.
 - **Akku:** eigene Mitteilung unter dem Grenzwert (ab Werk 15 %), einmal, bis der Akku wieder mindestens 10 Punkte darüber liegt.
 - **Leitfähigkeit** hängt von der Feuchte ab und sinkt in trockener Erde. Sie wird nur beurteilt, wenn die Bodenfeuchte mindestens 10 Punkte über dem Minimum liegt.
 
@@ -126,11 +128,11 @@ Die Prüfung überlebt einen Neustart. Im Protokoll steht: von, auf, und durch w
 
 **Begründung (Annahme, nicht gemessen):** Übliche Topfsensoren melden ganze Prozente und schwanken um 1 bis 3 Punkte. 10 Punkte liegen klar darüber, Giessen hebt den Wert meist um 15 und mehr. 4 Stunden, weil Wasser im Topf langsam zum Sensor sickert und manche Sensoren selten melden. Die zweite Regel fängt vorsichtiges Giessen auf. Schwelle und Anzahl Meldungen sind je Pflanze einstellbar, die Erkennung abschaltbar.
 
-**Fehlerfälle:** Sensor umgesteckt oder Batterie gewechselt sieht aus wie Giessen. Nach einer Lücke beginnt der Vergleich darum neu, und das Ereignis lässt sich im Protokoll rückgängig machen. Regen auf dem Balkon zählt absichtlich als Giessen.
+**Fehlerfälle:** Sensor umgesteckt oder Batterie gewechselt sieht aus wie Giessen. Nach einer Lücke beginnt der Vergleich darum neu, ebenso wenn ein anderer Sensor gewählt wird (eine blosse Umbenennung zählt nicht), und das Ereignis lässt sich im Protokoll rückgängig machen. Regen auf dem Balkon zählt absichtlich als Giessen.
 
-**Danach:** Erinnerung beendet, Mitteilung auf den Telefonen entfernt, Frist im Zeitplan beginnt neu, Eintrag im Protokoll. Meldet jemand "Gegossen" und der Sensor bleibt 12 Stunden zu trocken, beginnt das Problem von vorn.
+**Danach:** Erinnerung beendet, Mitteilung auf den Telefonen entfernt, Frist im Zeitplan beginnt neu, Eintrag im Protokoll. "Gegossen" derselben Pflanze innert einer Minute zählt einmal, egal ob im Panel, über die Knopf-Entität, die Aufgabenliste oder eine Mitteilung: Der erste Eintrag gilt, und niemand bekommt einen Fehler. Sonst könnte ein einziger Benutzer das Protokoll verdrängen. Nachgetragenes zählt immer, und nach dem Zurücknehmen geht es sofort wieder. Meldet jemand "Gegossen" und der Sensor bleibt 12 Stunden zu trocken, beginnt das Problem von vorn.
 
-**Nachträglich:** `past.py` spielt die gespeicherten Messwerte durch dieselbe Prüfung, 30 Tage einzeln, davor bis ein Jahr als Stundenmittel. Eingetragen wird erst nach Bestätigung, mit dem Beginn des Anstiegs als Zeitpunkt. Was im Protokoll innert 12 Stunden schon steht, kommt nicht nochmals. Ein älterer Eintrag ändert "Zuletzt" und Zeitplan nicht.
+**Nachträglich:** `past.py` spielt die gespeicherten Messwerte durch dieselbe Prüfung, 30 Tage einzeln, davor bis ein Jahr als Stundenmittel. Eingetragen wird erst nach Bestätigung, mit dem Beginn des Anstiegs als Zeitpunkt. Was im Protokoll innert 12 Stunden schon steht, kommt nicht nochmals. Ein älterer Eintrag ändert "Zuletzt" und Zeitplan nicht. Das gilt für jede Aufgabe: Eine noch nie erledigte beginnt mit dem Tag des Anlegens und lässt sich davor nachtragen. Ob sie schon erledigt wurde, sagt das Protokoll; reicht es nicht mehr so weit zurück, gilt sie als erledigt.
 
 ### Tage bis zum Giessen
 
@@ -160,7 +162,7 @@ Grenzen: Vier gemessene Töpfe sind wenig, und langsame Töpfe im Winter sind nu
 ### Erinnerungen
 
 1. **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens 3 Mal.
-2. **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden, eigene. Alle N Tage ab der letzten Erledigung, auch ohne Sensor.
+2. **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden, eigene. Alle N Tage ab der letzten Erledigung, auch ohne Sensor. Ist eine gemeldete Aufgabe nicht mehr fällig, weil jemand den Abstand verlängert oder nachträgt, beginnen Zeitpunkt und Anzahl der Meldungen neu.
 
 "Später erinnern" gilt für die ganze Pflanze und verschiebt um 3 Stunden (einstellbar).
 
@@ -172,7 +174,7 @@ Grenzen: Vier gemessene Töpfe sind wenig, und langsame Töpfe im Winter sind nu
 4. Ab zwei Pflanzen je Empfänger eine Sammelmeldung mit "Alle erledigt" und "Später erinnern". Wird eine Pflanze erledigt, wird die Sammelmeldung nachgeführt. Abschaltbar.
 5. Ein Knopf wirkt nur, wenn die Meldung laut Stand auf einem Telefon dieses Benutzers steht. Er gilt für das, wovon die Meldung sprach; was seither dazukam, bleibt offen.
 6. **Je Empfänger:** Zeitpunkt und Anzahl werden je Empfänger geführt, sonst gälte jemand mit späteren Zeiten schon als benachrichtigt. Ein neuer Empfänger übernimmt den Stand der anderen. "Gegossen" und "Später erinnern" gelten für alle; wer dann noch Ruhezeit hat, bekommt danach, was offen ist.
-7. **Nichts doppelt:** Zuerst wird gespeichert, dann gesendet. Bricht Home Assistant dazwischen ab, fällt diese eine Mitteilung aus, die nächste Erinnerung kommt trotzdem. Wiederholt wird nur bei einem eindeutigen Fehler, nicht bei Zeitüberschreitung. Grenze: Schlägt das Schreiben auf die Platte fehl, meldet Home Assistant das nur im Log.
+7. **Nichts doppelt:** Zuerst wird gespeichert, dann gesendet. Bricht Home Assistant dazwischen ab, fällt diese eine Mitteilung aus, die nächste Erinnerung kommt trotzdem. Wiederholt wird nur bei einem eindeutigen Fehler, nach 5 Minuten, 15 Minuten und einer Stunde, nicht bei Zeitüberschreitung. Ohne Sammelmeldung gilt das je Telefon und Mitteilung: Nochmals kommt nur, was selbst scheiterte und noch zutrifft. Die Sammelmeldung kommt als Ganzes wieder. Grenze: Schlägt das Schreiben auf die Platte fehl, meldet Home Assistant das nur im Log.
 8. Nach dem Start gilt bis 10 Minuten lang der letzte bekannte Stand. Ein Sensor, der schon vorher ausgefallen war, zählt erst wieder, wenn sich sein Wert ändert oder er sich später erneut meldet: Viele Integrationen stellen beim Start nur den alten Wert wieder her.
 
 ### Empfänger
@@ -228,6 +230,7 @@ Hochladen, am Telefon aufnehmen oder Adresse angeben. Das Gerät verkleinert das
 |---|---|
 | Panel | jeder Benutzer. Ohne Administratorrechte nur Übersicht, Detail, Protokoll und der Knopf "Gegossen" |
 | WebSocket-Befehle | nur Administratoren, je Befehl getestet. Ausnahmen: `subscribe` und `log`, ohne Empfänger, Gruppen und Personen, und `done` nur für "Gegossen", ohne Nachtragen. Wen Home Assistant selbst nur lesen lässt, darf auch das nicht |
+| Entitäten | nach den Rechten von Home Assistant. Normale Benutzer können Grenzwerte ändern, Aufgaben abhaken, "Gegossen" und "Gedüngt" drücken. Wen Home Assistant nur lesen lässt, kann es nicht |
 | Dateien des Panels | ohne Anmeldung, weil der Browser Module ohne Token lädt. Feste Namensliste, nur `*.js`, keine Daten |
 | Eigene Bilder | Hochladen nur Administratoren, laden mit Anmeldung oder signierter Adresse |
 | Bildadresse von Hand | nur `https`, `/local/` und Mediathek. Home Assistant ruft sie nicht selbst ab |

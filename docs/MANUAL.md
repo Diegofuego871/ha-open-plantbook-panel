@@ -88,6 +88,8 @@ Next to it are overview, log and care. Only the cog opens the settings.
 
 The button is there for every user. If the sensor has not noticed any watering within the last 12 hours, it asks first. A notification cannot ask, there the tap counts at once.
 
+"Watered" several times within one minute counts once, even when pressed in different places. After undoing it in the log, it works again at once.
+
 ## Dashboard card
 
 Edit the dashboard, "Add card", search for the name of the plant or "Open Plantbook". The card uses the display from the panel or has its own.
@@ -109,12 +111,13 @@ So that a single wrong value does not count:
 - If one falls back, the check starts again.
 - Pulling the sensor out and putting it back does not count: the moisture had been that high shortly before.
 - If the sensor stops reporting after the rise, the value counts only after two hours.
+- When you choose another sensor, the comparison starts anew.
 
 Then the reminder ends, the message disappears from the phones, the schedule starts anew, and the log shows it as detected with the values before and after. If it was wrong, undo it in the log. Threshold and number of readings are set per plant under "Sensors"; the detection can also be switched off.
 
 ### Search past watering
 
-In the statistics of a plant under "Watering", the button "Search past watering" applies the same check to the stored readings, up to one year back. You see every find with its time and values, switch off what is wrong and add the rest. Next to it you can add a single watering by hand. Both are for administrators only.
+In the statistics of a plant under "Watering", the button "Search past watering" applies the same check to the stored readings, up to one year back. You see every find with its time and values, switch off what is wrong and add the rest. Next to it you can add a single watering by hand. Both are for administrators only. A date before the last time only appears in the log and changes neither "last" nor the schedule; the same goes for repotting, pruning and your own tasks.
 
 - Home Assistant keeps single readings for ten days by default, before that only an hourly mean. Older watering is therefore detected less reliably.
 - If the sensor was in another pot before, those finds do not belong to this plant.
@@ -157,6 +160,7 @@ Under "Notifications" each plant has one switch per reading, plus switches for a
 - An own switch only affects this reading. All others keep following the default.
 - A value that wavers around the limit does not notify each time.
 - **Battery weak** and **sensor lost** come once each. A lost sensor never counts as "all good" nor as "too dry".
+- When you remove a sensor, its problem ends without a notification. The log says "over", without a value.
 
 ### Times per person
 
@@ -189,7 +193,7 @@ For the picture the phone needs an address of Home Assistant that is reachable f
 ## Reminders
 
 - **While the problem lasts:** every 24 hours by default, three times at most.
-- **By schedule:** water, fertilize, repot, prune or your own tasks, every 1 to 1095 days from the last time. This works without a sensor.
+- **By schedule:** water, fertilize, repot, prune or your own tasks, every 1 to 1095 days from the last time. This works without a sensor. If you extend the interval of a task that is due, it notifies you anew on the new date.
 
 ## Translating care tips
 
@@ -209,11 +213,11 @@ Each plant is a device. The IDs are the same in every language.
 | `sensor.plant_<name>_status` | `ok`, `problem`, `no_data` |
 | `sensor.plant_<name>_reason` | most important reason, e.g. `moisture_low`; all of them as an attribute |
 | `binary_sensor.plant_<name>_problem`, `_care_due` | for simple automations |
-| `number.plant_<name>_<reading>_min`, `_max` | limits, adjustable |
+| `number.plant_<name>_<reading>_min`, `_max` | limits, adjustable, also for normal users |
 | `sensor.plant_<name>_last_watered`, `_last_fertilized`, `_next_care` | times |
 | `button.plant_<name>_watered`, `_fertilized` | confirm |
 | `sensor.plant_<name>_card` | data of the dashboard card |
-| `todo.plant_care` | what needs doing now, for all plants. Ticking off means done |
+| `todo.plant_care` | what needs doing now, for all plants. Ticking off means done, also for normal users |
 
 There are also counters for the whole house: plants with a problem, without readings and with care due.
 
@@ -224,6 +228,7 @@ Both integrations run side by side; this one changes nothing on other entities. 
 ## Limits
 
 - **Delivery:** the integration learns whether a notification was handed over, not whether it arrived. Home Assistant only logs an error of the push service.
+- **Phone not reachable:** if the handover clearly fails, the integration tries again after 5 minutes, 15 minutes and one hour. Without the combined message, only what failed itself comes again. If the phone does not answer at all, the notification may have arrived, and it is not repeated.
 - **iPhone:** according to the app's documentation, messages can only be removed if the app was used recently.
 - **Crash while sending:** saved first, then sent. In doubt a notification is dropped rather than sent twice. The next reminder still comes.
 - **Conductivity** is only judged when the soil is moist enough. In dry soil the sensors read too low.
@@ -234,8 +239,8 @@ Both integrations run side by side; this one changes nothing on other entities. 
 
 ## Security
 
-- All users may look and enter "Watered"; everything else is for administrators only. The server checks this for every command. Others never receive recipients, groups or names of persons.
-- "Watered" and "Fertilized" are buttons of Home Assistant: they work for everyone who may operate the entity.
+- In the panel all users may look and enter "Watered"; everything else is for administrators only. The server checks this for every command. Others never receive recipients, groups or names of persons.
+- The entities follow the permissions of Home Assistant: normal users can also change the limits there, tick off tasks in the to-do list and press the buttons "Watered" and "Fertilized".
 - The OpenPlantbook credentials are only stored in the entry of the integration, in plain text like for any integration. They never appear in the panel, in states or in the log.
 - Own pictures require a sign-in or a signed address. In notifications it is valid for 24 hours.
 - OpenPlantbook only receives your search and the chosen species, no readings. When pictures load, the service sees the IP address of the device showing them.
