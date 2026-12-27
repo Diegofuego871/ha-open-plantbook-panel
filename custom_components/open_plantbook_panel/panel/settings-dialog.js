@@ -123,14 +123,22 @@ export async function openAdd(ctx) {
     pane.querySelector('[data-key="name"]')?.focus();
     return false;
   };
-  const finish = (e) => named() && ctx.busy(e.currentTarget, async () => {
-    suggest();
-    await ctx.call("add_plant", { plant: plantOf(p), area_id: p.area_id });
-    dialog.close();
-    toast(root, t("added", { name: p.name.trim() }));
-  });
+  let sending = false;
+  const finish = async (e) => {
+    if (sending || !named()) return;
+    // Den Knopf zu sperren genügt nicht: jeder Schritt zeichnet neue, und was dort noch geändert würde, ginge verloren
+    sending = true;
+    await ctx.busy(e.currentTarget, async () => {
+      suggest();
+      await ctx.call("add_plant", { plant: plantOf(p), area_id: p.area_id });
+      dialog.close();
+      toast(root, t("added", { name: p.name.trim() }));
+    });
+    sending = false;
+  };
   const bar = h("div", { class: "pb-steps", role: "group", "aria-label": t("steps") });
   function go(step) {
+    if (sending) return;
     at = step;
     bar.replaceChildren(...steps.map(([name], i) => h("button", { type: "button", class: i < at ? "pb-past" : undefined, "aria-current": i === at ? "step" : undefined, onclick: () => (i <= at || named()) && go(i) }, t(name))));
     const [, make, side] = steps[at];

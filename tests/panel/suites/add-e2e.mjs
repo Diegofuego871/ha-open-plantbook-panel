@@ -49,6 +49,25 @@ for (const mobile of devices) {
   const second = (await calls(page, "add_plant"))[1];
   check("Ohne Sensor: Giessen alle 7 Tage vorgeschlagen", second.plant.tasks.length === 1 && second.plant.tasks[0].kind === "water" && second.plant.tasks[0].every === 7);
 
+  // Während des Anlegens weitergetippt: Jeder Schritt zeichnet neue, freie Knöpfe
+  await frame.locator('[data-key="add"]').click();
+  await dialog.locator('[data-key="name"]').fill("Eilig");
+  await next();
+  const hurry = () => dialog.evaluate((el) => ["now", "next", "next", "finish"].forEach((key) => el.querySelector(`[data-key="${key}"]`)?.click()));
+  const sent = async () => (await calls(page, "add_plant")).filter((c) => c.plant.name === "Eilig").length;
+  await page.evaluate(() => { window.__server.slow = 400; window.__server.fail.add_plant = "unknown_plant"; });
+  await hurry();
+  await frame.locator(".pb-toast.pb-error").waitFor();
+  check("Schnelles Tippen legt nur eine Pflanze an", (await sent()) === 1, String(await sent()));
+  await page.evaluate(() => { window.__server.fail = {}; });
+  await dialog.locator(".pb-steps button").first().click();
+  check("Nach einem Fehler geht es weiter", await dialog.locator('[data-key="name"]').isVisible());
+  await next();
+  await hurry();
+  await dialog.waitFor({ state: "detached" });
+  await page.evaluate(() => { window.__server.slow = 0; });
+  check("Und danach entsteht genau eine", (await sent()) === 2 && (await frame.locator(".pb-tile", { hasText: "Eilig" }).count()) === 1);
+
   await frame.locator('[data-key="add"]').click();
   await dialog.locator('[data-key="name"]').fill("Halb");
   await page.keyboard.press("Escape");
