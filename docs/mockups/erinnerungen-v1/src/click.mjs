@@ -1,0 +1,40 @@
+// Klickt das Mockup durch: node src/click.mjs
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const browser = await chromium.launch();
+let bad = 0;
+const ok = (name, value) => { if (!value) bad += 1; console.log(value ? "ok  " : "FEHLER", name); };
+for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+  const page = await browser.newPage({ viewport });
+  page.setDefaultTimeout(4000);
+  page.on("pageerror", (e) => ok(e.message, false));
+  await page.goto(`file://${fileURLToPath(new URL("../mockup.html", import.meta.url))}`);
+  const click = (sel) => page.locator(sel).last().click();
+  const text = (sel) => page.locator(sel).last().innerText();
+  const close = () => page.locator("dialog").last().locator("header button").last().click();
+  await click('[data-view="a"]');
+  await click('[data-key="on:water"]');
+  await page.getByRole("radio", { name: "Alle 10 Tage" }).click();
+  ok("A: Einschalten und Abstand wählen", /Alle 10 Tage/.test(await text('[data-task="water"] .open')));
+  await click('[data-key="plants"]');
+  await click('[data-plant="farn"]');
+  await click('[data-key="take"]');
+  ok("A: gilt für zwei Pflanzen", /Monstera und Farn/.test(await text('[data-task="water"] .edit')));
+  await click('[data-key="own"]');
+  ok("A: eigene Aufgabe", /Drehen/.test(await text('[data-task="own"]')));
+  await close();
+  await click('[data-view="b"]');
+  await click('[data-key="new"]');
+  await click('[data-kind="water"]');
+  await click('[data-key="all"]');
+  ok("B: der Satz stimmt", /Jede Woche giessen: 6 Pflanzen\. Das erste Mal heute/.test(await text(".sum")));
+  await click('[data-key="add"]');
+  ok("B: steht in der Liste", await page.locator(".plan").count() === 3);
+  await close();
+  await click('[data-view="c"]');
+  ok("C: das Nächste zuoberst", /Giessen/.test(await page.locator(".plan").first().innerText()));
+  await page.close();
+}
+await browser.close();
+process.exit(bad ? 1 : 0);
