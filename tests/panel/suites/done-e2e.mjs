@@ -12,7 +12,7 @@ for (const mobile of devices) {
   const count = async (name) => (await calls(page, name)).length;
   const toast = () => frame.locator(".pb-toast").textContent();
   // Ein Doppeltipp darf nicht gleich wieder zurücknehmen: so lange nimmt der verwandelte Knopf nichts an
-  const settle = () => page.waitForTimeout(750);
+  const settle = (where = page) => where.waitForTimeout(750);
 
   check("Vorher", (await words(monstera)).join() === "Gegossen" && (await words(ivy)).join() === "Gegossen");
   // Am Ort des Knopfs steht sofort der andere: der zweite Tipp trifft ihn
@@ -81,24 +81,26 @@ for (const mobile of devices) {
   check("Keine Fehler", !errors.length, errors.join("; "));
   await ctx.close();
 
-  // Wer nichts zurücknehmen darf, wird weiterhin vorher gefragt
+  // Jeder darf "Gegossen" zurücknehmen, auch das von anderen, sonst nichts (Entscheid des Nutzers)
   const reader = await open(browser, { mobile, admin: 0 });
   const plant = reader.frame.locator(".pb-tile", { hasText: "Monstera" });
-  const ask = reader.frame.getByRole("dialog");
-  await plant.locator(".pb-do").click();
-  check("Ohne Rechte: Rückfrage nennt Pflanze und Messwert", /Monstera <b>EG<\/b>.*kein Giessen erkannt.*14/s.test(await ask.textContent()));
-  await ask.getByRole("button", { name: "Abbrechen" }).click();
-  await ask.waitFor({ state: "detached" });
-  await reader.page.waitForTimeout(100);
-  check("Abgebrochen: nichts eingetragen", (await calls(reader.page, "done")).length === 0);
-  await reader.frame.locator(".pb-tile", { hasText: "Efeutute" }).locator(".pb-do").click();
-  check("Rückfrage auch ohne Sensor", /beginnt neu/.test(await ask.textContent()));
-  await ask.getByRole("button", { name: "Ja, gegossen" }).click();
-  await reader.page.waitForFunction(() => window.__server.calls.filter((c) => c.type.endsWith("/done")).length === 1);
-  await reader.page.evaluate(() => { window.__server.soaked = { [window.ID.monstera]: new Date(Date.now() - 3600000).toISOString() }; window.__server.publish(); });
-  await plant.locator(".pb-do").click();
-  await reader.page.waitForFunction(() => window.__server.calls.filter((c) => c.type.endsWith("/done")).length === 2);
-  check("Erkanntes Giessen: ohne Rückfrage, und nie ein Rückgängig", (await ask.count()) === 0 && (await reader.frame.locator('[data-key="undo"]').count()) === 0);
+  await mark(plant).click();
+  await undo(plant).waitFor();
+  check("Ohne Rechte: ohne Rückfrage eingetragen", (await reader.frame.getByRole("dialog").count()) === 0 && (await calls(reader.page, "done")).length === 1);
+  await settle(reader.page);
+  await undo(plant).click();
+  await mark(plant).waitFor();
+  check("Ohne Rechte: zurückgenommen", (await calls(reader.page, "undo")).length === 1 && /vor 9 Tagen/.test(await plant.textContent()));
+  await plant.locator(".pb-open").click();
+  const window2 = reader.frame.getByRole("dialog");
+  await window2.getByRole("tab", { name: "Protokoll" }).click();
+  await window2.locator(".pb-ev").first().waitFor();
+  const back = window2.getByRole("button", { name: "Zurücknehmen" });
+  check("Ohne Rechte: im Protokoll nur beim letzten Giessen", (await back.count()) === 1 && (await window2.locator('.pb-ev[data-kind="watered"]').getByRole("button", { name: "Zurücknehmen" }).count()) === 1, String(await back.count()));
+  await back.click();
+  await reader.frame.getByRole("dialog").last().getByRole("button", { name: "Zurücknehmen" }).click();
+  await reader.page.waitForFunction(() => window.__server.calls.filter((c) => c.type.endsWith("/undo")).length === 2);
+  check("Ohne Rechte: fremdes Giessen im Protokoll zurückgenommen", true);
   check("Keine Fehler ohne Rechte", !reader.errors.length, reader.errors.join("; "));
   await reader.ctx.close();
 }

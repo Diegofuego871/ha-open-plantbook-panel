@@ -9,7 +9,8 @@
 - Reminders on a schedule can apply to several plants. "New reminder" asks step by step: what, how often, starting when, which plants. The whole sentence is shown at the top. "Done" still counts per plant.
 - You can choose the first and the next time, as a day in the calendar or with one tap.
 - Winter break: no reminder from November to February, then from 1 March.
-- "Undo": after tapping "Watered" or any other button that marks something as done, the same button turns into "Undo", until the page is reloaded, 12 hours at most. Administrators are no longer asked first. Users who may not undo still are.
+- "Undo": after tapping "Watered" or any other button that marks something as done, the same button turns into "Undo", until the page is reloaded, 12 hours at most. It replaces the question that used to come first.
+- Every user can undo "Watered", also in the log and also when someone else entered it. Until now only administrators could.
 
 ### Changed
 

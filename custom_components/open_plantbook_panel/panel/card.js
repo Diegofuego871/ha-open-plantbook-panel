@@ -1,13 +1,13 @@
 // Dashboard-Karte: eine Pflanze genau so, wie sie im Panel steht, oder mit eigener Anzeige. Home Assistant lädt dieses Modul in seiner eigenen
-// Oberfläche, für jeden Benutzer. Sie liest den Sensor "Karte" der Pflanze und drückt die Knöpfe "Gegossen" und "Gedüngt": beides folgt den
-// Rechten von Home Assistant. Bei Administratoren trägt sie es über den Befehl des Panels ein: Nur dessen Antwort nennt den Eintrag, den "Rückgängig"
-// braucht. Weitere Befehle ruft erst das Fenster, das sich beim Antippen öffnet (window.js).
+// Oberfläche, für jeden Benutzer. Sie liest den Sensor "Karte" der Pflanze. "Gegossen" trägt sie über den Befehl des Panels
+// ein: Nur dessen Antwort nennt den Eintrag, den "Rückgängig" braucht. "Gedüngt" gibt es dort nur für Administratoren, alle anderen drücken dafür die
+// Knopf-Entität. Beides folgt den Rechten von Home Assistant. Weitere Befehle ruft erst das Fenster, das sich beim Antippen öffnet (window.js).
 const V = new URL(import.meta.url).search;
 const { translate } = await import(`./strings.js${V}`);
 
 // Home Assistant lädt dieses Modul auf jeder Seite: den Rest erst, wenn eine Karte zu sehen ist
 let parts;
-const load = () => (parts ||= import(`./frame.js${V}`).then(({ startTo }) => startTo("tiles", V)).then(({ styles: { STYLES }, tiles: { createTile, markDone, reallyWatered, watchDone }, context: { panelContext } }) => ({ STYLES, createTile, markDone, reallyWatered, watchDone, panelContext })).catch(() => { parts = null; }));
+const load = () => (parts ||= import(`./frame.js${V}`).then(({ startTo }) => startTo("tiles", V)).then(({ styles: { STYLES }, tiles: { createTile, markDone, watchDone }, context: { panelContext } }) => ({ STYLES, createTile, markDone, watchDone, panelContext })).catch(() => { parts = null; }));
 const say = (hass, key) => translate(hass?.locale?.language || hass?.language || "en", key);
 
 const PLATFORM = "open_plantbook_panel";
@@ -134,8 +134,7 @@ class PlantCard extends HTMLElement {
   async _done(kind, task, el) {
     if (this.preview || el.disabled) return;
     const plant = viewOf(this._hass, this._config.device_id);
-    if (this._hass.user?.is_admin) return void await this._parts.markDone(this._ctx, plant, kind, task, el);
-    if (kind === "water" && !await this._parts.reallyWatered(this._ctx, this.shadowRoot, plant)) return;
+    if (kind === "water" || this._hass.user?.is_admin) return void await this._parts.markDone(this._ctx, plant, kind, task, el);
     el.disabled = true;
     try {
       await this._hass.callService("button", "press", { entity_id: this._button(kind) });

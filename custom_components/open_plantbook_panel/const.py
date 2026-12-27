@@ -72,7 +72,7 @@ PANEL_ICON = "mdi:flower"
 PANEL_STATIC_URL_PATH = f"/{DOMAIN}_files"
 PANEL_URL_PATH = "open-plantbook-panel"
 # Cache-Buster: erhöhen, sobald sich nach einer Veröffentlichung eine Datei unter panel/ ändert
-PANEL_VERSION = "20"
+PANEL_VERSION = "21"
 
 # Giessen gilt ab so vielen Punkten Anstieg, solange der Verlauf nichts Besseres sagt, und nach so vielen Meldungen hintereinander
 DETECT_POINTS, DETECT_CONFIRM = 10, 3

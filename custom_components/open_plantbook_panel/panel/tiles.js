@@ -1,6 +1,6 @@
 // Kachel einer Pflanze: Ring um das Bild (Entscheid "Kachel A"). Gleich im Panel, in der Vorschau und auf der Dashboard-Karte.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, iconButton, confirm, toast }, { DAY, METRICS, TASKS, verdict }, { picture }] = await Promise.all(["ui", "metrics", "pictures"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, iconButton, toast }, { DAY, METRICS, TASKS, verdict }, { picture }] = await Promise.all(["ui", "metrics", "pictures"].map((name) => import(`./${name}.js${V}`)));
 
 export const batteryIcon = (value) => (value === null || value < 20 ? "battery20" : value < 60 ? "battery50" : "battery");
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -81,12 +81,11 @@ export function forgetDone(entryId) {
 }
 
 export async function markDone(ctx, plant, kind, task, el, at) {
-  // Zurücknehmen darf nur ein Administrator. Alle anderen fragt der Knopf darum weiterhin vorher
-  if (kind === "water" && !at && !ctx.data().admin && !await reallyWatered(ctx, ctx.root, plant)) return false;
   let entry;
   const ok = await ctx.busy(el, async () => { entry = await ctx.call("done", { plant_id: plant.id, kind, ...(task && { task_id: task.id }), ...(at && { at }) }); });
   if (!ok) return false;
-  if (entry?.entry_id && !at && ctx.data().admin) {
+  // Wer es eintragen darf, darf es auch zurücknehmen (Entscheid des Nutzers): darum fragt der Knopf vorher niemanden
+  if (entry?.entry_id && !at) {
     made.set(plant.id, { entry: entry.entry_id, at: entry.at, kind, task: task?.id, text: doneText(ctx, kind, task), since: Date.now() });
     tell();
   }
@@ -113,15 +112,6 @@ export const undoButton = (ctx, plant, last, key = "undo") => h("button", {
   // Springt einmal hoch. Zeichnet sich die Kachel dabei neu, geht die Bewegung dort weiter, wo sie war
   style: `animation-delay:${last.since - Date.now()}ms`, onclick: (e) => takeBack(ctx, plant, last, e.currentTarget),
 }, icon("restore", 18), h("span", {}, ctx.t("undo")));
-
-// "Gegossen" fragt zuerst nach, ausser der Sensor hat das Giessen gerade selbst erkannt: ein Fehltipp verschöbe sonst alle Fristen
-export async function reallyWatered(ctx, root, plant) {
-  if (plant.soaked && Date.now() - Date.parse(plant.soaked) < DAY / 2) return true;
-  const { t } = ctx;
-  const value = plant.readings.moisture?.value;
-  const text = value === null || value === undefined ? t("reallyText", { name: plant.name }) : t("reallySensor", { name: plant.name, value: ctx.value("moisture", value) });
-  return confirm(root, t, { title: t("reallyTitle"), text, ok: t("reallyYes"), danger: false });
-}
 
 const onRing = (part) => { const a = part * 2 * Math.PI - Math.PI / 2; return [68 + 62 * Math.cos(a), 68 + 62 * Math.sin(a)]; };
 const arc = (from, to, cls) => (to - from < 0.002 ? "" : `<path class="${cls}" d="M${onRing(from).join(" ")}A62 62 0 ${to - from > 0.5 ? 1 : 0} 1 ${onRing(Math.min(to, from + 0.9999)).join(" ")}"/>`);

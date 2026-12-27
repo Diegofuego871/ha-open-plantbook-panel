@@ -17,7 +17,7 @@ Verbindliche Vorlage für Aussehen, Bedienung, Aufbau, Tests und CI: [ha-vzug-pa
 
 ## Sicherheit (gilt immer)
 
-- Jeder WebSocket-Befehl trägt `require_admin` und steht in `COMMANDS` in `tests/test_security.py`. Ausnahmen: `subscribe` und `log` liest jeder Benutzer, ohne Empfänger, Gruppen und Namen von Personen. `done` nimmt von jedem Benutzer "Gegossen" an, sonst nichts und nichts nachträglich (Entscheid des Nutzers, 2026-12-26). Weitere Ausnahmen nur nach Entscheid des Nutzers.
+- Jeder WebSocket-Befehl trägt `require_admin` und steht in `COMMANDS` in `tests/test_security.py`. Ausnahmen: `subscribe` und `log` liest jeder Benutzer, ohne Empfänger, Gruppen und Namen von Personen. `done` nimmt von jedem Benutzer "Gegossen" an, sonst nichts und nichts nachträglich (Entscheid des Nutzers, 2026-12-26). `undo` nimmt von jedem Benutzer "Gegossen" zurück, auch das von anderen, sonst nichts (Entscheid des Nutzers, 2026-12-27). Weitere Ausnahmen nur nach Entscheid des Nutzers.
 - `client_id` und `secret` stehen nur im Konfigurationseintrag. Nie im Panel, in Zuständen, Fehlertexten, Diagnose oder im Log.
 - Keine Adresse ohne Anmeldung ausser den festen `*.js` des Panels. Eigene Bilder nur mit Anmeldung oder signierter, kurz gültiger Adresse.
 - Bei Knöpfen in Mitteilungen zählt nur `event.context.user_id`, und dieser Benutzer muss Empfänger der Mitteilung sein.

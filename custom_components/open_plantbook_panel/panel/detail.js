@@ -6,7 +6,7 @@ const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, con
 const PAGE = 60;
 const GROUPS = { logCare: ["watered", "fertilized", "done", "added"], logProblems: ["start", "end"], logSent: ["sent"] };
 
-// "Gegossen" darf jeder eintragen, alles andere nur ein Administrator (Entscheid des Nutzers); der Server prüft es selbst
+// "Gegossen" darf jeder eintragen und zurücknehmen, alles andere nur ein Administrator (Entscheid des Nutzers); der Server prüft es selbst
 export const mayDo = (ctx, kind) => ctx.data().admin || (kind === "water" && !!ctx.data().water);
 
 // Ein Eintrag des Protokolls als Satz: [Symbol, Text, Zusatz]
@@ -101,8 +101,8 @@ export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } 
           const [sign, text, more] = sentence(ctx, entry);
           const at = entry.data.earlier || entry.at;
           return h("div", { class: "pb-ev", "data-kind": entry.kind }, icon(sign), h("span", { class: "pb-tx" }, h("span", {}, text), more && h("span", { class: "pb-sub" }, more)), h("time", { datetime: at }, ctx.when(at)),
-            // Zurücknehmen geht nur beim jeweils letzten seiner Art, das weiss der Server
-            admin() && entry.undo && iconButton("restore", t("logUndo"), async (e) => {
+            // Zurücknehmen geht nur beim jeweils letzten seiner Art, das weiss der Server, auch wer es darf
+            entry.undo && iconButton("restore", t("logUndo"), async (e) => {
               const el = e.currentTarget;
               if (await confirm(root, t, { title: t("undoTitle"), text: t("undoText"), ok: t("logUndo") }) && await ctx.busy(el, () => ctx.call("undo", { plant_id: id, entry_id: entry.id }))) { forgetDone(entry.id); await fetch(); }
             }));

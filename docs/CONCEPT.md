@@ -13,7 +13,7 @@ Eine Installation statt drei. Sie ersetzt Plant Monitor (mit Flower Card) und di
 |---|---|---|
 | Varianten im Mockup | überall A, "Sensoren und Grenzwerte" B (getrennt), seit 0.9.0 je ein Unterreiter | Nutzer |
 | Lichtsumme (DLI), VPD, Vorhersage, Upload | nicht in 1.0. DLI, VPD und Vorhersage in 1.1, Upload in 1.2 (Vorhersage seit 0.3.0) | Empfehlung, Nutzer hat nicht widersprochen |
-| "Gegossen" im Panel | jeder Benutzer (Entscheid 2026-12-26). Alles andere nur Administratoren. Bei ihnen wird der Knopf danach zu "Rückgängig" statt vorher zu fragen (Wunsch des Nutzers, 2026-12-27). Alle anderen dürfen nicht zurücknehmen und bekommen die Rückfrage, ausser der Sensor hat in den letzten 12 Stunden ein Giessen erkannt. Der Knopf in der Mitteilung geht für jeden Empfänger | ebenso |
+| "Gegossen" im Panel | jeder Benutzer (Entscheid 2026-12-26). Alles andere nur Administratoren. Der Knopf wird danach zu "Rückgängig" statt vorher zu fragen. Zurücknehmen darf "Gegossen" ebenfalls jeder Benutzer, auch das von anderen und im Protokoll (Entscheid 2026-12-27). Der Knopf in der Mitteilung geht für jeden Empfänger | ebenso |
 | Entitäten zum Bedienen | Grenzwerte (`number`), Aufgabenliste (`todo`) und die Knöpfe "Gegossen" und "Gedüngt" (`button`) folgen den Rechten von Home Assistant: Jeder normale Benutzer kann sie bedienen, auch wenn dasselbe im Panel nur Administratoren können. Keine eigene Sperre (Entscheid 2026-12-27) | Nutzer |
 | Bilder von OpenPlantbook | direkt laden, nicht kopieren. Deren Bildserver sieht dabei die IP-Adresse des Browsers oder Telefons | ebenso |
 | Name "Open Plantbook Panel" | behalten, mit Hinweis "inoffizielles Projekt" | ebenso |
@@ -286,8 +286,8 @@ Hochladen, am Telefon aufnehmen oder Adresse angeben. Das Gerät verkleinert das
 
 | Weg | Schutz |
 |---|---|
-| Panel | jeder Benutzer. Ohne Administratorrechte nur Übersicht, Detail, Protokoll und der Knopf "Gegossen" |
-| WebSocket-Befehle | nur Administratoren, je Befehl getestet. Ausnahmen: `subscribe` und `log`, ohne Empfänger, Gruppen und Personen, und `done` nur für "Gegossen", ohne Nachtragen. Wen Home Assistant selbst nur lesen lässt, darf auch das nicht |
+| Panel | jeder Benutzer. Ohne Administratorrechte nur Übersicht, Detail, Protokoll und "Gegossen", eintragen und zurücknehmen |
+| WebSocket-Befehle | nur Administratoren, je Befehl getestet. Ausnahmen: `subscribe` und `log`, ohne Empfänger, Gruppen und Personen, sowie `done` und `undo` nur für "Gegossen", ohne Nachtragen. Wen Home Assistant selbst nur lesen lässt, darf auch das nicht |
 | Entitäten | nach den Rechten von Home Assistant. Normale Benutzer können Grenzwerte ändern, Aufgaben abhaken, "Gegossen" und "Gedüngt" drücken. Wen Home Assistant nur lesen lässt, kann es nicht |
 | Dateien des Panels | ohne Anmeldung, weil der Browser Module ohne Token lädt. Feste Namensliste, nur `*.js`, keine Daten |
 | Export | nur Administratoren. Ohne Namen, Empfänger, Entity-IDs, Bilder und Zugangsdaten. Die Datei entsteht im Browser, nichts wird gesendet |

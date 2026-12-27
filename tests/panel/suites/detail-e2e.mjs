@@ -265,12 +265,11 @@ for (const mobile of devices) {
   await seen.getByRole("tab", { name: "Übersicht" }).click();
   check("Ohne Rechte: im Fenster nur \"Gegossen\"", (await seen.locator('[data-key^="do:"], [data-key="earlier"], [data-key^="task:"]').count()) === 1 && (await seen.locator('[data-key="gear"]').isHidden()));
   await seen.locator('[data-key="do:water"]').click();
-  await reader.frame.getByRole("dialog").last().getByRole("button", { name: "Ja, gegossen" }).click();
   await seen.getByText("Gegossen heute").or(seen.getByText("Gegossen gerade eben")).first().waitFor();
   check("Ohne Rechte: Giessen eingetragen", (await calls(reader.page, "done")).length === 1);
   await seen.getByRole("tab", { name: "Protokoll" }).click();
   await seen.locator(".pb-ev").first().waitFor();
-  check("Ohne Rechte: Protokoll ohne Namen und ohne Zurücknehmen", !(await seen.textContent()).includes("Kim") && (await seen.getByRole("button", { name: "Zurücknehmen" }).count()) === 0);
+  check("Ohne Rechte: Protokoll ohne Namen, Zurücknehmen nur beim letzten Giessen", !(await seen.textContent()).includes("Kim") && (await seen.getByRole("button", { name: "Zurücknehmen" }).count()) === 1);
   check("Ohne Rechte: kein ändernder Befehl", (await reader.page.evaluate(() => window.__server.calls.map((c) => c.type).filter((x) => x.startsWith("open_plantbook_panel/") && !x.endsWith("/log")))).join() === "open_plantbook_panel/done");
   await reader.ctx.close();
 

@@ -225,7 +225,6 @@ class Manager:
             "watered": state["watered"],
             "fertilized": state["fertilized"],
             # Wann der Sensor zuletzt ein Giessen erkannt hat: sonst fragt "Gegossen" zuerst nach
-            "soaked": next((item["at"] for item in reversed(self.log.entries(key)) if item["kind"] == "watered" and item["data"].get("how") == "sensor"), None),
         }
 
     @callback

@@ -79,9 +79,11 @@ for (const mobile of devices) {
   const tile = late.page.locator("open-plantbook-card .pb-tile");
   await tile.waitFor();
   await tile.locator(".pb-do").click();
-  await late.page.getByRole("dialog").getByRole("button", { name: "Ja, gegossen" }).click();
-  await late.page.waitForFunction(() => window.__server.calls.length > 0);
-  check("Ohne Rechte: Giessen über die Knopf-Entität, kein Befehl des Panels", (await late.page.evaluate(() => window.__server.calls.map((c) => c.type).join())) === "service");
+  await tile.locator('[data-key="undo"]').waitFor();
+  check("Ohne Rechte: eingetragen, ohne Rückfrage", (await late.page.evaluate(() => window.__server.calls.map((c) => c.type).join())) === "open_plantbook_panel/done");
+  await late.page.waitForTimeout(750);
+  await tile.locator('[data-key="undo"]').click();
+  await tile.locator('[data-key="done"]').waitFor();
   await tile.locator(".pb-open").click();
   await late.page.locator(".pb-stats").waitFor();
   await late.page.getByRole("tab", { name: "Übersicht" }).click();

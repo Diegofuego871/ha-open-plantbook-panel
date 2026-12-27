@@ -1,7 +1,7 @@
 """
 Zusagen zur Anmeldung, vollständig statt am Beispiel (Vorbild: V-ZUG Panel).
 
-- Jeder WebSocket-Befehl verlangt einen Administrator, ausser den zwei lesenden in READING und "Gegossen" in "done"; ein neuer Befehl ohne Eintrag in COMMANDS lässt die Tests scheitern.
+- Jeder WebSocket-Befehl verlangt einen Administrator, ausser den zwei lesenden in READING und "Gegossen" in "done" und "undo"; ein neuer Befehl ohne Eintrag in COMMANDS lässt die Tests scheitern.
 - Ohne Anmeldung erreichbar ist nur der Quelltext des Panels, nie Daten oder Bilder des Nutzers.
 - Was HACS bei früheren Aufnahmen beanstandet hat, kommt hier nie vor: Dateien ohne Anmeldung, Dateizugriffe im Event-Loop, Zugriff auf Interna
   anderer Integrationen, Eingriffe in deren Geräte und Entitäten.
@@ -62,8 +62,10 @@ COMMANDS: dict[str, dict] = {
     "book_species": {"pid": "x", "lang": "de"},
     "translate": {},
 }
-# Kacheln und Protokoll darf jeder Benutzer sehen, rein lesend. "done" prüft selbst, was ein Benutzer ohne Administratorrechte darf (eigener Test)
+# Kacheln und Protokoll darf jeder Benutzer sehen, rein lesend. "done" und "undo" prüfen selbst, was ein Benutzer ohne
+# Administratorrechte darf (eigener Test)
 READING = {"subscribe", "log"}
+WATER = {"done", "undo"}
 
 
 def test_every_command_is_listed(hass: HomeAssistant, garden: Garden) -> None:
@@ -78,7 +80,7 @@ async def test_commands_need_an_admin(hass: HomeAssistant, garden: Garden, hass_
     assert answer["success"] is False and answer["error"]["code"] == "unauthorized"
 
 
-@pytest.mark.parametrize("command", sorted(set(COMMANDS) - READING - {"done"}))
+@pytest.mark.parametrize("command", sorted(set(COMMANDS) - READING - WATER))
 async def test_a_normal_user_is_no_admin(hass: HomeAssistant, garden: Garden, hass_ws_client, command: str) -> None:
     """Nicht nur, wer bloss lesen darf: Eine Prüfung wie bei "done" liesse jeden Mitbewohner durch, und der Test oben bemerkte es nicht."""
     user = await hass.auth.async_create_user("Kind", group_ids=[GROUP_ID_USER])
@@ -107,7 +109,7 @@ async def test_other_users_only_read_what_the_tile_shows(hass: HomeAssistant, ga
     for data in (first, later):
         assert set(data) == {"plants", "areas", "version", "admin", "water"} and data["admin"] is False and data["water"] is False
         (tile,) = data["plants"]
-        assert set(tile) == {"id", "name", "area_id", "area", "species", "picture", "show", "readings", "battery", "weak", "status", "problems", "lost", "tasks", "watered", "fertilized", "soaked", "dry"}
+        assert set(tile) == {"id", "name", "area_id", "area", "species", "picture", "show", "readings", "battery", "weak", "status", "problems", "lost", "tasks", "watered", "fertilized", "dry"}
         assert not [secret for secret in ("anna", "Geheime", group["id"]) if secret in json.dumps(data)]
     await client.send_json_auto_id({"type": f"{DOMAIN}/log", "plant_id": key})
     while (answer := await client.receive_json())["type"] != "result":
@@ -117,6 +119,38 @@ async def test_other_users_only_read_what_the_tile_shows(hass: HomeAssistant, ga
     # Der Sensor der Dashboard-Karte zeigt jedem dasselbe wie die Kachel
     card = next(state for state in hass.states.async_all("sensor") if "plant" in state.attributes)
     assert card.attributes["plant"] == later["plants"][0]
+
+
+async def test_every_user_may_undo_watering_and_nothing_else(hass: HomeAssistant, garden: Garden, hass_ws_client, hass_read_only_access_token: str) -> None:
+    """Entscheid des Nutzers, 2026-12-27: Jeder darf "Gegossen" zurücknehmen, auch das von anderen und vom Sensor Erkanntes. Sonst nichts."""
+    key = await garden.plant(tasks=[{"id": "1" * 32, "kind": "repot", "every": 700}])
+    tracker, log = garden.manager.tracker, garden.manager.log
+    feed, repot = tracker.async_done(key, "feed"), tracker.async_done(key, "repot", task_id="1" * 32)
+    first = tracker.async_done(key, "water")
+    second = tracker.async_done(key, "water", how="sensor", **{"from": 12, "to": 48, "count": 3})
+    user = await hass.auth.async_create_user("Kind", group_ids=[GROUP_ID_USER])
+    child = await hass_ws_client(hass, hass.auth.async_create_access_token(await hass.auth.async_create_refresh_token(user, "https://example.com/app")))
+    reader = await hass_ws_client(hass, hass_read_only_access_token)
+
+    async def ask(client, command: str, **values) -> dict:
+        await client.send_json_auto_id({"type": f"{DOMAIN}/{command}", "plant_id": key, **values})
+        return await client.receive_json()
+
+    async def offered(client) -> list[str]:
+        return [entry["id"] for entry in (await ask(client, "log"))["result"]["entries"] if entry.get("undo")]
+
+    # Wen Home Assistant nur lesen lässt, der darf auch das nicht, und das Protokoll bietet es ihm nicht an
+    assert await offered(reader) == [] and (await ask(reader, "undo", entry_id=second))["error"]["code"] == "unauthorized"
+    for refused in (feed, repot, "fehlt"):
+        assert (await ask(child, "undo", entry_id=refused))["error"]["code"] == "unauthorized"
+    for entry, code in ((first, "cannot_undo"), (second, None), (first, None)):
+        assert (await ask(child, "undo", entry_id=entry)).get("error", {}).get("code") == code
+        if code is None:
+            assert log.get(key, entry) is None
+    assert garden.manager.view(key)["watered"] is None and {entry["id"] for entry in log.entries(key)} >= {feed, repot}
+    assert await offered(child) == []
+    tracker.async_done(key, "water")
+    assert await offered(child) == [log.entries(key)[-1]["id"]]
 
 
 async def test_every_user_may_water_and_nothing_else(hass: HomeAssistant, garden: Garden, hass_ws_client) -> None:

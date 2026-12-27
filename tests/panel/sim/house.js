@@ -158,7 +158,7 @@ export class House {
     const tasks = p.tasks.map((x) => { const last = done.tasks?.[x.id] || ago(0); const start = done.starts?.[x.id] || null; const next = this.next(x, last, start); return { ...x, last, start, next, due: Date.parse(next) <= Date.now() }; }).sort((a, b) => a.next.localeCompare(b.next));
     return structuredClone({
       id, name: p.name, area_id: this.seats[id], area: AREAS[this.seats[id]]?.name || null, species: p.species && { ...Object.fromEntries(Object.entries(p.species).filter(([k]) => k !== "limits")), ...(this.translated(p.species) && { translated: this.translated(p.species) }) }, picture: p.picture, show: { ...(p.own.show || this.house.defaults.show), ...p.show }, readings, battery,
-      weak: battery.some((b) => b.value !== null && b.value < 15), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks, watered: done.watered || null, fertilized: done.fertilized || null, soaked: this.soaked?.[id] || null, dry: this.dryOf(id, readings.moisture),
+      weak: battery.some((b) => b.value !== null && b.value < 15), status: problems.length ? "problem" : lost.length ? "no_data" : "ok", problems, lost, tasks, watered: done.watered || null, fertilized: done.fertilized || null, dry: this.dryOf(id, readings.moisture),
     });
   }
 
@@ -252,7 +252,7 @@ export class House {
       log: () => {
         const last = {};
         for (const e of this.logs[msg.plant_id] || []) if (["watered", "fertilized", "done"].includes(e.kind)) last[`${e.kind}${e.data.task || ""}`] = e.id;
-        return { entries: (this.logs[msg.plant_id] || []).map(({ who, before, ...entry }) => ({ ...entry, ...(this.admin && who && { who }), ...(this.admin && Object.values(last).includes(entry.id) && { undo: true }) })) };
+        return { entries: (this.logs[msg.plant_id] || []).map(({ who, before, ...entry }) => ({ ...entry, ...(this.admin && who && { who }), ...((this.admin || entry.kind === "watered") && Object.values(last).includes(entry.id) && { undo: true }) })) };
       },
       // f, g, h und so weiter: Jede neue Pflanze hat eine eigene Kennung, schon im ersten Zeichen (siehe rename)
       add_plant: () => { const id = hex(String.fromCharCode(102 + this.added++)); this.plants[id] = structuredClone(msg.plant); this.order.push(id); this.seats[id] = msg.area_id; return { id }; },
@@ -320,7 +320,7 @@ export class House {
     };
     if (!own[name]) throw { code: "unknown_command" };
     const free = ["log", "auth/sign_path", "history/history_during_period", "recorder/statistics_during_period"];
-    if (!this.admin && !free.includes(name) && !(name === "done" && msg.kind === "water" && !msg.at)) throw { code: "unauthorized" };
+    if (!this.admin && !free.includes(name) && !(name === "done" && msg.kind === "water" && !msg.at) && !(name === "undo" && this.logs[msg.plant_id].some((e) => e.id === msg.entry_id && e.kind === "watered"))) throw { code: "unauthorized" };
     const result = own[name]();
     // Bei Gruppen und Standardwerten kommt der neue Stand erst nach der Antwort, wie es in Home Assistant vorkommt
     if (/_(house|group)$/.test(name)) setTimeout(() => this.publish(), 150);

@@ -100,7 +100,7 @@ The button is there for every user. It always says what you did: "Watered", "Fer
 
 **Undo:** after the tap, the same button turns into "Undo", on the tile, on the card and in the window. Tapping it restores everything as it was: times, open reminders and "Remind me later". If another task is due, both buttons stand side by side. "Undo" stays until you reload the page or the plant is watered again, 12 hours at most. After that, use the log.
 
-Only administrators can undo. For everyone else "Watered" therefore asks first, unless the sensor has noticed a watering within the last 12 hours. A notification can do neither, there the tap counts at once.
+Every user can undo as well, in the log even a "Watered" by someone else or noticed by the sensor. Fertilizing and all other tasks are entered and undone by administrators only. A notification has no "Undo", use the log instead.
 
 "Watered" several times within one minute counts once, even when pressed in different places. After undoing it in the log, it works again at once.
 
@@ -280,7 +280,7 @@ Both integrations run side by side; this one changes nothing on other entities. 
 
 ## Security
 
-- In the panel all users may look and enter "Watered"; everything else is for administrators only. The server checks this for every command. Others never receive recipients, groups or names of persons.
+- In the panel all users may look and enter or undo "Watered"; everything else is for administrators only. The server checks this for every command. Others never receive recipients, groups or names of persons.
 - The entities follow the permissions of Home Assistant: normal users can also change the limits there, tick off tasks in the to-do list and press the buttons "Watered" and "Fertilized".
 - The OpenPlantbook credentials are only stored in the entry of the integration, in plain text like for any integration. They never appear in the panel, in states or in the log.
 - Own pictures require a sign-in or a signed address. In notifications it is valid for 24 hours.

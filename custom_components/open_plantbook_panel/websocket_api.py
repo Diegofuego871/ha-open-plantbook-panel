@@ -77,6 +77,10 @@ def _may_water(connection: Connection) -> bool:
     return connection.user.is_admin or connection.user.permissions.access_all_entities(POLICY_CONTROL)
 
 
+def _is_watering(entry: dict[str, Any] | None) -> bool:
+    return entry is not None and entry["kind"] == "watered"
+
+
 def _known_area(hass: HomeAssistant, connection: Connection, msg: Msg) -> bool:
     if msg.get("area_id") is None or ar.async_get(hass).async_get_area(msg["area_id"]):
         return True
@@ -112,8 +116,7 @@ async def ws_log(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
         return
     admin, names = connection.user.is_admin, {}
     entries = []
-    # Zurücknehmen darf nur ein Administrator
-    undoable = manager.tracker.undoable(msg["plant_id"]) if admin else set()
+    undoable = manager.tracker.undoable(msg["plant_id"]) if _may_water(connection) else set()
     for item in manager.log.entries(msg["plant_id"]):
         data = {key: value for key, value in item["data"].items() if key in PUBLIC or (admin and key in ("targets", "missed"))}
         found = {"id": item["id"], "at": item["at"], "kind": item["kind"], "data": data}
@@ -122,7 +125,7 @@ async def ws_log(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
                 user = await hass.auth.async_get_user(user_id)
                 names[user_id] = user.name if user else None
             found["who"] = names[user_id]
-        if item["id"] in undoable:
+        if item["id"] in undoable and (admin or _is_watering(item)):
             found["undo"] = True
         entries.append(found)
     connection.send_result(msg["id"], {"entries": entries})
@@ -320,11 +323,15 @@ def ws_add_waterings(hass: HomeAssistant, connection: Connection, msg: Msg) -> N
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/undo", vol.Required("plant_id"): str, vol.Required("entry_id"): str})
-@websocket_api.require_admin
 @callback
 def ws_undo(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """Einen Eintrag zurücknehmen. "Gegossen" darf jeder, der es eintragen darf, egal von wem es ist (Entscheid des Nutzers), alles andere nur ein Administrator."""
+    if not _may_water(connection):
+        raise Unauthorized
     if (manager := _manager(hass, connection, msg)) is None:
         return
+    if not connection.user.is_admin and not _is_watering(manager.log.get(msg["plant_id"], msg["entry_id"])):
+        raise Unauthorized
     if manager.tracker.async_undo(msg["plant_id"], msg["entry_id"]):
         connection.send_result(msg["id"])
     else:

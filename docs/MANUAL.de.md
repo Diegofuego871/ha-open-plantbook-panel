@@ -100,7 +100,7 @@ Der Knopf steht allen Benutzern zur Verfügung. Er sagt immer, was du getan hast
 
 **Rückgängig:** Nach dem Tipp wird derselbe Knopf zu "Rückgängig", auf der Kachel, auf der Karte und im Fenster. Ein Tipp darauf stellt alles her wie zuvor: Zeiten, offene Erinnerungen und "Später erinnern". Ist noch eine andere Aufgabe fällig, stehen beide Knöpfe nebeneinander. "Rückgängig" bleibt, bis du die Seite neu lädst oder nochmals gegossen wird, höchstens 12 Stunden. Danach geht es im Protokoll.
 
-Zurücknehmen können nur Administratoren. Alle anderen fragt "Gegossen" darum zuerst, ausser der Sensor hat in den letzten 12 Stunden ein Giessen erkannt. In einer Mitteilung geht beides nicht, dort gilt der Tipp sofort.
+Auch Zurücknehmen können alle Benutzer, im Protokoll sogar das "Gegossen" von anderen und vom Sensor erkanntes. Düngen und alle anderen Aufgaben tragen nur Administratoren ein und nehmen sie zurück. In einer Mitteilung gibt es kein "Rückgängig", dafür im Protokoll.
 
 Mehrmals "Gegossen" innert einer Minute zählt einmal, auch wenn es an verschiedenen Orten gedrückt wird. Nach dem Zurücknehmen im Protokoll geht es sofort wieder.
 
@@ -280,7 +280,7 @@ Beide Integrationen laufen nebeneinander, diese ändert nichts an fremden Entit�
 
 ## Sicherheit
 
-- Im Panel dürfen alle Benutzer ansehen und "Gegossen" eintragen, alles andere nur Administratoren. Das prüft der Server bei jedem Befehl. Empfänger, Gruppen und Namen von Personen bekommen andere gar nicht zu sehen.
+- Im Panel dürfen alle Benutzer ansehen und "Gegossen" eintragen oder zurücknehmen, alles andere nur Administratoren. Das prüft der Server bei jedem Befehl. Empfänger, Gruppen und Namen von Personen bekommen andere gar nicht zu sehen.
 - Die Entitäten folgen den Rechten von Home Assistant: Auch normale Benutzer können dort die Grenzwerte ändern, Aufgaben in der Aufgabenliste abhaken und die Knöpfe "Gegossen" und "Gedüngt" drücken.
 - Die Zugangsdaten zu OpenPlantbook stehen nur im Eintrag der Integration, dort im Klartext wie bei jeder Integration. Sie erscheinen nie im Panel, in Zuständen oder im Log.
 - Eigene Bilder gibt es nur mit Anmeldung oder über eine signierte Adresse. In Mitteilungen gilt sie 24 Stunden.

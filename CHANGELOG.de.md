@@ -9,7 +9,8 @@
 - Erinnerungen nach Zeitplan gelten auf Wunsch für mehrere Pflanzen. "Neue Erinnerung" fragt der Reihe nach: was, wie oft, ab wann, welche Pflanzen. Oben steht der ganze Satz. "Erledigt" zählt weiterhin je Pflanze.
 - Das erste und das nächste Mal lassen sich wählen, als Tag im Kalender oder mit einem Tipp.
 - Winterpause: von November bis Februar keine Erinnerung, danach ab 1. März.
-- "Rückgängig": Nach dem Tipp auf "Gegossen" und alle anderen Knöpfe zum Abhaken wird derselbe Knopf zu "Rückgängig", bis zum Neuladen der Seite, höchstens 12 Stunden. Die Rückfrage entfällt für Administratoren. Wer nicht zurücknehmen darf, wird weiterhin gefragt.
+- "Rückgängig": Nach dem Tipp auf "Gegossen" und alle anderen Knöpfe zum Abhaken wird derselbe Knopf zu "Rückgängig", bis zum Neuladen der Seite, höchstens 12 Stunden. Die Rückfrage entfällt dafür.
+- Alle Benutzer können "Gegossen" zurücknehmen, auch im Protokoll und auch das von anderen. Bisher konnten das nur Administratoren.
 
 ### Geändert
 
