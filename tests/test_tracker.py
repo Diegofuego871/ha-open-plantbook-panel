@@ -9,6 +9,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.open_plantbook_panel.const import STORE_STATE
 from custom_components.open_plantbook_panel.state import parse
 
 from .common import Garden
@@ -282,3 +283,26 @@ async def test_a_renamed_sensor_is_followed(garden: Garden) -> None:
     await garden.hass.async_block_till_done()
     assert garden.manager.settings.plants[key]["sensors"] == {"moisture": "sensor.neu"}
     assert garden.state(STATUS) == "problem"
+
+
+async def test_busy_sensors_do_not_hold_back_what_matters(garden: Garden, hass_storage) -> None:
+    """Ein Topfsensor meldet beim Giessen mehrere Werte auf einmal: "Gegossen" steht trotzdem nach einer Sekunde auf der Platte."""
+    key, _ = await monstera(garden)
+    await garden.wait(minutes=5)
+    garden.manager.tracker.async_done(key, "water")
+    await garden.sense("moisture", 41)
+    await garden.wait(seconds=2)
+    saved = hass_storage[STORE_STATE]["data"]["plants"][key]
+    assert saved["watered"] and saved["last"]["moisture"] == 41
+
+
+async def test_readings_alone_are_written_together(garden: Garden, hass_storage) -> None:
+    key, _ = await monstera(garden)
+    await garden.wait(minutes=5)
+    # Jeder weitere Messwert schiebt das Schreiben hinaus: das schont die Speicherkarte
+    for value in (41, 42, 43):
+        await garden.sense("moisture", value)
+        await garden.wait(seconds=100)
+    assert hass_storage[STORE_STATE]["data"]["plants"][key]["last"]["moisture"] == 40
+    await garden.wait(seconds=30)
+    assert hass_storage[STORE_STATE]["data"]["plants"][key]["last"]["moisture"] == 43

@@ -69,6 +69,8 @@ class States:
         self.plants: dict[str, dict[str, Any]] = {}
         # Für das ganze Haus: welche Mitteilungen auf welchem Empfänger stehen (notifier.py)
         self.house: dict[str, Any] = {}
+        # Etwas Wichtiges wartet auf das Schreiben
+        self._soon = False
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
@@ -91,10 +93,16 @@ class States:
             self.async_save()
 
     def _data(self) -> dict[str, Any]:
+        self._soon = False
         return {"plants": self.plants, "house": self.house}
 
     @callback
     def async_save(self, delay: float = 1) -> None:
+        # Der Speicher von Home Assistant schiebt einen wartenden Termin auf die neue Frist hinaus: Messwerte hielten sonst "Gegossen" stundenlang auf.
+        # Geschrieben wird ohnehin immer alles
+        if self._soon and delay > 1:
+            return
+        self._soon = delay <= 1
         self._store.async_delay_save(self._data, delay)
 
     async def async_save_now(self) -> None:
