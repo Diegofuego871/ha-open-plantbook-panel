@@ -80,7 +80,7 @@ def _tidy(path: Path, used: set[str], gone: str | None) -> None:
 
 
 async def async_tidy(hass: HomeAssistant, used: set[str], gone: str | None = None) -> None:
-    """Bilder, die zu keiner Pflanze (mehr) gehören, verschwinden nach einer Stunde beim nächsten Aufräumen, `gone` sofort: seine Pflanze wurde eben entfernt."""
+    """Bilder, die zu keiner Pflanze (mehr) gehören, verschwinden nach einer Stunde beim nächsten Aufräumen, `gone` sofort: seine Pflanze hat es eben ersetzt oder wurde entfernt."""
     try:
         await hass.async_add_executor_job(_tidy, folder(hass), used, gone)
     except OSError as err:

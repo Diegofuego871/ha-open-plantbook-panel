@@ -133,8 +133,18 @@ class Manager:
         self.log.async_add(key, "added", user=user)
         return key
 
+    def _picture(self, key: str) -> str | None:
+        return self.settings.plants.get(key, {}).get("picture", {}).get("file")
+
+    async def async_save_plant(self, key: str, plant: dict[str, Any], base: dict[str, Any] | None = None) -> None:
+        picture = self._picture(key)
+        await self.settings.async_save_plant(key, plant, base)
+        # Erst jetzt: scheitert das Speichern, braucht die Pflanze ihr altes Bild noch
+        if picture and picture != self._picture(key):
+            await self.async_tidy_pictures(picture)
+
     async def async_remove_plant(self, key: str) -> None:
-        picture = self.settings.plants.get(key, {}).get("picture", {}).get("file")
+        picture = self._picture(key)
         await self.settings.async_remove_plant(key)
         self.states.async_forget(key)
         self.log.async_forget(key)

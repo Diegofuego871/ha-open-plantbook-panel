@@ -6,6 +6,7 @@ import io
 import os
 from pathlib import Path
 import time
+from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -111,6 +112,40 @@ async def test_a_removed_plant_takes_its_picture_along(hass: HomeAssistant, gard
     assert await left() == [False, True, True]
     await garden.manager.async_remove_plant(third)
     assert await left() == [False, False, True]
+
+
+async def test_a_replaced_picture_disappears_at_once(hass: HomeAssistant, garden: Garden, hass_client, hass_ws_client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ersetzt oder entfernt, sobald das Neue gespeichert ist. Scheitert das Speichern, bleibt das alte Bild."""
+    client, socket = await hass_client(), await hass_ws_client(hass)
+    first, second, shared, _ = files = [(await (await client.post(URL, data=jpeg())).json())["file"] for _ in range(4)]
+    settings = garden.manager.settings
+    key, other = [await garden.plant(picture={"from": "own", "file": file}) for file in (first, shared)]
+
+    async def save(plant_id: str, picture: dict, base: dict | None = None) -> str | None:
+        plant = {**settings.plants[plant_id], "picture": picture}
+        await socket.send_json_auto_id({"type": "open_plantbook_panel/save_plant", "plant_id": plant_id, "plant": plant, "base": base or settings.plants[plant_id]})
+        answer = await socket.receive_json()
+        return None if answer["success"] else answer["error"]["code"]
+
+    async def left() -> list[bool]:
+        return [(await client.get(f"{URL}/{file}")).status == 200 for file in files]
+
+    # Nur etwas anderes geändert, inzwischen anderswo geändert oder nicht gespeichert: Das Bild bleibt
+    assert await save(key, {**settings.plants[key]["picture"], "pos": [10, 20]}) is None
+    assert await save(key, {"from": "own", "file": second}, base={**settings.plants[key], "name": "Veraltet"}) == "conflict"
+    with monkeypatch.context() as broken:
+        broken.setattr(settings, "_save", AsyncMock(side_effect=OSError))
+        assert await save(key, {"from": "own", "file": second})
+    assert await left() == [True] * 4
+    assert await save(key, {"from": "own", "file": second}) is None
+    assert await left() == [False, True, True, True]
+    # Was eine andere Pflanze benutzt oder noch auf das Speichern wartet, bleibt
+    assert await save(key, {"from": "own", "file": shared}) is None
+    assert await left() == [False, False, True, True]
+    assert await save(key, {"from": "none"}) is None
+    assert await left() == [False, False, True, True]
+    assert await save(other, {"from": "none"}) is None
+    assert await left() == [False, False, False, True]
 
 
 async def test_unused_pictures_disappear(hass: HomeAssistant, garden: Garden, hass_client) -> None:
