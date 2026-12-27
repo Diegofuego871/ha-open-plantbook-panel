@@ -151,6 +151,9 @@ def species_of(raw: dict[str, Any], lang: str) -> dict[str, Any]:
         "image_source": _text(raw.get("image_source"), 500), "image_license": _text(raw.get("image_license"), 200), "limits": _limits(raw),
         "care": {key: text for key in CARE if (text := _text(care.get(key), 2000))},
     }
+    if not data["latin"]:
+        # Weder Kennung noch Name: so unbrauchbar wie keine Antwort
+        raise BookError("offline")
     try:
         return SPECIES(data)
     except vol.Invalid:
@@ -303,12 +306,12 @@ class Book:
             return old["data"]
         try:
             raw = await self._ask(lambda api, options: api.async_plant_detail_get(quote(pid, safe=""), lang=lang, params={"include": "care"}, request_kwargs=options))
+            data = species_of({"pid": pid, **raw}, lang)
         except BookError as err:
             # Lieber die ältere Fassung oder eine in anderer Sprache als gar keine
             if err.key != "unknown_species" and (old := old or next((item for name, item in self._species.items() if name.partition("|")[2] == pid), None)):
                 return old["data"]
             raise
-        data = species_of({"pid": pid, **raw}, lang)
         self._keep(self._species, key, {"data": data}, SPECIES_MAX)
         return data
 

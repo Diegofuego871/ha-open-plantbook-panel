@@ -116,6 +116,18 @@ def test_strange_answers_do_no_harm(raw: dict[str, Any]) -> None:
     assert species["latin"] == "x" and not species["limits"] and "javascript" not in species["image"] and '"' not in species["image"]
 
 
+async def test_an_answer_without_any_name_is_no_species(book: Book, server: Server, freezer, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ohne Kennung und Namen ist die Antwort unbrauchbar: ein klarer Fehler, oder die ältere Fassung."""
+    old = await book.async_species("monstera erfunden", "de")
+    monkeypatch.setitem(DETAIL, "pid", None)
+    monkeypatch.delitem(DETAIL, "display_pid")
+    assert await fails(book.async_species("anderes", "de")) == "offline"
+    freezer.tick(timedelta(days=book_module.SPECIES_DAYS + 1))
+    assert await book.async_species("monstera erfunden", "de") == old and server.calls.count("detail") == 3
+    # Nichts davon landet im Zwischenspeicher
+    assert [item["pid"] for item in book.known()] == ["monstera erfunden"]
+
+
 def test_an_impossibly_large_limit_is_capped() -> None:
     assert species_of({"pid": "x", "min_soil_moist": 10, "max_soil_moist": 10**400, "min_temp": -(10**400), "max_temp": 30}, "de")["limits"] == {"moisture": [10, 100], "temperature": [-40, 30]}
 
