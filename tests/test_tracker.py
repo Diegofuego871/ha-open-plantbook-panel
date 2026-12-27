@@ -322,6 +322,28 @@ async def test_a_repeated_watered_still_does_what_is_left(garden: Garden) -> Non
     assert garden.log(key) == ["watered:panel", "watered:panel", "start:moisture_low"]
 
 
+async def test_a_problem_ends_when_its_sensor_is_removed(garden: Garden) -> None:
+    """Sonst bliebe im Protokoll ein Beginn ohne Ende. Einen Wert gibt es dazu nicht."""
+    key, sensor = await monstera(garden, 14, battery=[await garden.sense("battery", 9)])
+    air = await garden.sense("temperature", 20)
+    assert garden.log(key) == ["start:moisture_low", "start:battery"]
+    await garden.change(key, sensors={"temperature": air}, battery=[])
+    await garden.wait(minutes=5)
+    assert garden.log(key)[2:] == ["end:moisture_low", "end:battery"] and garden.state(STATUS) == "ok"
+    assert [entry["data"] for entry in garden.manager.log.entries(key)[2:]] == [{"reason": "moisture_low"}, {"reason": "battery"}]
+    # Ein anderer Sensor statt keinem: das Problem läuft weiter, wenn auch der neue es zeigt
+    await garden.change(key, sensors={"moisture": sensor})
+    await garden.change(key, sensors={"moisture": await garden.sense("moisture", 13, "neu")})
+    assert garden.log(key)[4:] == ["start:moisture_low"]
+
+
+async def test_a_silent_end_for_what_was_never_logged(garden: Garden) -> None:
+    """Was abgeschaltet ist, steht nicht im Protokoll: weder sein Beginn noch sein Ende."""
+    key, _ = await monstera(garden, 14, own={"rules": {"moisture": {"low": False, "high": False}}})
+    await garden.change(key, sensors={})
+    assert garden.log(key) == []
+
+
 async def test_battery(garden: Garden) -> None:
     key = await garden.plant(battery=[await garden.sense("battery", 80), await garden.sense("battery", 14, "klima")])
     assert garden.manager.view(key)["weak"] is True

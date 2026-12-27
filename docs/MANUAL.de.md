@@ -157,6 +157,7 @@ Unter "Mitteilungen" hat jede Pflanze einen Schalter je Messwert, dazu für schw
 - Ein eigener Schalter betrifft nur diesen Messwert. Alle anderen folgen weiter dem Standard.
 - Ein Wert, der um die Grenze schwankt, meldet sich nicht jedes Mal neu.
 - **Akku schwach** und **Sensor ausgefallen** kommen je einmal. Ein ausgefallener Sensor gilt weder als "alles gut" noch als "zu trocken".
+- Entfernst du einen Sensor, endet sein Problem ohne Mitteilung. Im Protokoll steht "vorbei", ohne Wert.
 
 ### Zeiten je Person
 

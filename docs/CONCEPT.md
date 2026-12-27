@@ -105,6 +105,7 @@ gut ──Grenze verletzt──> wartet ──Dauer um──> gemeldet ──wie
 - **Status und Mitteilung sind zweierlei.** Der Status wechselt sofort mit dem Grenzwert, die Mitteilung kommt erst nach der eingestellten Dauer. Was unter "Was gemeldet wird" aus ist, gilt auch nicht als Problem, wird auf der Karte aber gefärbt.
 - **Hysterese:** Zurück auf "gut" erst, wenn der Wert die Grenze deutlich hinter sich hat: 5 % der Spanne zwischen Minimum und Maximum, bei Bodenfeuchte mindestens 2 Punkte, bei Temperatur mindestens 0.5 °C. Gilt auch, solange erst gewartet wird.
 - **Ausfall:** `unavailable`, `unknown`, kein Zahlenwert, unmöglicher Wert oder 24 Stunden ohne neue Meldung des Geräts. Aussetzer unter 10 Minuten werden überbrückt. Danach friert die Beurteilung ein: kein "gut", kein "zu trocken", keine Erinnerung zu diesem Messwert. Status `no_data`, sofern kein anderer Messwert ein Problem hat. Nach der eingestellten Dauer (ab Werk 12 Stunden) kommt eine eigene Mitteilung. Verglichen wird `last_reported`, nicht `last_changed`: Ein gleichbleibender Wert ist kein Ausfall.
+- **Sensor entfernt:** Ein laufendes Problem endet damit. Im Protokoll steht "vorbei" ohne Wert, die Mitteilung verschwindet, eine neue gibt es dazu nicht.
 - **Akku:** eigene Mitteilung unter dem Grenzwert (ab Werk 15 %), einmal, bis der Akku wieder mindestens 10 Punkte darüber liegt.
 - **Leitfähigkeit** hängt von der Feuchte ab und sinkt in trockener Erde. Sie wird nur beurteilt, wenn die Bodenfeuchte mindestens 10 Punkte über dem Minimum liegt.
 

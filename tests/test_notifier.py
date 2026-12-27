@@ -423,6 +423,17 @@ async def test_removing_a_plant_removes_its_message(garden: Garden, post: Post) 
     assert post.removed() == [("anna", tag(key))]
 
 
+async def test_removing_the_sensor_removes_its_message_without_a_new_one(garden: Garden, post: Post) -> None:
+    await house(garden, at=[], quiet=False)
+    key = await dry(garden)
+    await garden.wait(minutes=125)
+    post.sent.clear()
+    await garden.change(key, sensors={})
+    await garden.wait(hours=30, step=timedelta(minutes=30))
+    assert len(post.sent) == 1 and post.removed() == [("anna", tag(key))]
+    assert garden.log(key) == ["start:moisture_low", "sent:", "end:moisture_low"]
+
+
 async def test_only_a_clear_failure_is_tried_again(garden: Garden, post: Post) -> None:
     await house(garden, ANNA, BEN)
     post.error[BEN] = HomeAssistantError("https://push.example/geheim")

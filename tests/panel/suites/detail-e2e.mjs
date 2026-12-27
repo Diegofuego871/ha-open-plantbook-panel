@@ -147,6 +147,8 @@ for (const mobile of devices) {
   await dialog.locator(".pb-info2").waitFor();
   check("Ohne Berechtigung ein Satz statt eines Fehlers", !(await dialog.textContent()).includes("Interner Text"));
 
+  // Wird ein Sensor entfernt, endet sein Problem ohne Wert
+  await page.evaluate((key) => { const at = new Date().toISOString(); window.__server.logs[key].push({ id: "x1", at, kind: "end", data: { reason: "moisture_low" } }, { id: "x2", at, kind: "end", data: { reason: "battery" } }); }, id);
   await tab("Protokoll").click();
   await dialog.getByText(/bestätigt durch 4 Messwerte/).first().waitFor();
   check("Erkanntes Giessen steht mit Prüfung im Protokoll", /Gegossen, erkannt an der Bodenfeuchte \(12\s.*48/.test(await dialog.textContent()));
@@ -154,7 +156,9 @@ for (const mobile of devices) {
   const log = await dialog.locator(".pb-log").textContent();
   check("Protokoll in Sätzen", ["erkannt an der Bodenfeuchte (12 % auf 48 %)", "Akku schwach: 11 %", "Keine Messwerte: Bodenfeuchte, Leitfähigkeit"].every((x) => log.replace(/\u00a0/g, " ").includes(x)) && log.includes("Kim") && !/undefined|\{|log_/.test(log), log);
   await dialog.getByRole("radio", { name: "Probleme" }).click();
-  check("Filter im Protokoll", (await dialog.locator(".pb-ev:not([data-kind=start]):not([data-kind=end])").count()) === 0 && (await dialog.locator(".pb-ev").count()) === 5);
+  check("Filter im Protokoll", (await dialog.locator(".pb-ev:not([data-kind=start]):not([data-kind=end])").count()) === 0 && (await dialog.locator(".pb-ev").count()) === 7);
+  const ended = (await dialog.locator(".pb-ev[data-kind=end]").allTextContents()).filter((x) => /vorbei/.test(x));
+  check("Ende ohne Wert ist ein ganzer Satz", ended.length === 3 && ended.filter((x) => /^Braucht Wasser: vorbei(?!, jetzt)/.test(x.trim())).length === 1, ended.join(" | "));
   await dialog.getByRole("radio", { name: "Pflege" }).click();
   const undo = dialog.getByRole("button", { name: "Zurücknehmen" });
   check("Zurücknehmen nur beim jeweils letzten", (await undo.count()) === 2, String(await undo.count()));

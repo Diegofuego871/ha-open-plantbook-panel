@@ -205,6 +205,10 @@ class Tracker:
             for side, item in old.items():
                 if side != found and item["logged"]:
                     self.log.async_add(key, "end", reason=names[side], value=reading["value"])
+        for name, item in conditions.items():
+            # Der Sensor wurde entfernt: ohne ihn gibt es weder das Problem noch einen Wert dazu
+            if name in REASONS and name.rpartition("_")[0] not in readings and item["logged"]:
+                self.log.async_add(key, "end", reason=name)
         lost = [metric for metric, reading in readings.items() if reading["is"] == "lost"]
         if lost:
             since = min(state["gone"][metric] for metric in lost)
@@ -220,7 +224,8 @@ class Tracker:
         rule, values = self.settings.effective(plant, "rules")["battery"], [item["value"] for item in self.batteries[key] if item["value"] is not None]
         item = state["conditions"].get("battery")
         if not plant["battery"]:
-            state["conditions"].pop("battery", None)
+            if state["conditions"].pop("battery", None) and item["logged"]:
+                self.log.async_add(key, "end", reason="battery")
         elif not values or (item is not None and len(values) < len(self.batteries[key]) and min(values) >= rule["below"]):
             return  # der schwache meldet gerade nichts: weder leer noch ersetzt
         elif min(values) < rule["below"] or (item is not None and item["limit"] == rule["below"] and min(values) < min(100, rule["below"] + BATTERY_SLACK)):

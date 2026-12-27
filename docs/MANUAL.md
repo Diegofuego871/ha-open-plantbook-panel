@@ -157,6 +157,7 @@ Under "Notifications" each plant has one switch per reading, plus switches for a
 - An own switch only affects this reading. All others keep following the default.
 - A value that wavers around the limit does not notify each time.
 - **Battery weak** and **sensor lost** come once each. A lost sensor never counts as "all good" nor as "too dry".
+- When you remove a sensor, its problem ends without a notification. The log says "over", without a value.
 
 ### Times per person
 
