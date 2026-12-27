@@ -67,7 +67,8 @@ export function notePreview(ctx, draft, onValues = () => {}) {
 export function openGroup(ctx, choices, group, onDone) {
   const { t, root } = ctx;
   const draft = group ? structuredClone(group) : { id: newId(), name: "", phones: [] };
-  const before = structuredClone(draft);
+  let before = structuredClone(draft);
+  let base = group; // worauf der Server prüft; eine neue Gruppe gibt es dort noch nicht
   const phones = [...choices.notify.filter((x) => x.phone), ...draft.phones.filter((id) => !choices.notify.some((x) => x.id === id)).map((id) => ({ id, name: nameOf(ctx, choices, id), missing: true }))];
   const used = group ? usersOf(ctx, `${GROUP}${group.id}`) : [];
   const row = (phone) => h("button", { type: "button", class: "pb-rowbtn", "aria-pressed": String(draft.phones.includes(phone.id)), "data-id": phone.id, onclick: (e) => {
@@ -79,10 +80,13 @@ export function openGroup(ctx, choices, group, onDone) {
     if (!draft.name) return void toast(root, t("needName"), true);
     if (!draft.phones.length) return void toast(root, t("needPhone"), true);
     return ctx.busy(save, async () => {
-      await ctx.call("save_group", { group: draft, ...(group && { base: group }) });
-      await ctx.settled(() => groupsOf(ctx).some((g) => same(g, draft)));
-      dialog.close();
-      onDone(draft);
+      const sent = structuredClone(draft);
+      await ctx.call("save_group", { group: sent, ...(base && { base }) });
+      base = before = sent;
+      await ctx.settled(() => groupsOf(ctx).some((g) => same(g, sent)));
+      // Was inzwischen geändert wurde, fehlt noch auf dem Server: dann offen bleiben
+      if (same(draft, sent)) dialog.close();
+      onDone(sent);
     });
   } });
   const remove = group && button(t("remove"), { iconName: "trash", extra: "pb-left", "data-key": "deletegroup", onclick: async () => {
@@ -115,7 +119,7 @@ export function recipientsEdit(ctx, choices, value, set) {
     return [
       gone.map((id) => row(id, "alert", nameOf(ctx, choices, id), t("targetGone"))),
       h("p", { class: "pb-count" }, t("groupsOwn")), groupsOf(ctx).map((g) => row(`${GROUP}${g.id}`, "group", g.name, g.phones.map((id) => nameOf(ctx, choices, id)).join(", "))),
-      h("div", { class: "pb-actions" }, button(t("groupNew"), { iconName: "plus", "data-key": "newgroup", onclick: () => openGroup(ctx, choices, null, (g) => { value.list = [...value.list, `${GROUP}${g.id}`]; set(value); redraw(); }) })),
+      h("div", { class: "pb-actions" }, button(t("groupNew"), { iconName: "plus", "data-key": "newgroup", onclick: () => openGroup(ctx, choices, null, (g) => { if (!chosen(`${GROUP}${g.id}`)) value.list = [...value.list, `${GROUP}${g.id}`]; set(value); redraw(); }) })),
       h("p", { class: "pb-count" }, t("phones")), phones.length ? phones.map((x) => row(x.id, "phone", x.name, ownerText(ctx, x))) : info(t("phonesNone")),
       others.length > 0 && [h("p", { class: "pb-count" }, t("groupsNotify")), others.map((x) => row(x.id, "bell", x.name, t("noButtonsShort")))],
       value.list.some((id) => others.some((x) => x.id === id)) && info(t("noButtonsText"), "alert", true),

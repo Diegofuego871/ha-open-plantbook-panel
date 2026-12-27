@@ -69,7 +69,7 @@ function editor(ctx, x, memory, redraw) {
 function openTimes(ctx, { house, factory, person, store, onDone }) {
   const { t, root } = ctx;
   const standard = timesOf(house());
-  const before = person ? (house().people[person.id] ? timesOf(house(), person.id) : null) : standard;
+  let before = person ? (house().people[person.id] ? timesOf(house(), person.id) : null) : standard;
   let draft = structuredClone(before);
   const memory = {};
   const body = slot((redraw) => {
@@ -82,13 +82,16 @@ function openTimes(ctx, { house, factory, person, store, onDone }) {
   });
   const save = button(t("save"), { iconName: "check", primary: true, "data-key": "savetimes", onclick: () => ctx.busy(save, async () => {
     if (!same(draft, before)) {
+      const sent = structuredClone(draft);
       await store((next) => {
-        if (!person) next.times = { ...draft, snooze: next.times.snooze };
-        else if (draft) next.people = { ...next.people, [person.id]: draft };
+        if (!person) next.times = { ...sent, snooze: next.times.snooze };
+        else if (sent) next.people = { ...next.people, [person.id]: sent };
         else next.people = Object.fromEntries(Object.entries(next.people).filter(([id]) => id !== person.id));
       });
+      before = sent;
     }
-    dialog.close();
+    // Was inzwischen geändert wurde, fehlt noch auf dem Server: dann offen bleiben
+    if (same(draft, before)) dialog.close();
     onDone();
     toast(root, t("saved"));
   }) });
