@@ -37,7 +37,6 @@ from .const import CONF_CLIENT_ID, CONF_SECRET, METRICS, STORE_BOOK
 from .settings import SPECIES
 from .state import parse
 
-_LOGGER = logging.getLogger(__name__)
 BASE = "https://open.plantbook.io/api/v1"
 PICTURES = "https://opb-img.plantbook.io"
 TIMEOUT = aiohttp.ClientTimeout(total=20)

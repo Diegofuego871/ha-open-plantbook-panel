@@ -14,7 +14,7 @@ from .const import METRICS
 TEXTS = {
     "en": {
         "m_moisture": "Soil moisture", "m_conductivity": "Conductivity", "m_soil_temperature": "Soil temperature", "m_temperature": "Temperature", "m_humidity": "Humidity",
-        "m_illuminance": "Brightness", "m_co2": "CO₂", "battery": "Battery",
+        "m_illuminance": "Brightness", "m_co2": "CO₂",
         "moisture_low": "Needs water", "moisture_high": "Too wet", "conductivity_low": "Low on nutrients", "conductivity_high": "Too much fertilizer", "soil_temperature_low": "Soil too cold",
         "soil_temperature_high": "Soil too warm", "temperature_low": "Too cold", "temperature_high": "Too warm", "humidity_low": "Air too dry", "humidity_high": "Air too humid",
         "illuminance_low": "Too dark", "illuminance_high": "Too bright", "co2_low": "CO₂ too low", "co2_high": "CO₂ too high", "no_data": "Sensor reports nothing", "batteryWeak": "Battery weak",
@@ -23,11 +23,11 @@ TEXTS = {
         "isDue": "{name} due", "title": "{plant}: {reason}", "bundle": "{count} plants need you", "bundle_one": "1 plant needs you", "bundle_more": "and {count} more",
         "said_value": "{metric} {value}, target {target}.", "said_battery": "Battery {value}.", "said_lost": "No readings since {when}: {names}.",
         "said_due": "{name} is due.", "said_overdue": "{name} has been due for {count} days.", "said_overdue_one": "{name} has been due since yesterday.",
-        "never": "never", "today": "today", "yesterday": "yesterday", "daysAgo": "{count} days ago", "test": "Test: notifications from Open Plantbook Panel arrive here.", "channel": "Plants",
+        "today": "today", "yesterday": "yesterday", "daysAgo": "{count} days ago", "test": "Test: notifications from Open Plantbook Panel arrive here.", "channel": "Plants",
     },
     "de": {
         "m_moisture": "Bodenfeuchte", "m_conductivity": "Leitfähigkeit", "m_soil_temperature": "Bodentemperatur", "m_temperature": "Temperatur", "m_humidity": "Luftfeuchte",
-        "m_illuminance": "Helligkeit", "m_co2": "CO₂", "battery": "Akku",
+        "m_illuminance": "Helligkeit", "m_co2": "CO₂",
         "moisture_low": "Braucht Wasser", "moisture_high": "Zu nass", "conductivity_low": "Wenig Nährstoffe", "conductivity_high": "Zu viel Dünger", "soil_temperature_low": "Erde zu kalt",
         "soil_temperature_high": "Erde zu warm", "temperature_low": "Zu kalt", "temperature_high": "Zu warm", "humidity_low": "Luft zu trocken", "humidity_high": "Luft zu feucht",
         "illuminance_low": "Zu dunkel", "illuminance_high": "Zu hell", "co2_low": "CO₂ zu tief", "co2_high": "CO₂ zu hoch", "no_data": "Sensor meldet nichts", "batteryWeak": "Akku schwach",
@@ -36,7 +36,7 @@ TEXTS = {
         "isDue": "{name} fällig", "title": "{plant}: {reason}", "bundle": "{count} Pflanzen brauchen dich", "bundle_one": "1 Pflanze braucht dich", "bundle_more": "und {count} weitere",
         "said_value": "{metric} {value}, Soll {target}.", "said_battery": "Akku {value}.", "said_lost": "Keine Messwerte seit {when}: {names}.",
         "said_due": "{name} ist fällig.", "said_overdue": "{name} ist seit {count} Tagen fällig.", "said_overdue_one": "{name} ist seit gestern fällig.",
-        "never": "noch nie", "today": "heute", "yesterday": "gestern", "daysAgo": "vor {count} Tagen", "test": "Test: Mitteilungen von Open Plantbook Panel kommen hier an.", "channel": "Pflanzen",
+        "today": "heute", "yesterday": "gestern", "daysAgo": "vor {count} Tagen", "test": "Test: Mitteilungen von Open Plantbook Panel kommen hier an.", "channel": "Pflanzen",
     },
 }
 

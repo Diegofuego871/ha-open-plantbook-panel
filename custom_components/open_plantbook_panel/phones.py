@@ -30,10 +30,8 @@ def owners(hass: HomeAssistant) -> dict[str, str]:
     return {service: user for service, users in found.items() if len(users) == 1 and (user := next(iter(users)))}
 
 
-def name_of(hass: HomeAssistant, target: str, groups: list[dict[str, Any]] = ()) -> str:
-    """Wie der Empfänger im Panel heisst: der Name des Telefons, der eigenen Gruppe, sonst der lesbar gemachte Dienst."""
-    if target.startswith(GROUP):
-        return next((group["name"] for group in groups if f"{GROUP}{group['id']}" == target), target)
+def name_of(hass: HomeAssistant, target: str) -> str:
+    """Wie der Empfänger im Panel heisst: der Name des Telefons, sonst der lesbar gemachte Dienst."""
     if name := next((name for service, name, _ in _phones(hass) if service == target), None):
         return name
     plain = target.removeprefix(PHONE).removeprefix("notify.").replace("_", " ")
