@@ -106,8 +106,9 @@ b { font-weight: 600; }
 .pb-pal .pb-chip svg { color: color-mix(in srgb, var(--k) 70%, var(--pb-text)); }
 /* Statistik */
 .pb-lines line { stroke: var(--pb-line); }
-.pb-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; margin: 18px 0; }
-.pb-facts > div { min-width: 0; padding: 10px 9px; border: 1px solid var(--pb-line); border-radius: 16px; overflow-wrap: anywhere; }
+/* Nie schmaler als das längste Wort, auch bei breiter Schrift: dann rutscht ein Feld auf die nächste Zeile */
+.pb-facts { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+.pb-facts > div { flex: 1 1 96px; min-width: min-content; padding: 10px 9px; border: 1px solid var(--pb-line); border-radius: 16px; }
 .pb-facts b { display: block; font-size: 17px; }
 .pb-facts span { display: block; color: var(--pb-muted); font-size: 13px; line-height: 1.3; }
 .pb-log { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

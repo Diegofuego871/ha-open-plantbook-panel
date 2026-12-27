@@ -31,7 +31,9 @@ for (const mobile of devices) {
     && told[2] === "Giessen frühestens in etwa 18 Tagen | Verliert zurzeit 0,4 % pro Tag" && told[3] === "Verliert zurzeit 0,1 % pro Tag" && /^Zurzeit keine Schätzung/.test(told[4]), JSON.stringify(told));
   check("Mit Bereich ragt nichts hinaus", !(await overflow(frame)), await overflow(frame));
   const mean = dialog.locator(".pb-facts span", { hasText: /^Durchschnitt$/ }).first();
-  check("Kein Wort bricht in den Kennzahlen um", (await mean.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))) < 1.5);
+  // Auch mit breiterer Schrift: welche installiert ist, weiss niemand
+  const lines = () => mean.evaluate((el) => ["", ".08em"].map((space) => { el.style.letterSpacing = space; const n = Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)); el.style.letterSpacing = ""; return n; }));
+  check("Kein Wort bricht in den Kennzahlen um", (await lines()).join() === "1,1", (await lines()).join());
   await estimate(1.4, 34);
   await dialog.locator(".pb-now2").screenshot({ path: `${outDir}stats-range-${mobile ? "mobile" : "desktop"}.png` });
   await estimate(3.2, 14);
