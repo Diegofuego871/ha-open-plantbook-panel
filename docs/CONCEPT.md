@@ -147,7 +147,7 @@ Gelernt wird stündlich, gerechnet mit jedem neuen Messwert. Unter 24 Vergleiche
 ### Erinnerungen
 
 1. **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens 3 Mal.
-2. **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden, eigene. Alle N Tage ab der letzten Erledigung, auch ohne Sensor.
+2. **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden, eigene. Alle N Tage ab der letzten Erledigung, auch ohne Sensor. Ist eine gemeldete Aufgabe nicht mehr fällig, weil jemand den Abstand verlängert oder nachträgt, beginnen Zeitpunkt und Anzahl der Meldungen neu.
 
 "Später erinnern" gilt für die ganze Pflanze und verschiebt um 3 Stunden (einstellbar).
 

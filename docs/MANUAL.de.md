@@ -187,7 +187,7 @@ Für das Bild braucht das Telefon eine von aussen erreichbare Adresse von Home A
 ## Erinnerungen
 
 - **Solange das Problem besteht:** ab Werk alle 24 Stunden, höchstens drei Mal.
-- **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden oder eigene Aufgaben, alle 1 bis 1095 Tage ab der letzten Erledigung. Das geht auch ohne Sensor.
+- **Nach Zeitplan:** giessen, düngen, umtopfen, zurückschneiden oder eigene Aufgaben, alle 1 bis 1095 Tage ab der letzten Erledigung. Das geht auch ohne Sensor. Verlängerst du den Abstand einer fälligen Aufgabe, meldet sie sich zum neuen Termin wieder von vorn.
 
 ## Pflegetipps übersetzen
 

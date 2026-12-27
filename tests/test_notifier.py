@@ -20,6 +20,7 @@ from custom_components.open_plantbook_panel.settings import GROUP, HOUSE
 from .common import Garden
 
 ANNA, BEN, ALL = "notify.mobile_app_anna", "notify.mobile_app_ben", "notify.group_all_mobile"
+ONCE = {"repeat": {"on": False}}
 
 
 class Post:
@@ -297,6 +298,44 @@ async def test_a_schedule_without_any_sensor(garden: Garden, post: Post) -> None
     assert not post.sent
 
 
+@pytest.mark.parametrize("told", [1, 3])
+@pytest.mark.parametrize("how", ["longer", "earlier"])
+async def test_a_task_that_was_put_off_is_reported_anew(garden: Garden, post: Post, told: int, how: str) -> None:
+    """Gemeldet, vielleicht schon mit allen Erinnerungen, dann verschoben: Die neue Fälligkeit meldet sich zur gewählten Uhrzeit und wieder von vorn."""
+    await house(garden, quiet=False, at=["09:00"], defaults={"repeat": {"on": True, "hours": 24, "times": 2}})
+    task = {"id": "a" * 32, "kind": "repot", "every": 2}
+    key = await garden.plant("Efeu", tasks=[task])
+    await until(garden, "09:00", days=1 + told, alive=())
+    assert len(post.take()) == told
+    if how == "longer":
+        await garden.change(key, tasks=[{**task, "every": 4 + told}])  # fällig in drei Tagen
+    else:
+        garden.manager.tracker.async_done(key, "repot", task_id=task["id"], at=dt_util.utcnow() - timedelta(hours=20))
+        await garden.hass.async_block_till_done()
+    assert post.removed() == [("anna", tag(key))]
+    state = garden.manager.states.of(key)["tasks"][task["id"]]
+    assert (state["count"], state["told"], state["by"]) == (0, None, {})
+    await until(garden, "08:58", days=3 if how == "longer" else 0, alive=())
+    assert not post.sent
+    for _ in range(3):
+        await until(garden, "09:00", alive=())
+        assert [data["title"] for _, data in post.take()] == ["Efeu: Repotting due"]
+    await until(garden, "09:00", days=2, alive=())
+    assert not post.sent
+
+
+async def test_a_task_that_stays_due_keeps_its_reminders(garden: Garden, post: Post) -> None:
+    """Der Abstand wird länger, die Aufgabe ist trotzdem noch fällig: keine zusätzliche Mitteilung."""
+    await house(garden, quiet=False, at=["09:00"], defaults=ONCE)
+    task = {"id": "a" * 32, "kind": "repot", "every": 1}
+    key = await garden.plant("Efeu", tasks=[task])
+    await until(garden, "09:00", days=4, alive=())
+    assert len(post.take()) == 1
+    await garden.change(key, tasks=[{**task, "every": 2}])
+    await until(garden, "09:00", days=3, alive=())
+    assert not post.sent
+
+
 # ----- Sammelmeldung -----
 
 
@@ -462,9 +501,6 @@ class Phone:
 
 async def pots(garden: Garden, *names: str) -> dict[str, str]:
     return {name: await dry(garden, name, name.lower()) for name in names}
-
-
-ONCE = {"repeat": {"on": False}}
 
 
 @pytest.mark.parametrize("answers", [[calls.OK, calls.FAILED], [calls.FAILED, calls.OK]])

@@ -187,7 +187,7 @@ For the picture the phone needs an address of Home Assistant that is reachable f
 ## Reminders
 
 - **While the problem lasts:** every 24 hours by default, three times at most.
-- **By schedule:** water, fertilize, repot, prune or your own tasks, every 1 to 1095 days from the last time. This works without a sensor.
+- **By schedule:** water, fertilize, repot, prune or your own tasks, every 1 to 1095 days from the last time. This works without a sensor. If you extend the interval of a task that is due, it notifies you anew on the new date.
 
 ## Translating care tips
 

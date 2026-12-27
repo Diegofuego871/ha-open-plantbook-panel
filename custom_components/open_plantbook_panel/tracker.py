@@ -231,9 +231,13 @@ class Tracker:
             self.log.async_add(key, "end", reason="battery", value=min(values))
 
     def _tasks(self, plant: dict[str, Any], state: dict[str, Any], now: datetime) -> None:
-        """Eine neue Aufgabe zählt ab der letzten bekannten Erledigung, sonst ab jetzt."""
+        """Eine neue Aufgabe zählt ab der letzten bekannten Erledigung, sonst ab jetzt. Was nicht mehr fällig ist, meldet sich beim nächsten Mal von vorn."""
         known = {"water": state["watered"], "feed": state["fertilized"]}
-        state["tasks"] = {task["id"]: state["tasks"].get(task["id"]) or TASK({"last": known.get(task["kind"]) or now.isoformat()}) for task in plant["tasks"]}
+        found = {}
+        for task in plant["tasks"]:
+            item = state["tasks"].get(task["id"]) or TASK({"last": known.get(task["kind"]) or now.isoformat()})
+            found[task["id"]] = TASK({"last": item["last"]}) if item["told"] and now < due_at(parse(item["last"]), task["every"]) else item
+        state["tasks"] = found
 
     # ----- Fragen -----
 
