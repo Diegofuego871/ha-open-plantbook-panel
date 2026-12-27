@@ -99,7 +99,7 @@ export function openGroup(ctx, choices, group, onDone) {
     });
   } });
   const dialog = openDialog(root, t, {
-    title: t(group ? "groupChange" : "groupNew"), small: true, canClose: async () => same(draft, before) || discard(ctx),
+    title: t(group ? "groupChange" : "groupNew"), canClose: async () => same(draft, before) || discard(ctx),
     body: h("div", {}, field(t("name"), input(t("name"), draft.name, (v) => { draft.name = v; }, { maxlength: 60, placeholder: t("groupHint"), "data-key": "groupname" })), h("p", { class: "pb-count" }, t("phones")),
       phones.length ? phones.map(row) : info(t("phonesNone")), group && h("p", { class: "pb-sub pb-lead" }, used.length ? t("usedBy", { names: used.join(", ") }) : t("groupUnused"))),
     footer: [remove, save].filter(Boolean),

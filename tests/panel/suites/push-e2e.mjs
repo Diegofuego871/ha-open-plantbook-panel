@@ -1,4 +1,5 @@
 // Mitteilungen: Empfänger, Gruppen, Standard und eigene Werte, Text mit Bausteinen, Vorschau, Test, Zeiten
+import { readFileSync } from "node:fs";
 import { calls, check, devices, done, launch, open, overflow, outDir, tooSmall } from "../lib.mjs";
 
 const browser = await launch();
@@ -9,7 +10,9 @@ for (const mobile of devices) {
   const top = frame.getByRole("dialog").last();
   const last = async (type) => (await calls(page, type)).at(-1);
   const toast = () => frame.locator(".pb-toast:popover-open").textContent();
-  const fits = async (what) => { check(`${what}: nichts ragt hinaus`, !(await overflow(frame)), await overflow(frame)); check(`${what}: gross genug`, !(await tooSmall(frame)), await tooSmall(frame)); };
+  // Jedes Fenster mit Inhalt ist gleich gross wie das dahinter (Wunsch des Nutzers)
+  const sizes = () => frame.locator("dialog[open]").evaluateAll((all) => [...new Set(all.map((el) => `${el.offsetWidth} x ${el.offsetHeight}`))].join());
+  const fits = async (what) => { check(`${what}: gleich gross wie jedes Fenster`, !(await sizes()).includes(","), await sizes()); check(`${what}: nichts ragt hinaus`, !(await overflow(frame)), await overflow(frame)); check(`${what}: gross genug`, !(await tooSmall(frame)), await tooSmall(frame)); };
   const shot = (name) => page.screenshot({ path: `${outDir}push-${name}-${mobile ? "mobile" : "desktop"}.png` });
 
   // Fenster fürs ganze Haus: Gruppe anlegen, testen
@@ -159,6 +162,50 @@ for (const mobile of devices) {
   const entered = await calls(page, "add_waterings");
   check("Eingetragen wird je Pflanze nur das Ausgewählte", entered.reduce((sum, c) => sum + c.items.length, 0) === all - 1 && new Set(entered.map((c) => c.plant_id)).size === 4, JSON.stringify(entered.map((c) => c.items.length)));
   await shot("general");
+
+  // Daten exportieren: Pflanzen wählen, Anstiege beurteilen, Datei ohne Namen
+  {
+    await dialog.locator('[data-key="export"]').click();
+    const out = frame.getByRole("dialog").last();
+    check("Export: sagt vorher, was nicht in der Datei steht", (await out.textContent()).includes("Nicht enthalten: Namen von Pflanzen") && (await out.getByRole("switch").count()) === 4);
+    await fits("Export, Auswahl");
+    await page.screenshot({ path: `${outDir}export-pick-${mobile ? "mobile" : "desktop"}.png` });
+    for (const one of await out.getByRole("switch").all()) await one.click();
+    check("Export: ohne Pflanze geht es nicht weiter", await out.locator('[data-key="next"]').isDisabled());
+    const pickedNames = [];
+    for (const i of [0, 2]) { await out.getByRole("switch").nth(i).click(); pickedNames.push(await out.getByRole("switch").nth(i).getAttribute("aria-label")); }
+    await out.locator('[data-key="next"]').click();
+    await out.locator('[data-key="download"]').waitFor();
+    const asked = await calls(page, "export");
+    const groups = out.locator(".pb-mark").locator("[role=radiogroup]");
+    const state = () => groups.evaluateAll((all) => all.map((el) => el.querySelector("[aria-checked=true]").dataset.id || "-").join());
+    check("Export: nur die gewählten Pflanzen, von Hand Eingetragenes ist schon bestätigt", asked.length === 2 && (await state()) === "yes,-,-,yes,-,-" && (await out.locator(".pb-grouphead h3").first().textContent()) === `Pflanze 1: ${pickedNames[0]}`, `${asked.length} ${await state()}`);
+    await fits("Export, Antworten");
+    await page.screenshot({ path: `${outDir}export-mark-${mobile ? "mobile" : "desktop"}.png` });
+    await groups.nth(1).getByRole("radio", { name: "Nein" }).click();
+    await groups.nth(5).getByRole("radio", { name: "Ja", exact: true }).click();
+    await out.locator(".pb-df").getByRole("button", { name: "Schliessen" }).click();
+    check("Export: Antworten gehen nicht still verloren", (await frame.getByRole("dialog").last().textContent()).includes("verwerfen"));
+    await frame.getByRole("dialog").last().getByRole("button", { name: "Abbrechen" }).click();
+    // Am Telefon zuerst das Menü "Teilen": abgebrochen, dann vom Browser abgelehnt
+    const inner = page.frames().find((f) => f !== page.mainFrame());
+    if (mobile) {
+      await inner.evaluate(() => { navigator.canShare = () => true; navigator.share = async ({ files }) => { window.shared = files[0].name; throw new DOMException("", window.refuse ? "NotAllowedError" : "AbortError"); }; });
+      await out.locator('[data-key="download"]').click();
+      await inner.waitForFunction(() => window.shared);
+      await page.waitForTimeout(200);
+      check("Export am Telefon: Teilen abgebrochen heisst nicht exportiert", (await out.locator('[data-key="download"]').textContent()) === "Exportieren");
+      await inner.evaluate(() => { window.refuse = true; });
+    }
+    const [file] = await Promise.all([page.waitForEvent("download"), out.locator('[data-key="download"]').click()]);
+    const raw = readFileSync(await file.path(), "utf8");
+    const written = JSON.parse(raw);
+    check("Export: Datei mit Antworten und Version", /^open-plantbook-panel-\d{4}-\d\d-\d\d\.json$/.test(file.suggestedFilename()) && written.format === 1 && written.version === "9.8.7" && written.plants.map((p) => p.rises.map((r) => r.mark || "-").join("")).join() === "yesno-,yes-yes", JSON.stringify(written.plants.map((p) => p.rises)));
+    check("Export: kein Name in der Datei", pickedNames.every((name) => !raw.includes(name)) && written.plants.map((p) => p.plant).join() === "1,2");
+    await out.locator('[data-key="download"].pb-done').waitFor();
+    await out.locator(".pb-df").getByRole("button", { name: "Schliessen" }).click();
+    check("Export: danach schliesst das Fenster ohne Rückfrage", (await frame.getByRole("dialog").count()) === 1);
+  }
   await page.evaluate(() => { window.__server.foreign = true; });
   await dialog.locator('[data-key="save"]').click();
   await frame.locator(".pb-toast", { hasText: "inzwischen anderswo geändert" }).waitFor();

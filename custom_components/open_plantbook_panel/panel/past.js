@@ -29,7 +29,7 @@ export function openFind(ctx, plants, onDone = () => {}) {
     save.disabled = !n;
     save.querySelector("span").textContent = n === 1 ? t("findAddOne") : t("findAdd", { count: n });
   };
-  const dialog = openDialog(ctx.root, t, { title: t("findTitle"), small: true, body, footer: [button(t("cancel"), { onclick: () => dialog.close() }), save], onClose: () => { open = false; } });
+  const dialog = openDialog(ctx.root, t, { title: t("findTitle"), body, footer: [button(t("cancel"), { onclick: () => dialog.close() }), save], onClose: () => { open = false; } });
 
   const row = (plant, item) => {
     const when = ctx.date(Date.parse(item.at), { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });

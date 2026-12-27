@@ -1,6 +1,6 @@
 // Fenster "Einstellungen" fürs ganze Haus: Empfänger und Gruppen, Standard der Meldungen, Zeiten, Kartendesign, Allgemeines.
 const V = new URL(import.meta.url).search;
-const [{ h, icon, button, badge, field, toggle, stepper, tabs, openDialog, confirm, showSaved, toast }, { SHOW, preview, same }, { createTile }, { block, designPart, discard, info, line, origin, slot, withPreview }, push, { timesList }, { openFind }] = await Promise.all(["ui", "metrics", "tiles", "parts", "push", "times", "past"].map((name) => import(`./${name}.js${V}`)));
+const [{ h, icon, button, badge, field, toggle, stepper, tabs, openDialog, confirm, showSaved, toast }, { SHOW, preview, same }, { createTile }, { block, designPart, discard, info, line, origin, slot, withPreview }, push, { timesList }, { openFind }, { openExport }] = await Promise.all(["ui", "metrics", "tiles", "parts", "push", "times", "past", "export"].map((name) => import(`./${name}.js${V}`)));
 const { nameOf, notePreview, openGroup, recipientsEdit, repeatEdit, rulesEdit, textEdit, told, usersOf } = push;
 
 // onDone: das Fenster einer Pflanze darunter zeigt den Standard und muss ihn nachführen. Nur dann schliesst "Speichern": es führt dorthin zurück
@@ -151,6 +151,7 @@ export async function openHub(ctx, tab = "people", onDone = null) {
           info(t("aiInfo")), progress(),
         ]),
       wet.length > 0 && block(t("findTitle"), t("findAllText"), h("div", { class: "pb-actions" }, button(t(wet.length === 1 ? "find" : "findAll"), { iconName: "search", "data-key": "findall", onclick: () => openFind(ctx, wet) }))),
+      wet.length > 0 && block(t("exportTitle"), t("exportBlock"), h("div", { class: "pb-actions" }, button(t("exportOpen"), { iconName: "download", "data-key": "export", onclick: () => openExport(ctx, wet) }))),
       block("OpenPlantbook", "", line(badge(book.account ? "link" : "offline"), t(book.account ? "bookLinked" : "bookUnlinked"), t("bookWhere"), h("a", { class: "pb-btn", href: "/config/integrations/integration/open_plantbook_panel", target: "_top" }, t("change")))),
     ];
   });

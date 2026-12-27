@@ -257,6 +257,15 @@ export class House {
         (this.logs[msg.plant_id] ||= []).push({ id: `n${this.calls.length}`, at: ago(0), kind: { water: "watered", feed: "fertilized" }[msg.kind] || "done", data: { how: "panel", ...(msg.at && { earlier: msg.at }) }, who: "Kim" });
       },
       find_waterings: () => ({ since: ago(60), found: this.unknown ? [] : [[14, 22, 51], [20.4, 18, 47], [29, 21, 38]].filter(([d]) => !(this.logs[msg.plant_id] || []).some((e) => e.kind === "watered" && Math.abs(Date.parse(e.data.earlier || e.at) - Date.parse(ago(d))) < DAY / 2)).map(([d, from, to]) => ({ at: ago(d), from, to })) }),
+      export: () => {
+        const at = (days) => Math.round(Date.parse(ago(days)) / 1000);
+        const known = (this.logs[msg.plant_id] || []).filter((e) => e.kind === "watered");
+        return {
+          species: "Ficus lyrata", limits: { moisture: [20, 60] }, detect: { on: true, points: 10, confirm: 3 }, moisture: this.unknown ? [] : [[at(60), 24], [at(1), 40]], single_from: at(30), climate: {},
+          events: known.map((e) => ({ at: Math.round(Date.parse(e.data.earlier || e.at) / 1000), kind: "watered", how: e.data.how })),
+          rises: this.unknown ? [] : [[3, 22, 51, true, "yes"], [14, 34, 41, false, null], [29, 21, 38, true, null]].map(([d, from, to, sure, mark]) => ({ at: at(d), from, to, sure, mark })),
+        };
+      },
       add_waterings: () => {
         for (const { at, from, to } of msg.items) (this.logs[msg.plant_id] ||= []).push({ id: `h${at}`, at: ago(0), kind: "watered", data: { how: "history", earlier: at, from, to }, who: "Kim" });
         return { added: msg.items.length };

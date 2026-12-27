@@ -130,6 +130,18 @@ Der Knopf "Früheres Giessen suchen" sucht mit derselben Prüfung in den gespeic
 - Einzelne Messwerte bewahrt Home Assistant ab Werk zehn Tage auf, davor nur ein Mittel je Stunde. Älteres Giessen wird darum weniger sicher erkannt.
 - Steckte der Sensor früher in einem anderen Topf, gehören diese Funde nicht zu dieser Pflanze.
 
+### Daten exportieren
+
+Unter Zahnrad > "Allgemein" speicherst du die Messwerte ausgewählter Pflanzen als Datei, um damit die Erkennung des Giessens und die Schätzung der Tage zu prüfen. Nur Administratoren können das.
+
+1. Pflanzen wählen, "Weiter".
+2. Zu jedem Anstieg der Bodenfeuchte sagen, ob es Giessen war. Auch knappe Anstiege stehen da, die nicht als Giessen zählten: Sie zeigen, ob die Schwelle stimmt. Was du nicht sicher weisst, lässt du auf "Weiss nicht". Von Hand Eingetragenes ist schon beantwortet. Fehlt ein Giessen, trag es vorher in der Statistik nach.
+3. "Exportieren". Am Telefon öffnet sich das Menü "Teilen", am Computer wird die Datei heruntergeladen.
+
+- **Enthalten:** Bodenfeuchte (30 Tage einzeln, davor bis ein Jahr als Stundenmittel, soweit Home Assistant sie hat), Temperatur, Luftfeuchte, Helligkeit und Leitfähigkeit als Stundenmittel, Giessen, Düngen und Umtopfen, Grenzwerte, Einstellung der Erkennung, Art und deine Antworten.
+- **Nicht enthalten:** Namen von Pflanzen, Bereichen und Personen, Empfänger, Entity-IDs, Bilder und Zugangsdaten.
+- Die Integration sendet nichts. Die Giesszeiten verraten aber ungefähr, wann jemand zu Hause war: Gib die Datei nur weiter, wem du das sagen würdest.
+
 ## Tage bis zum Giessen
 
 Kachel, Karte und Statistik zeigen, in wie vielen Tagen die Bodenfeuchte voraussichtlich den Mindestwert erreicht. Die Statistik nennt dazu, mit wie viel Verlust pro Tag gerechnet wird, und wenn er sich eingrenzen lässt den Bereich, in dem es am ehesten liegt. Gerechnet wird mit den Messwerten der letzten 60 Tage:

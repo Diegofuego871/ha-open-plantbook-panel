@@ -138,7 +138,7 @@ section + .pb-frame { margin-top: 18px; }
 /* Dialog */
 .pb-dlg { width: min(1080px, calc(100vw - 40px)); height: min(840px, calc(100dvh - 40px)); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 22px; background: var(--pb-card); color: var(--pb-text); overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
 .pb-dlg[open] { display: flex; flex-direction: column; }
-/* fit-content, nicht auto: auto streckt einen <dialog> über die ganze Höhe */
+/* Nur für kurze Rückfragen. Jedes Fenster mit Inhalt ist gleich gross (Wunsch des Nutzers). fit-content, nicht auto: auto streckt einen <dialog> über die ganze Höhe */
 .pb-dlg.pb-small { width: min(400px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); }
 /* Easter Egg: gezeichnet über dem ganzen Panel, das dahinter sichtbar bleibt */
 .pb-egg { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: clip; outline: none; -webkit-tap-highlight-color: transparent; }
@@ -338,6 +338,10 @@ section + .pb-frame { margin-top: 18px; }
 .pb-line { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; }
 .pb-line + .pb-line { border-top: 1px solid var(--pb-line); }
 .pb-line > .pb-tx > b { font-weight: 500; }
+.pb-mark { display: flex; align-items: center; gap: 4px 16px; padding: 4px 0; }
+.pb-mark > .pb-line { flex: 1; min-width: 0; }
+.pb-mark > .pb-chips { flex: none; }
+.pb-mark + .pb-mark { border-top: 1px solid var(--pb-line); }
 .pb-list { display: grid; }
 /* Sensoren und Grenzwerte */
 .pb-grouphead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 18px 0 8px; }
@@ -466,6 +470,7 @@ div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-
   .pb-duo { grid-template-columns: minmax(0, 1fr); }
   .pb-limits { grid-template-columns: 74px minmax(0, 1fr) 74px; gap: 0 8px; }
         .pb-idcard > button.pb-photo { width: 88px; height: 88px; }
+  .pb-mark { display: block; padding: 0 0 12px; }
   .pb-line.pb-wrap { flex-wrap: wrap; }
   .pb-line.pb-wrap > .pb-tx { flex: 1 0 calc(100% - 48px); }
   .pb-line.pb-wrap > .pb-stepper { flex: 1; padding: 0 0 8px 48px; }

@@ -31,6 +31,7 @@ Verworfen: ein Eintrag oder Untereintrag je Pflanze. Beides führt Einstellungen
 | `readings.py` | Messwerte lesen, Einheiten umrechnen, Ausfall erkennen |
 | `judge.py` | Beurteilen: Grenzwert, Hysterese, Dauer, Giessen erkennen. Ohne Home Assistant testbar |
 | `past.py` | Früheres Giessen in den gespeicherten Messwerten suchen, mit derselben Prüfung wie `judge.py` |
+| `export.py` | Messwerte und Giessen ohne Namen für eine Datei zum Weitergeben |
 | `forecast.py` | Tage bis zum Giessen schätzen |
 | `state.py` | Laufzeitstand: Probleme, Erledigungen, Ausfälle. Getrennt von den Einstellungen |
 | `tracker.py` | Verfolgt jede Pflanze: Probleme mit Beginn, Ausfall, Giessen, Aufgaben |
@@ -134,6 +135,8 @@ Die Prüfung überlebt einen Neustart. Im Protokoll steht: von, auf, und durch w
 
 **Nachträglich:** `past.py` spielt die gespeicherten Messwerte durch dieselbe Prüfung, 30 Tage einzeln, davor bis ein Jahr als Stundenmittel. Eingetragen wird erst nach Bestätigung, mit dem Beginn des Anstiegs als Zeitpunkt. Die Suche läuft für eine Pflanze oder nacheinander für alle (Wunsch des Nutzers). Was im Protokoll innert 12 Stunden schon steht, kommt nicht nochmals. Ein älterer Eintrag ändert "Zuletzt" und Zeitplan nicht. Das gilt für jede Aufgabe: Eine noch nie erledigte beginnt mit dem Tag des Anlegens und lässt sich davor nachtragen. Ob sie schon erledigt wurde, sagt das Protokoll; reicht es nicht mehr so weit zurück, gilt sie als erledigt.
 
+**Export:** Die Schwellen oben sind Annahmen. Um sie an echten Töpfen zu prüfen, lädt ein Administrator je Pflanze Messwerte und Giessen als Datei herunter (Entscheid des Nutzers, 2026-12-27). Was der Sensor erkannte, beweist nicht, dass er recht hatte: Darum fragt das Panel zu jedem Anstieg "Ja", "Nein" oder "Weiss nicht", auch zu knappen ab 5 Punkten, die nicht zählten. Vorbelegt ist nur, was ein Mensch eingetragen hat. Die Antworten stehen nur in der Datei. `export.py` zählt jedes Feld einzeln auf, ein Test sucht nach Namen und Kennungen. Gesendet wird nichts, und solche Dateien kommen nie in dieses Repository.
+
 ### Tage bis zum Giessen
 
 Eine Gerade durch die letzten Werte genügt nicht: Der Tagesgang vieler Sensoren ist grösser als der Verlust eines Tages, viele melden nur ganze Prozente, und kurz nach dem Giessen läuft Wasser von selbst ab. Darum in Schritten (`forecast.py`):
@@ -232,6 +235,7 @@ Hochladen, am Telefon aufnehmen oder Adresse angeben. Das Gerät verkleinert das
 | WebSocket-Befehle | nur Administratoren, je Befehl getestet. Ausnahmen: `subscribe` und `log`, ohne Empfänger, Gruppen und Personen, und `done` nur für "Gegossen", ohne Nachtragen. Wen Home Assistant selbst nur lesen lässt, darf auch das nicht |
 | Entitäten | nach den Rechten von Home Assistant. Normale Benutzer können Grenzwerte ändern, Aufgaben abhaken, "Gegossen" und "Gedüngt" drücken. Wen Home Assistant nur lesen lässt, kann es nicht |
 | Dateien des Panels | ohne Anmeldung, weil der Browser Module ohne Token lädt. Feste Namensliste, nur `*.js`, keine Daten |
+| Export | nur Administratoren. Ohne Namen, Empfänger, Entity-IDs, Bilder und Zugangsdaten. Die Datei entsteht im Browser, nichts wird gesendet |
 | Eigene Bilder | Hochladen nur Administratoren, laden mit Anmeldung oder signierter Adresse |
 | Bildadresse von Hand | nur `https`, `/local/` und Mediathek. Home Assistant ruft sie nicht selbst ab |
 | Knöpfe in Mitteilungen | `event.context.user_id` muss einem Empfänger gehören. Kennungen im Knopf sind zufällig |

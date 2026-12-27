@@ -130,6 +130,18 @@ The button "Search past watering" applies the same check to the stored readings,
 - Home Assistant keeps single readings for ten days by default, before that only an hourly mean. Older watering is therefore detected less reliably.
 - If the sensor was in another pot before, those finds do not belong to this plant.
 
+### Export data
+
+Under the gear > "General" you save the readings of chosen plants as a file, to check the detection of watering and the estimated days with it. For administrators only.
+
+1. Choose plants, "Continue".
+2. Say for each rise of the soil moisture whether it was watering. Small rises that did not count as watering are listed too: they show whether the threshold is right. Leave what you are not sure about on "Don't know". What was entered by hand is already answered. If a watering is missing, add it in the statistics first.
+3. "Export". On the phone the share menu opens, on the computer the file is downloaded.
+
+- **Included:** soil moisture (30 days as single readings, before that up to one year as hourly means, as far as Home Assistant has them), temperature, humidity, light and conductivity as hourly means, watering, fertilizing and repotting, limits, the settings of the detection, the species and your answers.
+- **Not included:** names of plants, areas and people, recipients, entity IDs, pictures and credentials.
+- The integration sends nothing. The times of watering do show roughly when someone was at home: only pass the file on to someone you would tell that.
+
 ## Days until watering
 
 Tile, card and statistics show in how many days the soil moisture will probably reach the minimum. The statistics also give the daily loss it is based on and, if it can be narrowed down, the range in which it most likely lies. The calculation uses the readings of the last 60 days:

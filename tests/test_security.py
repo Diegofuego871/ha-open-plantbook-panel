@@ -47,6 +47,7 @@ COMMANDS: dict[str, dict] = {
     "done": {"plant_id": KEY, "kind": "water"},
     "find_waterings": {"plant_id": KEY},
     "add_waterings": {"plant_id": KEY, "items": [{"at": "2026-06-01T08:00:00Z", "from": 20, "to": 45}]},
+    "export": {"plant_id": KEY},
     "undo": {"plant_id": KEY, "entry_id": "x"},
     "save_house": {"house": {}},
     "follow_design": {"plant_ids": [KEY]},

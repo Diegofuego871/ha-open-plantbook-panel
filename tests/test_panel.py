@@ -131,6 +131,11 @@ def test_modules_start_after_what_they_import() -> None:
         assert "startTo(" in text and "Promise.all(" not in text, name
 
 
+def test_every_window_has_the_same_size() -> None:
+    """Klein ist nur die kurze Rückfrage in ui.js (Wunsch des Nutzers: alle Fenster gleich gross)."""
+    assert [f.name for f in sorted(PANEL.glob("*.js")) if "small: true" in f.read_text(encoding="utf-8")] == ["ui.js"]
+
+
 def test_every_theme_variable_is_used() -> None:
     """Was frame.js von Home Assistant ins Dokument des Panels überträgt, kommt dort auch vor."""
     listed = re.search(r"THEME_VARS = \[(.*?)\]", (PANEL / "frame.js").read_text(encoding="utf-8"), re.S)

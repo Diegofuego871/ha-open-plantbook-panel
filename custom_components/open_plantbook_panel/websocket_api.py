@@ -21,7 +21,7 @@ from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import area_registry as ar
 from homeassistant.util import dt as dt_util
 
-from . import past
+from . import export, past
 from .book import MIN_LETTERS, BookError
 from .const import DATA_MANAGER, DOMAIN, TASK_KINDS
 from .manager import Manager
@@ -41,7 +41,7 @@ PUBLIC = ("reason", "reasons", "value", "limit", "metrics", "how", "from", "to",
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for command in (
-        ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_save_areas, ws_done, ws_find_waterings, ws_add_waterings, ws_undo, ws_save_house, ws_follow_design, ws_save_group, ws_delete_group,
+        ws_subscribe, ws_log, ws_choices, ws_add_plant, ws_save_plant, ws_remove_plant, ws_save_order, ws_save_areas, ws_done, ws_find_waterings, ws_add_waterings, ws_export, ws_undo, ws_save_house, ws_follow_design, ws_save_group, ws_delete_group,
         ws_preview, ws_test_plant, ws_test_target, ws_book_search, ws_book_species, ws_translate,
     ):
         websocket_api.async_register_command(hass, command)
@@ -228,6 +228,15 @@ async def ws_find_waterings(hass: HomeAssistant, connection: Connection, msg: Ms
     """Vergangenes Giessen in den gespeicherten Messwerten suchen. Trägt nichts ein."""
     if (manager := _manager(hass, connection, msg)) is not None:
         connection.send_result(msg["id"], await past.async_find(hass, manager.settings.plants[msg["plant_id"]], manager.log, msg["plant_id"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/export", vol.Required("plant_id"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_export(hass: HomeAssistant, connection: Connection, msg: Msg) -> None:
+    """Messwerte und Giessen einer Pflanze ohne Namen, für die Datei, die der Benutzer selbst weitergibt."""
+    if (manager := _manager(hass, connection, msg)) is not None:
+        connection.send_result(msg["id"], await export.async_export(hass, manager.settings.plants[msg["plant_id"]], manager.log, msg["plant_id"]))
 
 
 PERCENT = vol.All(vol.Coerce(float), vol.Range(0, 100))

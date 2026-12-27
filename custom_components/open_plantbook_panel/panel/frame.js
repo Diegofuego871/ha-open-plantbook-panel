@@ -14,7 +14,7 @@ export const THEME_VARS = [
 // Alle Module gleichzeitig anfordern: sie importieren einander der Reihe nach, sonst holte der Browser eine Datei nach der anderen.
 // Neue Datei unter panel/: hier eintragen, nach allem, was sie beim Start importiert (tests/test_panel.py prüft Liste und Reihenfolge).
 // Was nach dem Panel steht, wird erst bei Bedarf geladen.
-export const MODULES = ["styles", "icons", "strings", "ui", "metrics", "order", "context", "pictures", "tiles", "parts", "species", "past", "text", "times", "push", "hub", "settings-dialog", "chart", "stats", "detail", "open-plantbook-panel", "egg"];
+export const MODULES = ["styles", "icons", "strings", "ui", "metrics", "order", "context", "pictures", "tiles", "parts", "species", "past", "export", "text", "times", "push", "hub", "settings-dialog", "chart", "stats", "detail", "open-plantbook-panel", "egg"];
 
 // Gleicher Cache-Buster wie am Einstieg (?v=...), damit nach einem Update nie eine alte Datei zum neuen Einstieg geladen wird
 function preload(doc, base, search, names) {

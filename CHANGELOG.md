@@ -2,6 +2,16 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.6.0] - 2026-12-27
+
+### Added
+
+- Export data: under "General" in the settings, the soil moisture, climate readings and watering of chosen plants can be saved as a file, without names. Before that you say for each rise whether it was watering. With such data the detection of watering and the days until watering can be checked on real pots. The integration sends nothing.
+
+### Changed
+
+- All windows now have the same size, including "Past watering", groups, adding a past watering and entering a species by hand. Only short questions stay small.
+
 ## [0.5.0] - 2026-12-27
 
 ### Added

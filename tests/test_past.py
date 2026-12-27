@@ -1,8 +1,9 @@
-"""Vergangenes Giessen aus den gespeicherten Messwerten. Alle Werte sind erfunden."""
+"""Vergangenes Giessen aus den gespeicherten Messwerten und ihr Export. Alle Werte sind erfunden."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+import json
 
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
@@ -10,6 +11,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 import pytest
 
+from custom_components.open_plantbook_panel.export import rises
 from custom_components.open_plantbook_panel.past import replay, thin
 from custom_components.open_plantbook_panel.state import parse
 
@@ -106,3 +108,65 @@ async def test_bad_items(garden: Garden, ask) -> None:
     key, at = await garden.plant(), dt_util.utcnow().isoformat()
     for items in ([], [{"at": "gestern", "from": 1, "to": 2}], [{"at": at, "from": -1, "to": 2}], [{"at": at, "from": 1, "to": 200}], [{"at": at}]):
         assert await ask("add_waterings", plant_id=key, items=items) == "invalid_format"
+
+
+def test_rises_below_the_threshold_are_marked_as_unsure() -> None:
+    """Gerade die knappen zeigen, ob die Schwelle stimmt. In Stundenmitteln sucht sie niemand: dort hebt schon die Sonne den Wert."""
+    small = points((0, 34), (1, 34), (2, 40), (2.2, 41), (2.4, 41), (30, 36), (31, 52), (31.2, 53), (31.5, 53), (40, 50))
+    plant = {"limits": {"moisture": LIMITS}, "detect_points": 10, "detect_confirm": 3}
+    now = START + timedelta(hours=60)
+    found = rises([], small, plant, now)
+    assert [(item["sure"], item["from"], item["to"]) for item in found] == [(True, 36, 53), (False, 34, 41)]
+    assert found[1]["at"] == int((START + timedelta(hours=2)).timestamp())
+    assert [item["sure"] for item in rises(small, [], plant, now)] == [True]
+
+
+async def test_export(recorded, ask) -> None:
+    garden, key, old = recorded
+    hass, manager = garden.hass, garden.manager
+    async_import_statistics(
+        hass,
+        {"mean_type": StatisticMeanType.ARITHMETIC, "has_sum": False, "name": None, "source": "recorder", "statistic_id": "sensor.geheim_temperature", "unit_of_measurement": "°F", "unit_class": "temperature"},
+        [{"start": old, "mean": 68, "min": 60, "max": 70}],
+    )
+    await async_wait_recording_done(hass)
+    user = await hass.auth.async_create_user("Geheime Person")
+    own = {"id": "b" * 32, "kind": "own", "every": 9, "name": "Geheime Aufgabe"}
+    repot = {"id": "c" * 32, "kind": "repot", "every": 90, "name": "Geheimer Topf"}
+    await garden.change(
+        key, name="Geheime Pflanze", species={"pid": "x", "latin": "Ficus lyrata", "common": "Geigenfeige"}, tasks=[own, repot],
+        sensors={"moisture": "sensor.topf_moisture", "temperature": "sensor.geheim_temperature"}, own={"recipients": {"list": ["notify.mobile_app_geheim"]}},
+    )
+    new, first = (await ask("find_waterings", plant_id=key))["found"]
+    await ask("add_waterings", plant_id=key, items=[first])
+    manager.tracker.async_done(key, "own", task_id=own["id"], user=user.id)
+    manager.tracker.async_done(key, "repot", task_id=repot["id"], user=user.id)
+    manager.log.async_add(key, "sent", targets=["Geheimes Telefon"], reasons=["moisture_low"], user=user.id)
+
+    answer = await ask("export", plant_id=key)
+    assert set(answer) == {"species", "limits", "detect", "moisture", "single_from", "climate", "events", "rises"}
+    assert answer["species"] == "Ficus lyrata" and answer["detect"] == {"on": True, "points": 10, "confirm": 3}
+    # Zuerst Stundenmittel, dann einzelne Werte
+    times = [at for at, _ in answer["moisture"]]
+    assert times == sorted(times) and answer["moisture"][0] == [int((old + timedelta(minutes=30)).timestamp()), 25]
+    assert [value for at, value in answer["moisture"] if at >= answer["single_from"]] == [24, 30, 44, 45, 46]
+    assert answer["climate"] == {"temperature": [[int(old.timestamp()), 20]]}, "in Grad Celsius"
+    assert [(event["kind"], event.get("how")) for event in answer["events"]] == [("watered", "history"), ("repotted", "panel")]
+    assert answer["events"][0]["at"] == int(parse(first["at"]).timestamp())
+    # Nur was ein Mensch eingetragen hat, gilt schon als bestätigt
+    assert [(item["at"], item["sure"], item["mark"]) for item in answer["rises"]] == [(int(parse(new["at"]).timestamp()), True, None), (int(parse(first["at"]).timestamp()), True, "yes")]
+    text = json.dumps(answer, ensure_ascii=False)
+    assert not [word for word in ("eheim", "Geigenfeige", "sensor.", "notify.", key, user.id, own["id"]) if word in text]
+
+
+async def test_export_detected_is_not_confirmed(recorded, ask) -> None:
+    garden, key, _ = recorded
+    (new, _) = (await ask("find_waterings", plant_id=key))["found"]
+    garden.manager.log.async_add(key, "watered", how="sensor", earlier=new["at"])
+    assert (await ask("export", plant_id=key))["rises"][0]["mark"] is None
+
+
+async def test_export_without_recorder(garden: Garden, ask) -> None:
+    key = await garden.plant("Efeu", sensors={"temperature": await garden.sense("temperature", 21)})
+    answer = await ask("export", plant_id=key)
+    assert (answer["species"], answer["moisture"], answer["single_from"], answer["climate"], answer["rises"]) == (None, [], None, {}, [])

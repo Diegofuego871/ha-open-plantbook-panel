@@ -49,7 +49,7 @@ export function openManual(ctx, p, onDone) {
   // Eine Art von OpenPlantbook behält ihre Kennung nur, solange der lateinische Name stimmt
   let { common = "", latin = "" } = p.species || {};
   const dialog = openDialog(ctx.root, t, {
-    title: t("speciesTitle"), small: true,
+    title: t("speciesTitle"),
     body: h("div", {}, h("p", { class: "pb-sub" }, t("speciesText")), field(t("speciesCommon"), input(t("speciesCommon"), common, (v) => { common = v; }, { maxlength: 120, "data-key": "common" })), field(t("speciesLatin"), input(t("speciesLatin"), latin, (v) => { latin = v; }, { maxlength: 120, "data-key": "latin" }))),
     footer: [button(t("cancel"), { onclick: () => dialog.close() }), button(t("apply"), { primary: true, iconName: "check", "data-key": "apply", onclick: () => {
       [common, latin] = [common.trim(), latin.trim()];

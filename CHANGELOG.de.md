@@ -2,6 +2,16 @@
 
 [English](CHANGELOG.md)
 
+## [0.6.0] - 2026-12-27
+
+### Neu
+
+- Daten exportieren: In den Einstellungen unter "Allgemein" lassen sich Bodenfeuchte, Klimawerte und Giessen ausgewählter Pflanzen als Datei speichern, ohne Namen. Vorher sagst du zu jedem Anstieg, ob es Giessen war. Mit solchen Daten lassen sich die Erkennung des Giessens und die Tage bis zum Giessen an echten Töpfen prüfen. Die Integration sendet nichts.
+
+### Geändert
+
+- Alle Fenster sind jetzt gleich gross, auch "Früheres Giessen", "Gruppe", "Nachtragen" und die Art von Hand. Nur kurze Rückfragen bleiben klein.
+
 ## [0.5.0] - 2026-12-27
 
 ### Neu

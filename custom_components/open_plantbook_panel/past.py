@@ -67,8 +67,8 @@ def thin(points: Iterable[Point]) -> list[Point]:
     return kept
 
 
-def _load(hass: HomeAssistant, entity_id: str, now: datetime, detailed: timedelta, span: timedelta) -> list[Point]:
-    """Läuft im Thread des Recorders."""
+def _load(hass: HomeAssistant, entity_id: str, now: datetime, detailed: timedelta, span: timedelta) -> tuple[list[Point], list[Point]]:
+    """Stundenmittel und einzelne Werte. Läuft im Thread des Recorders."""
     # Erst hier: ohne eingeschalteten Recorder fehlt sein Datenbankpaket
     from homeassistant.components.recorder.history import state_changes_during_period
     from homeassistant.components.recorder.statistics import statistics_during_period
@@ -86,14 +86,20 @@ def _load(hass: HomeAssistant, entity_id: str, now: datetime, detailed: timedelt
         points.append((at, None if mean is None or not 0 <= mean <= 100 else round(mean, 1)))
     if points and single and until - points[-1][0] > timedelta(minutes=90):
         points.append((points[-1][0] + timedelta(hours=1), None))
-    return points + single
+    return points, single
 
 
-async def load(hass: HomeAssistant, entity_id: str, now: datetime, *, detailed: timedelta = DETAILED, span: timedelta = SPAN) -> list[Point]:
-    """Gespeicherte Bodenfeuchte: `detailed` zurück jeder Wert, davor bis `span` ein Mittel je Stunde. Nur mit geladenem Recorder aufrufen."""
+async def load_parts(hass: HomeAssistant, entity_id: str, now: datetime, *, detailed: timedelta = DETAILED, span: timedelta = SPAN) -> tuple[list[Point], list[Point]]:
+    """Gespeicherte Bodenfeuchte: davor bis `span` ein Mittel je Stunde, dann `detailed` zurück jeder Wert. Nur mit geladenem Recorder aufrufen."""
     from homeassistant.components.recorder import get_instance
 
     return await get_instance(hass).async_add_executor_job(_load, hass, entity_id, now, detailed, span)
+
+
+async def load(hass: HomeAssistant, entity_id: str, now: datetime, *, detailed: timedelta = DETAILED, span: timedelta = SPAN) -> list[Point]:
+    """Beides hintereinander."""
+    older, single = await load_parts(hass, entity_id, now, detailed=detailed, span=span)
+    return older + single
 
 
 def known(log: Log, key: str, at: datetime) -> bool:

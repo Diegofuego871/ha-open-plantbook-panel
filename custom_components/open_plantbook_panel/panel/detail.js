@@ -55,7 +55,7 @@ function openEarlier(ctx, plant, onDone = () => {}) {
     const task = plant.tasks.find((x) => x.id === what);
     if (await markDone(ctx, plant, task?.kind || what, task, save, at.toISOString())) { dialog.close(); onDone(); }
   } });
-  const dialog = openDialog(ctx.root, t, { title: t("earlierTitle"), small: true, body: h("div", {}, h("div", { class: "pb-section" }, h("div", { class: "pb-ch" }, t("earlierWhat")), chips({ label: t("earlierWhat"), value: what, items, onChange: (v) => { what = v; } })), field(t("earlierWhen"), when)),
+  const dialog = openDialog(ctx.root, t, { title: t("earlierTitle"), body: h("div", {}, h("div", { class: "pb-section" }, h("div", { class: "pb-ch" }, t("earlierWhat")), chips({ label: t("earlierWhat"), value: what, items, onChange: (v) => { what = v; } })), field(t("earlierWhen"), when)),
     footer: [button(t("cancel"), { onclick: () => dialog.close() }), save] });
 }
 
