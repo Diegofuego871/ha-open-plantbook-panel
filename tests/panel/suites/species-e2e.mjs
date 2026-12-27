@@ -47,6 +47,8 @@ for (const mobile of devices) {
   await dialog.locator('[data-key="next"]').click();
   check("Grenzwerte der Art", (await dialog.locator('[data-key="limit:moisture:0"]').inputValue()) === "18" && /OpenPlantbook/.test(await dialog.textContent()));
   await dialog.locator('[data-key="now"]').click();
+  // Mit Feuchtesensor öffnet sich danach die Suche nach früherem Giessen
+  await frame.getByRole("dialog", { name: "Früheres Giessen" }).getByRole("button", { name: "Abbrechen" }).click();
   await dialog.waitFor({ state: "detached" });
   const [{ plant }] = await calls(page, "add_plant");
   check("Gespeichert mit Kennung, Bild und Pflege", plant.species.pid === "pilea erfunden" && plant.picture.from === "opb" && plant.limits.moisture.join() === "18,50" && !!plant.species.care.watering);
