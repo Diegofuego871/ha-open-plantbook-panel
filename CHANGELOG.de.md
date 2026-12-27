@@ -2,6 +2,36 @@
 
 [English](CHANGELOG.md)
 
+## [0.4.0] - 2026-12-27
+
+### Neu
+
+- Die Statistik zeigt neben den Tagen bis zum Giessen auch den Bereich, in dem es am ehesten liegt.
+
+### Geändert
+
+- Die Tage bis zum Giessen werden neu berechnet. Kleine Mengen Wasser, Stillstand und ein gezogener Sensor verfälschen die Zahl viel weniger, und sie springt nicht mehr mit jedem einzelnen Prozent. Solange die Feuchte nach dem Giessen noch steigt, erscheint keine Zahl.
+- Mehrmals "Gegossen" innert einer Minute zählt einmal.
+- Wird ein Sensor entfernt, während sein Problem läuft, steht im Protokoll neu auch das Ende.
+- Der Status bei trockener Erde heisst in Home Assistant jetzt "Braucht Wasser" wie im Panel. Der Zustandswert für Automationen bleibt gleich.
+- Installation über den Marketplace von Home Assistant, dort mit Kategorie. Das Handbuch nennt die vierte Akku-Option "Nur Symbol" und sagt, was Benutzer ohne Administratorrechte über Entitäten bedienen können.
+
+### Behoben
+
+- Bei ausgeschalteter Sammelmeldung gingen gescheiterte Mitteilungen verloren, und zugestellte kamen doppelt. Jede Mitteilung wird jetzt für sich wiederholt.
+- Ein anderer Bodensensor gilt nicht mehr als Giessen.
+- Eine Aufgabe mit verlängertem Abstand meldet sich zur richtigen Zeit wieder.
+- Älteres Umtopfen, Schneiden und Erledigen eigener Aufgaben nachzutragen, setzt "Zuletzt" nicht mehr zurück.
+- "Gegossen" und neue Probleme werden sofort gespeichert, auch wenn Sensoren sehr oft melden.
+- Nach einer gescheiterten Einrichtung kommen Mitteilungen nicht mehr doppelt, und das Panel fehlt nicht mehr bis zum Neustart.
+- Minimum und Maximum gleichzeitig setzen, etwa in einer Szene, verliert keinen Wert mehr.
+- Was du änderst, während gespeichert wird, geht nicht mehr verloren. Schnelles Tippen legt eine Pflanze nur einmal an, und "Übernehmen" wartet, bis das Foto hochgeladen ist.
+- Offene Fenster bleiben nach dem Neuladen und nach einem Neustart von Home Assistant aktuell.
+- Das Pflanzenbild im Reiter "Anzeige" ist wieder in voller Grösse zu sehen.
+- Die Statistik zeichnet auch sehr viele Messwerte. "Durchschnitt" bricht auf dem Telefon nicht mehr um.
+- Ersetzte Bilder und Bilder entfernter Pflanzen werden sofort gelöscht. Grosse Bilder brauchen beim Hochladen weniger Speicher.
+- Unerwartete Antworten von OpenPlantbook führen nicht mehr zu Fehlern. Die Anmeldung folgt keiner Weiterleitung, die Zugangsdaten gehen nur an OpenPlantbook.
+
 ## [0.3.0] - 2026-12-26
 
 ### Neu

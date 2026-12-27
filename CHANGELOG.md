@@ -2,6 +2,36 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- Next to the days until watering, the statistics now show the range in which it most likely lies.
+
+### Changed
+
+- The days until watering are calculated in a new way. Small amounts of water, standstill and a pulled sensor distort the number much less, and it no longer jumps with every single percent. While the moisture is still rising after watering, no number is shown.
+- Pressing "Watered" several times within a minute counts once.
+- When a sensor is removed while its problem is active, the log now also shows the end.
+- The status for dry soil is now called "Needs water" in Home Assistant, as in the panel. The state value for automations stays the same. "Fertilized" is spelled the same everywhere.
+- Installation through the Home Assistant Marketplace, where the integration now has a category. The manual lists the fourth battery option "Symbol only" and says what users without administrator rights can operate through entities.
+
+### Fixed
+
+- With the combined message turned off, failed notifications were lost and delivered ones arrived twice. Each notification is now repeated on its own.
+- Choosing another soil sensor no longer counts as watering.
+- A task with a longer interval reports again at the right time.
+- Adding older repotting, pruning or own tasks later no longer moves "Last" back.
+- "Watered" and new problems are saved at once, even when sensors report very often.
+- After a failed setup, notifications no longer arrive twice and the panel is no longer missing until a restart.
+- Setting minimum and maximum at the same time, for example in a scene, no longer loses a value.
+- Changes made while saving are no longer lost. Fast tapping creates a plant only once, and "Apply" waits until the photo is uploaded.
+- Open windows stay up to date after a reload and after a restart of Home Assistant.
+- The plant picture in the "Display" tab is shown in full size again.
+- The statistics also draw very large numbers of readings.
+- Replaced pictures and pictures of removed plants are deleted at once. Large pictures need less memory during upload.
+- Unexpected answers from OpenPlantbook no longer cause errors. The login follows no redirect, the credentials only go to OpenPlantbook.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

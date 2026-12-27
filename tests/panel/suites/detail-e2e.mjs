@@ -27,8 +27,8 @@ for (const mobile of devices) {
     return (await dialog.locator(".pb-now2 .pb-sub").allTextContents()).slice(1).join(" | ").replace(/\u00a0/g, " ");
   };
   const told = [await estimate(1), await estimate(9, 24), await estimate(0.35), await estimate(0.1), await estimate(0)];
-  check("Bereich der Schätzung", told[0] === "Am ehesten in 6 bis 13 Tagen | Verliert zurzeit 1 % pro Tag" && told[1] === "Verliert zurzeit 9 % pro Tag"
-    && told[2] === "Am ehesten frühestens in 18 Tagen | Verliert zurzeit 0,4 % pro Tag" && told[3] === "Verliert zurzeit 0,1 % pro Tag" && /^Zurzeit keine Schätzung/.test(told[4]), JSON.stringify(told));
+  check("Bereich der Schätzung", told[0] === "Giessen am ehesten in 6 bis 13 Tagen | Verliert zurzeit 1 % pro Tag" && told[1] === "Verliert zurzeit 9 % pro Tag"
+    && told[2] === "Giessen frühestens in etwa 18 Tagen | Verliert zurzeit 0,4 % pro Tag" && told[3] === "Verliert zurzeit 0,1 % pro Tag" && /^Zurzeit keine Schätzung/.test(told[4]), JSON.stringify(told));
   check("Mit Bereich ragt nichts hinaus", !(await overflow(frame)), await overflow(frame));
   const mean = dialog.locator(".pb-facts span", { hasText: /^Durchschnitt$/ }).first();
   check("Kein Wort bricht in den Kennzahlen um", (await mean.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))) < 1.5);
