@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import pytest
@@ -9,9 +10,27 @@ from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 
-from custom_components.open_plantbook_panel.const import DOMAIN
 
-from .common import Garden
+class Outdated(logging.Handler):
+    """Was Home Assistant über veraltete Schnittstellen in dieser Integration ins Log schreibt."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.found: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        said = record.getMessage()
+        if "open_plantbook_panel" in said and ("Detected" in said or "deprecated" in said):
+            self.found.append(said)
+
+
+# Vor dem ersten Import der Integration: Eine veraltete Konstante meldet Home Assistant nur einmal, und zwar beim Import, lange vor jedem Test
+OUTDATED = Outdated()
+logging.getLogger().addHandler(OUTDATED)
+
+from custom_components.open_plantbook_panel.const import DOMAIN  # noqa: E402
+
+from .common import Garden  # noqa: E402
 
 
 @pytest.fixture
@@ -33,15 +52,10 @@ def custom_integration(request: pytest.FixtureRequest) -> None:
 
 
 @pytest.fixture(autouse=True)
-def no_deprecated_home_assistant_use(caplog: pytest.LogCaptureFixture):
+def no_deprecated_home_assistant_use():
     """Veraltete Schnittstellen meldet Home Assistant nur im Log; hier werden sie zum Fehler."""
     yield
-    hits = [
-        record.getMessage()
-        for when in ("setup", "call", "teardown")
-        for record in caplog.get_records(when)
-        if f"custom integration '{DOMAIN}'" in record.getMessage() and "Detected" in record.getMessage()
-    ]
+    hits, OUTDATED.found = OUTDATED.found, []
     assert not hits, hits[0]
 
 
