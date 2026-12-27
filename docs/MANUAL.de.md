@@ -210,11 +210,11 @@ Für jede Pflanze gibt es ein Gerät. Die Kennungen sind in jeder Sprache gleich
 | `sensor.plant_<name>_status` | `ok`, `problem`, `no_data` |
 | `sensor.plant_<name>_reason` | wichtigster Grund, z. B. `moisture_low`; alle als Attribut |
 | `binary_sensor.plant_<name>_problem`, `_care_due` | für einfache Automationen |
-| `number.plant_<name>_<messwert>_min`, `_max` | Grenzwerte, einstellbar |
+| `number.plant_<name>_<messwert>_min`, `_max` | Grenzwerte, einstellbar, auch für normale Benutzer |
 | `sensor.plant_<name>_last_watered`, `_last_fertilized`, `_next_care` | Zeitpunkte |
 | `button.plant_<name>_watered`, `_fertilized` | bestätigen |
 | `sensor.plant_<name>_card` | Daten der Dashboard-Karte |
-| `todo.plant_care` | was gerade zu tun ist, für alle Pflanzen. Abhaken heisst erledigt |
+| `todo.plant_care` | was gerade zu tun ist, für alle Pflanzen. Abhaken heisst erledigt, auch für normale Benutzer |
 
 Dazu kommen Zähler fürs ganze Haus: Pflanzen mit Problem, ohne Messwerte und mit fälliger Pflege.
 
@@ -236,8 +236,8 @@ Beide Integrationen laufen nebeneinander, diese ändert nichts an fremden Entit�
 
 ## Sicherheit
 
-- Ansehen und "Gegossen" eintragen dürfen alle Benutzer, alles andere nur Administratoren. Das prüft der Server bei jedem Befehl. Empfänger, Gruppen und Namen von Personen bekommen andere gar nicht zu sehen.
-- "Gegossen" und "Gedüngt" sind Knöpfe von Home Assistant: Sie wirken für jeden, der die Entität bedienen darf.
+- Im Panel dürfen alle Benutzer ansehen und "Gegossen" eintragen, alles andere nur Administratoren. Das prüft der Server bei jedem Befehl. Empfänger, Gruppen und Namen von Personen bekommen andere gar nicht zu sehen.
+- Die Entitäten folgen den Rechten von Home Assistant: Auch normale Benutzer können dort die Grenzwerte ändern, Aufgaben in der Aufgabenliste abhaken und die Knöpfe "Gegossen" und "Gedüngt" drücken.
 - Die Zugangsdaten zu OpenPlantbook stehen nur im Eintrag der Integration, dort im Klartext wie bei jeder Integration. Sie erscheinen nie im Panel, in Zuständen oder im Log.
 - Eigene Bilder gibt es nur mit Anmeldung oder über eine signierte Adresse. In Mitteilungen gilt sie 24 Stunden.
 - An OpenPlantbook gehen nur deine Suche und die gewählte Art, keine Messwerte. Beim Laden der Bilder sieht der Dienst die IP-Adresse des Geräts, das sie anzeigt.

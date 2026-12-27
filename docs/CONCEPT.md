@@ -13,7 +13,8 @@ Eine Installation statt drei. Sie ersetzt Plant Monitor (mit Flower Card) und di
 |---|---|---|
 | Varianten im Mockup | überall A, "Sensoren und Grenzwerte" B (getrennt) | Nutzer |
 | Lichtsumme (DLI), VPD, Vorhersage, Upload | nicht in 1.0. DLI, VPD und Vorhersage in 1.1, Upload in 1.2 (Vorhersage seit 0.3.0) | Empfehlung, Nutzer hat nicht widersprochen |
-| "Gegossen" im Panel | jeder Benutzer (Entscheid 2026-12-26), mit Rückfrage, wenn der Sensor in den letzten 12 Stunden kein Giessen erkannt hat. Alles andere nur Administratoren. Der Knopf in der Mitteilung geht für jeden Empfänger, die Knopf-Entität folgt den Rechten von Home Assistant | ebenso |
+| "Gegossen" im Panel | jeder Benutzer (Entscheid 2026-12-26), mit Rückfrage, wenn der Sensor in den letzten 12 Stunden kein Giessen erkannt hat. Alles andere nur Administratoren. Der Knopf in der Mitteilung geht für jeden Empfänger | ebenso |
+| Entitäten zum Bedienen | Grenzwerte (`number`), Aufgabenliste (`todo`) und die Knöpfe "Gegossen" und "Gedüngt" (`button`) folgen den Rechten von Home Assistant: Jeder normale Benutzer kann sie bedienen, auch wenn dasselbe im Panel nur Administratoren können. Keine eigene Sperre (Entscheid 2026-12-27) | Nutzer |
 | Bilder von OpenPlantbook | direkt laden, nicht kopieren. Deren Bildserver sieht dabei die IP-Adresse des Browsers oder Telefons | ebenso |
 | Name "Open Plantbook Panel" | behalten, mit Hinweis "inoffizielles Projekt" | ebenso |
 
@@ -216,6 +217,7 @@ Hochladen, am Telefon aufnehmen oder Adresse angeben. Das Gerät verkleinert das
 |---|---|
 | Panel | jeder Benutzer. Ohne Administratorrechte nur Übersicht, Detail, Protokoll und der Knopf "Gegossen" |
 | WebSocket-Befehle | nur Administratoren, je Befehl getestet. Ausnahmen: `subscribe` und `log`, ohne Empfänger, Gruppen und Personen, und `done` nur für "Gegossen", ohne Nachtragen. Wen Home Assistant selbst nur lesen lässt, darf auch das nicht |
+| Entitäten | nach den Rechten von Home Assistant. Normale Benutzer können Grenzwerte ändern, Aufgaben abhaken, "Gegossen" und "Gedüngt" drücken. Wen Home Assistant nur lesen lässt, kann es nicht |
 | Dateien des Panels | ohne Anmeldung, weil der Browser Module ohne Token lädt. Feste Namensliste, nur `*.js`, keine Daten |
 | Eigene Bilder | Hochladen nur Administratoren, laden mit Anmeldung oder signierter Adresse |
 | Bildadresse von Hand | nur `https`, `/local/` und Mediathek. Home Assistant ruft sie nicht selbst ab |

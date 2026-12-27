@@ -210,11 +210,11 @@ Each plant is a device. The IDs are the same in every language.
 | `sensor.plant_<name>_status` | `ok`, `problem`, `no_data` |
 | `sensor.plant_<name>_reason` | most important reason, e.g. `moisture_low`; all of them as an attribute |
 | `binary_sensor.plant_<name>_problem`, `_care_due` | for simple automations |
-| `number.plant_<name>_<reading>_min`, `_max` | limits, adjustable |
+| `number.plant_<name>_<reading>_min`, `_max` | limits, adjustable, also for normal users |
 | `sensor.plant_<name>_last_watered`, `_last_fertilized`, `_next_care` | times |
 | `button.plant_<name>_watered`, `_fertilized` | confirm |
 | `sensor.plant_<name>_card` | data of the dashboard card |
-| `todo.plant_care` | what needs doing now, for all plants. Ticking off means done |
+| `todo.plant_care` | what needs doing now, for all plants. Ticking off means done, also for normal users |
 
 There are also counters for the whole house: plants with a problem, without readings and with care due.
 
@@ -236,8 +236,8 @@ Both integrations run side by side; this one changes nothing on other entities. 
 
 ## Security
 
-- All users may look and enter "Watered"; everything else is for administrators only. The server checks this for every command. Others never receive recipients, groups or names of persons.
-- "Watered" and "Fertilized" are buttons of Home Assistant: they work for everyone who may operate the entity.
+- In the panel all users may look and enter "Watered"; everything else is for administrators only. The server checks this for every command. Others never receive recipients, groups or names of persons.
+- The entities follow the permissions of Home Assistant: normal users can also change the limits there, tick off tasks in the to-do list and press the buttons "Watered" and "Fertilized".
 - The OpenPlantbook credentials are only stored in the entry of the integration, in plain text like for any integration. They never appear in the panel, in states or in the log.
 - Own pictures require a sign-in or a signed address. In notifications it is valid for 24 hours.
 - OpenPlantbook only receives your search and the chosen species, no readings. When pictures load, the service sees the IP address of the device showing them.
