@@ -17,7 +17,7 @@ from homeassistant.core import HomeAssistant
 from yarl import URL
 
 from custom_components.open_plantbook_panel import panel as panel_module
-from custom_components.open_plantbook_panel.const import METRICS, PANEL_ELEMENT, PANEL_ENTRY_FILE, PANEL_STATIC_URL_PATH, PANEL_URL_PATH, PANEL_VERSION, TASK_KINDS
+from custom_components.open_plantbook_panel.const import LOG_MAX, METRICS, PANEL_ELEMENT, PANEL_ENTRY_FILE, PANEL_STATIC_URL_PATH, PANEL_URL_PATH, PANEL_VERSION, TASK_KINDS
 from custom_components.open_plantbook_panel.content import PIECES
 from custom_components.open_plantbook_panel.panel import PanelFilesView, _panel_files
 from custom_components.open_plantbook_panel.settings import SHOW
@@ -161,6 +161,12 @@ def test_every_text_exists_in_both_languages_and_is_used() -> None:
     codes = set(re.findall(r'send_error\(msg\["id"\], "(\w+)"', (PANEL.parent / "websocket_api.py").read_text(encoding="utf-8")))
     codes |= set(re.findall(r'"error": "(\w+)"', (PANEL.parent / "pictures.py").read_text(encoding="utf-8")))
     assert {f"err_{code}" for code in codes} <= set(german)
+
+
+def test_the_log_names_its_limit() -> None:
+    """Das Panel sagt, wie lange Einträge bleiben. Nach LOG_MAX Einträgen gehen die ältesten schon früher."""
+    strings = _node(f'const m = await import("{(PANEL / "strings.js").as_uri()}"); console.log(JSON.stringify(m.STRINGS))')
+    assert all(str(LOG_MAX) in texts["logKept"] for texts in strings.values())
 
 
 def test_messages_and_panel_use_the_same_words() -> None:

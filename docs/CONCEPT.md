@@ -41,7 +41,7 @@ Verworfen: ein Eintrag oder Untereintrag je Pflanze. Beides führt Einstellungen
 | `notifier.py`, `schedule.py` | Was wann an wen geht; Uhrzeiten und Ruhezeit |
 | `phones.py`, `calls.py` | Telefone, Gruppen und ihre Benutzer; Aufruf mit Zeitlimit |
 | `texts.py`, `content.py` | Texte in zwei Sprachen, Bausteine |
-| `log.py` | Protokoll je Pflanze, ein Jahr |
+| `log.py` | Protokoll je Pflanze, ein Jahr, höchstens 1000 Einträge |
 | `websocket_api.py`, `panel.py`, `panel/*.js` | Befehle, Panel, Karte |
 
 ## Datenmodell
