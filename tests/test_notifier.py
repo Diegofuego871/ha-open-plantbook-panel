@@ -442,6 +442,22 @@ async def test_no_answer_ends_the_retries(garden: Garden, post: Post, monkeypatc
     assert tried == [ANNA] * 2
 
 
+async def test_a_plant_removed_while_retrying_leaves_no_log(garden: Garden, post: Post, monkeypatch: pytest.MonkeyPatch) -> None:
+    results = [calls.FAILED, calls.OK]
+
+    async def call(_hass: HomeAssistant, _action: str, _data: dict[str, Any]) -> str:
+        if len(results) == 1:
+            await garden.manager.async_remove_plant(key)  # während der Dienst bei der Wiederholung noch arbeitet
+        return results.pop(0) if results else calls.OK
+
+    monkeypatch.setattr(notifier, "async_call", call)
+    await house(garden, at=[])
+    key = await dry(garden)
+    await garden.wait(minutes=130)
+    assert not results and not garden.manager.settings.plants
+    assert garden.manager.log.entries(key) == []
+
+
 async def test_errors_of_a_service_never_reach_the_log(garden: Garden, post: Post, caplog: pytest.LogCaptureFixture) -> None:
     await house(garden, at=[])
     post.error[ANNA] = HomeAssistantError("https://push.example/geheim")

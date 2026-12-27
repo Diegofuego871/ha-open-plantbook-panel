@@ -226,7 +226,7 @@ class Notifier:
                 else:
                     del self._again[message.target]
         for key, reasons in plan.retried.items():
-            if key in reached and key not in plan.told:
+            if key in reached and key not in plan.told and key in self.settings.plants:
                 self.log.async_add(key, "sent", reasons=reasons, targets=list(dict.fromkeys(reached[key])))
         for key, (reasons, again) in plan.told.items():
             if key in self.settings.plants:
