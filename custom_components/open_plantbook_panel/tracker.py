@@ -20,6 +20,8 @@ from .state import CONDITION, TASK, States, parse
 
 # So lange nach "Gegossen" oder "Gedüngt" darf der Sensor brauchen. Stimmt es danach immer noch nicht, beginnt das Problem von vorn
 RETRY = {"moisture_low": timedelta(hours=12), "conductivity_low": timedelta(hours=48)}
+# "Gegossen" derselben Pflanze innert dieser Zeit ist derselbe Handgriff: doppelt getippt oder an zwei Orten bestätigt
+SAME = timedelta(minutes=1)
 CURES = {"water": "moisture_low", "feed": "conductivity_low"}
 # Der schwache Akku gilt erst als ersetzt, wenn er so viele Punkte über der Grenze liegt
 BATTERY_SLACK = 10
@@ -289,15 +291,29 @@ class Tracker:
             return None
         return max([last, *(at for entry in entries if (at := parse(entry["data"].get("earlier") or entry["at"])))])
 
+    def _repeated(self, key: str, task_id: str | None, now: datetime) -> bool:
+        """
+        Hat eben schon jemand "Gegossen" bestätigt? Zurückgenommenes, Nachgetragenes und vom Sensor Erkanntes zählt nicht. Eine Aufgabe, die der erste
+        Eintrag nicht einschloss, braucht trotzdem ihren eigenen.
+        """
+        last = next((item for item in reversed(self.log.entries(key)) if item["kind"] == "watered" and "earlier" not in item["data"] and item["data"].get("how") != "sensor"), None)
+        # abs: eine zurückgestellte Uhr soll "Gegossen" nicht sperren
+        if last is None or abs(now - parse(last["at"])) >= SAME:
+            return False
+        tasks = [task["id"] for task in self.settings.plants[key]["tasks"] if (task["id"] == task_id if task_id else task["kind"] == "water")]
+        known = self.states.of(key)["tasks"]
+        return all(task in known and abs(now - parse(known[task]["last"])) < SAME for task in tasks)
+
     @callback
     def async_done(self, key: str, kind: str, *, task_id: str | None = None, how: str = "panel", user: str | None = None, at: datetime | None = None, **data: Any) -> None:
-        """Gegossen, gedüngt oder eine andere Aufgabe erledigt. `at`: schon früher, ohne laufende Probleme zu berühren."""
+        """Gegossen, gedüngt oder eine andere Aufgabe erledigt. `at`: schon früher, ohne laufende Probleme zu berühren. "Gegossen" zählt je Minute einmal."""
         plant, state, now = self.settings.plants[key], self.states.of(key), dt_util.utcnow()
         stamp = (at or now).isoformat()
         before: dict[str, Any] = {"tasks": {}}
         field = {"water": "watered", "feed": "fertilized"}.get(kind)
+        repeated = kind == "water" and at is None and how != "sensor" and self._repeated(key, task_id, now)
         # Älter als das letzte Mal: gehört nur ins Protokoll, "Zuletzt" und der Zeitplan bleiben
-        newest = at is None or field is None or (last := parse(state[field])) is None or at >= last
+        newest = not repeated and (at is None or field is None or (last := parse(state[field])) is None or at >= last)
         for task in plant["tasks"] if newest else ():
             if task["id"] == task_id or (task_id is None and task["kind"] == kind):
                 if old := state["tasks"].get(task["id"]):
@@ -311,11 +327,13 @@ class Tracker:
             state[field] = stamp
         if at is None:
             state["snoozed"] = None
-            if (cure := CURES.get(kind)) and cure in state["conditions"]:
+            # Beim zweiten Mal nur, was seither dazukam
+            if (cure := CURES.get(kind)) and cure in state["conditions"] and not (repeated and state["conditions"][cure]["acked"]):
                 state["conditions"] = {**state["conditions"], cure: {**state["conditions"][cure], "acked": stamp}}
-        name = next((task["name"] for task in plant["tasks"] if task["id"] == task_id), "")
-        event = {"water": "watered", "feed": "fertilized"}.get(kind, "done")
-        self.log.async_add(key, event, user=user, how=how, before=before, **({"task": kind, "name": name} if event == "done" else {}), **({"earlier": stamp} if at else {}), **data)
+        if not repeated:
+            name = next((task["name"] for task in plant["tasks"] if task["id"] == task_id), "")
+            event = {"water": "watered", "feed": "fertilized"}.get(kind, "done")
+            self.log.async_add(key, event, user=user, how=how, before=before, **({"task": kind, "name": name} if event == "done" else {}), **({"earlier": stamp} if at else {}), **data)
         self.states.async_save()
         self.on_judged(key, now)
         self._changed()

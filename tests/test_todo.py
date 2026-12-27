@@ -56,3 +56,20 @@ async def test_a_lost_sensor_is_no_task(garden: Garden) -> None:
     garden.hass.states.async_set(sensor, "unavailable")
     await garden.wait(minutes=12)
     assert garden.state(LIST) == "0"
+
+
+async def test_watered_in_the_panel_and_ticked_off_counts_once(garden: Garden) -> None:
+    """Die zweite Aufgabe zum Giessen steht noch auf der Liste, wenn im Panel nur die erste abgehakt wurde: sie zählt. Danach ist nichts mehr zu tun."""
+    first, second = [{"id": letter * 32, "kind": "water", "every": 1} for letter in "ab"]
+    key = await garden.plant("Kaktus", tasks=[first, second])
+    await garden.wait(days=1, step=timedelta(minutes=30))
+    garden.manager.tracker.async_done(key, "water", task_id=first["id"])
+    await garden.hass.async_block_till_done()
+    (item,) = (await items(garden.hass)).values()
+    await tick(garden.hass, item["uid"])
+    assert garden.state(LIST) == "0"
+    watered = garden.log(key)
+    # Alles erledigt: ein weiterer Tipp, von wo auch immer, ist derselbe
+    for how in ("todo", "panel", "entity"):
+        garden.manager.tracker.async_done(key, "water", how=how)
+    assert garden.log(key) == watered == ["watered:panel", "watered:todo"]

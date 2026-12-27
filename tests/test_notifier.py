@@ -708,6 +708,23 @@ async def test_only_a_recipient_may_press_the_buttons(garden: Garden, post: Post
     assert (entry["kind"], entry["data"]["how"], entry["user"]) == ("watered", "message", garden.users["Anna"].id)
 
 
+async def test_watered_in_the_panel_and_in_the_message_counts_once(garden: Garden, post: Post) -> None:
+    """Anna drückt den Knopf in der Mitteilung, Ben gleichzeitig im Panel und dann noch auf seinem Telefon, von dem die Meldung noch nicht verschwunden ist."""
+    await house(garden, ANNA, BEN)
+    key = await dry(garden)
+    await until(garden, "18:00")
+    shown = dict(garden.manager.notifier.shown)
+    await press(garden, f"OPBP_DONE_{key}", "Anna")
+    first = garden.manager.states.of(key)["watered"]
+    garden.freezer.tick(5)
+    garden.manager.tracker.async_done(key, "water", user=garden.users["Ben"].id)
+    garden.freezer.tick(5)
+    garden.manager.notifier.shown.update(shown)
+    await press(garden, f"OPBP_DONE_{key}", "Ben")
+    assert garden.manager.states.of(key)["watered"] == first
+    assert [entry["user"] for entry in garden.manager.log.entries(key) if entry["kind"] == "watered"] == [garden.users["Anna"].id]
+
+
 async def test_a_button_counts_only_for_the_plant_on_this_phone(garden: Garden, post: Post) -> None:
     """Ben bekommt Mitteilungen, aber nicht zu dieser Pflanze."""
     await house(garden)

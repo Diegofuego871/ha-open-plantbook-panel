@@ -88,6 +88,8 @@ Daneben stehen Übersicht, Protokoll und Pflege. Die Einstellungen öffnet nur d
 
 Der Knopf steht allen Benutzern zur Verfügung. Hat der Sensor in den letzten 12 Stunden kein Giessen erkannt, fragt er zuerst nach. In einer Mitteilung geht das nicht, dort gilt der Tipp sofort.
 
+Mehrmals "Gegossen" innert einer Minute zählt einmal, auch wenn es an verschiedenen Orten gedrückt wird. Nach dem Zurücknehmen im Protokoll geht es sofort wieder.
+
 ## Dashboard-Karte
 
 Dashboard bearbeiten, "Karte hinzufügen", nach dem Namen der Pflanze oder "Open Plantbook" suchen. Die Karte übernimmt die Anzeige aus dem Panel oder hat eine eigene.

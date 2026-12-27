@@ -88,6 +88,8 @@ Next to it are overview, log and care. Only the cog opens the settings.
 
 The button is there for every user. If the sensor has not noticed any watering within the last 12 hours, it asks first. A notification cannot ask, there the tap counts at once.
 
+"Watered" several times within one minute counts once, even when pressed in different places. After undoing it in the log, it works again at once.
+
 ## Dashboard card
 
 Edit the dashboard, "Add card", search for the name of the plant or "Open Plantbook". The card uses the display from the panel or has its own.

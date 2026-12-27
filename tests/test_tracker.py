@@ -254,6 +254,74 @@ async def test_pressing_watered_hides_the_problem_until_the_sensor_had_time(gard
     assert dt_util.utcnow() - parse(garden.manager.states.of(key)["conditions"]["moisture_low"]["since"]) <= timedelta(hours=1)
 
 
+async def test_watered_twice_within_a_minute_counts_once(garden: Garden, ask) -> None:
+    """Knopf-Entität, Panel und nochmals: der erste Eintrag gilt, und niemand bekommt einen Fehler."""
+    key, _ = await monstera(garden, 14, tasks=[{"id": "a" * 32, "kind": "water", "every": 7}])
+    press = lambda: garden.hass.services.async_call("button", "press", {"entity_id": "button.plant_monstera_watered"}, blocking=True)  # noqa: E731
+    await press()
+    first = garden.manager.states.of(key)["watered"]
+    await garden.wait(seconds=30)
+    assert await ask("done", plant_id=key, kind="water") is None
+    await garden.wait(seconds=28)
+    await press()
+    assert garden.log(key) == ["start:moisture_low", "watered:entity"]
+    assert garden.manager.states.of(key)["watered"] == first == garden.manager.tracker.tasks(key)[0]["last"]
+    # Eine Minute nach dem ersten Eintrag zählt es wieder, auch wenn dazwischen weiter gedrückt wurde
+    await garden.wait(seconds=2)
+    await press()
+    assert garden.log(key)[1:] == ["watered:entity"] * 2 and garden.manager.states.of(key)["watered"] != first
+
+
+async def test_nobody_pushes_the_log_out_with_watered(garden: Garden) -> None:
+    key = await garden.plant()
+    garden.manager.tracker.async_done(key, "feed")
+    for _ in range(1100):
+        garden.manager.tracker.async_done(key, "water")
+    assert garden.log(key) == ["fertilized:panel", "watered:panel"]
+
+
+async def test_watered_undone_and_watered_again_at_once(garden: Garden) -> None:
+    key, _ = await monstera(garden, 14)
+    tracker = garden.manager.tracker
+    tracker.async_done(key, "water")
+    assert tracker.async_undo(key, garden.manager.log.entries(key)[-1]["id"])
+    assert garden.state(STATUS) == "problem" and garden.manager.states.of(key)["watered"] is None
+    garden.freezer.tick(5)
+    tracker.async_done(key, "water")
+    await garden.hass.async_block_till_done()
+    assert garden.state(STATUS) == "ok" and parse(garden.manager.states.of(key)["watered"]) == dt_util.utcnow()
+
+
+async def test_an_added_date_and_watered_now_are_two_things(garden: Garden) -> None:
+    key, _ = await monstera(garden, 14)
+    tracker, now = garden.manager.tracker, dt_util.utcnow()
+    for at in (now - timedelta(seconds=40), now - timedelta(seconds=20), None):
+        tracker.async_done(key, "water", at=at)
+    tracker.async_done(key, "water", at=now - timedelta(seconds=10))
+    assert len([item for item in garden.log(key) if item == "watered:panel"]) == 4
+    assert parse(garden.manager.states.of(key)["watered"]) == now and garden.manager.states.of(key)["conditions"]["moisture_low"]["acked"]
+
+
+async def test_a_repeated_watered_still_does_what_is_left(garden: Garden) -> None:
+    """Zwei Aufgaben zum Giessen, einzeln abgehakt; ein Problem und "Später erinnern", die erst danach kamen: nichts davon bleibt liegen."""
+    first, second = [{"id": letter * 32, "kind": "water", "every": every} for letter, every in (("a", 7), ("b", 9))]
+    key, _ = await monstera(garden, 40, tasks=[first, second])
+    tracker, state = garden.manager.tracker, garden.manager.states.of(key)
+    await garden.wait(hours=1)
+    for task in (first, second, first):
+        garden.freezer.tick(5)
+        tracker.async_done(key, "water", task_id=task["id"])
+    assert len(garden.log(key)) == 2
+    assert {task["id"]: dt_util.utcnow() - parse(task["last"]) for task in tracker.tasks(key)} == {first["id"]: timedelta(seconds=10), second["id"]: timedelta(seconds=5)}
+    await garden.sense("moisture", 12)
+    state["snoozed"] = (dt_util.utcnow() + timedelta(hours=3)).isoformat()
+    assert garden.state(STATUS) == "problem"
+    tracker.async_done(key, "water")
+    await garden.hass.async_block_till_done()
+    assert garden.state(STATUS) == "ok" and state["snoozed"] is None
+    assert garden.log(key) == ["watered:panel", "watered:panel", "start:moisture_low"]
+
+
 async def test_battery(garden: Garden) -> None:
     key = await garden.plant(battery=[await garden.sense("battery", 80), await garden.sense("battery", 14, "klima")])
     assert garden.manager.view(key)["weak"] is True
