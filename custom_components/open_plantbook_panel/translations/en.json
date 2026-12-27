@@ -1,9 +1,5 @@
 {
   "config": {
-    "abort": {
-      "reauth_successful": "Saved.",
-      "reconfigure_successful": "Saved."
-    },
     "create_entry": {
       "default": "Done. The sidebar now shows \"Plants\": add your first plant there, assign sensors and set up notifications."
     },

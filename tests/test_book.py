@@ -270,14 +270,16 @@ async def test_without_an_account_first_then_with_one(hass: HomeAssistant, garde
     flow = await garden.entry.start_reconfigure_flow(hass)
     assert flow["step_id"] == "connect"
     done = await configure(flow["flow_id"], LOGIN)
-    assert done["reason"] == "reconfigure_successful"
+    # Den Satz dazu liefert Home Assistant, darum steht hier keiner in strings.json
+    assert done["reason"] == "reconfigure_successful" and done["translation_domain"] == "homeassistant"
     await hass.async_block_till_done()
     assert garden.manager.book.state()["account"] and key in garden.manager.settings.plants
     for start, reason in ((garden.entry.start_reconfigure_flow, "reconfigure_successful"), (garden.entry.start_reauth_flow, "reauth_successful")):
         flow = await start(hass)
         assert flow["type"] is FlowResultType.MENU
         form = await configure(flow["flow_id"], {"next_step_id": "connect"})
-        assert (await configure(form["flow_id"], LOGIN))["reason"] == reason
+        done = await configure(form["flow_id"], LOGIN)
+        assert done["reason"] == reason and done["translation_domain"] == "homeassistant"
         await hass.async_block_till_done()
     flow = await garden.entry.start_reauth_flow(hass)
     assert (await configure(flow["flow_id"], {"next_step_id": "skip"}))["reason"] == "reauth_successful"
