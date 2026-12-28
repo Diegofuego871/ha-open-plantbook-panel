@@ -2,20 +2,15 @@
 
 [Deutsch](CHANGELOG.de.md)
 
-## [0.10.0] - 2026-12-28
+## [0.11.0] - 2026-12-28
 
 ### Added
 
-- Reminders on a schedule can apply to several plants. "New reminder" asks step by step: what, how often, starting when, which plants. The whole sentence is shown at the top. "Done" still counts per plant.
-- You can choose the first and the next time, as a day in the calendar or with one tap.
-- Winter break: no reminder from November to February, then from 1 March.
 - "Undo": after tapping "Watered" or any other button that marks something as done, the same button turns into "Undo", until the page is reloaded, 12 hours at most. It replaces the question that used to come first.
 - Every user can undo "Watered", also in the log and also when someone else entered it. Until now only administrators could.
 
 ### Changed
 
-- The list "On schedule" shows at a glance what is coming up in how many days and for which plants. Changes to it are saved at once.
-- "How the detection works" is no longer a button but a quiet line to unfold below "Detect past watering".
 - Tapping a plant shows the overview first, the statistics are the second tab.
 - In the overview, "Watered", "Fertilized" and "Add earlier" are large keys under "What did you do?" that say what a tap does. Until now they looked like filters.
 - The button says what you did: "Wipe leaves: done" for your own tasks instead of just "Done".
@@ -26,6 +21,19 @@
 - Notifications on the iPhone: your own picture failed with "Failed to load attachment, 404".
 - Undoing restores everything as it was. Until now the notification came again at once and "Remind me later" was lost.
 - Of several own tasks, only the one done last could be undone.
+
+## [0.10.0] - 2026-12-27
+
+### Added
+
+- Reminders on a schedule can apply to several plants. "New reminder" asks step by step: what, how often, starting when, which plants. The whole sentence is shown at the top. "Done" still counts per plant.
+- You can choose the first and the next time, as a day in the calendar or with one tap.
+- Winter break: no reminder from November to February, then from 1 March.
+
+### Changed
+
+- The list "On schedule" shows at a glance what is coming up in how many days and for which plants. Changes to it are saved at once.
+- "How the detection works" is no longer a button but a quiet line to unfold below "Detect past watering".
 
 ### Notes
 

@@ -2,20 +2,15 @@
 
 [English](CHANGELOG.md)
 
-## [0.10.0] - 2026-12-28
+## [0.11.0] - 2026-12-28
 
 ### Neu
 
-- Erinnerungen nach Zeitplan gelten auf Wunsch für mehrere Pflanzen. "Neue Erinnerung" fragt der Reihe nach: was, wie oft, ab wann, welche Pflanzen. Oben steht der ganze Satz. "Erledigt" zählt weiterhin je Pflanze.
-- Das erste und das nächste Mal lassen sich wählen, als Tag im Kalender oder mit einem Tipp.
-- Winterpause: von November bis Februar keine Erinnerung, danach ab 1. März.
 - "Rückgängig": Nach dem Tipp auf "Gegossen" und alle anderen Knöpfe zum Abhaken wird derselbe Knopf zu "Rückgängig", bis zum Neuladen der Seite, höchstens 12 Stunden. Die Rückfrage entfällt dafür.
 - Alle Benutzer können "Gegossen" zurücknehmen, auch im Protokoll und auch das von anderen. Bisher konnten das nur Administratoren.
 
 ### Geändert
 
-- Die Liste "Nach Zeitplan" zeigt auf einen Blick, was in wie vielen Tagen ansteht und für welche Pflanzen. Änderungen daran werden sofort gespeichert.
-- "So funktioniert die Erkennung" ist kein Knopf mehr, sondern eine unauffällige Zeile zum Aufklappen unter "Früheres Giessen erkennen".
 - Antippen einer Pflanze zeigt zuerst die Übersicht, die Statistik ist der zweite Reiter.
 - In der Übersicht stehen "Gegossen", "Gedüngt" und "Nachtragen" als grosse Tasten unter "Was hast du gemacht?" und sagen, was der Tipp tut. Bisher sahen sie aus wie Filter.
 - Der Knopf sagt, was du getan hast: bei eigenen Aufgaben "Blätter abwischen erledigt" statt nur "Erledigt".
@@ -26,6 +21,19 @@
 - Mitteilungen auf dem iPhone: Statt eines eigenen Bildes kam "Failed to load attachment, 404".
 - Zurücknehmen stellt den ganzen Stand davor her. Bisher kam die Mitteilung sofort nochmals, und "Später erinnern" war verloren.
 - Von mehreren eigenen Aufgaben liess sich nur die zuletzt erledigte zurücknehmen.
+
+## [0.10.0] - 2026-12-27
+
+### Neu
+
+- Erinnerungen nach Zeitplan gelten auf Wunsch für mehrere Pflanzen. "Neue Erinnerung" fragt der Reihe nach: was, wie oft, ab wann, welche Pflanzen. Oben steht der ganze Satz. "Erledigt" zählt weiterhin je Pflanze.
+- Das erste und das nächste Mal lassen sich wählen, als Tag im Kalender oder mit einem Tipp.
+- Winterpause: von November bis Februar keine Erinnerung, danach ab 1. März.
+
+### Geändert
+
+- Die Liste "Nach Zeitplan" zeigt auf einen Blick, was in wie vielen Tagen ansteht und für welche Pflanzen. Änderungen daran werden sofort gespeichert.
+- "So funktioniert die Erkennung" ist kein Knopf mehr, sondern eine unauffällige Zeile zum Aufklappen unter "Früheres Giessen erkennen".
 
 ### Hinweise
 
