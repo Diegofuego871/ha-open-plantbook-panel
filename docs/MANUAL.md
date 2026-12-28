@@ -79,9 +79,13 @@ Colour and additional values always belong to the single plant. Dashboard cards 
 
 The button with the arrows at the top of the panel starts arranging. Use the handle to move plants within their area and whole areas, by finger, mouse or arrow keys. The areas of Home Assistant stay as they are.
 
+## Overview of a plant
+
+Tapping a plant opens its window, for every user. The overview comes first, with state, readings and tasks. Under "What did you do?" you make entries: "Watered" and "Fertilized" count at once, "Add earlier" asks for the date first. What is due is filled with colour. Tapping a reading shows its statistics.
+
 ## Statistics
 
-Tapping a plant opens its statistics, for every user. Choose the reading or "Watering" at the top and the period below, from 24 hours through 30 days, 3 and 6 months to one year. Up to 6 months the history shows one mean per hour, as far as Home Assistant has it, for the year one per day. The charts build up anew with every choice:
+The second tab in the window. Choose the reading or "Watering" at the top and the period below, from 24 hours through 30 days, 3 and 6 months to one year. Up to 6 months the history shows one mean per hour, as far as Home Assistant has it, for the year one per day. The charts build up anew with every choice:
 
 - **History** with the good range. For soil moisture a drop shows when the plant was watered. It sits at the peak of the rise, even if "Watered" was pressed hours later; the log keeps the time of the entry.
 - **In the good range:** share of time, measured by the current limits. It is left out for brightness, because nights are always dark.
@@ -92,7 +96,7 @@ Lowest, average and highest below the history apply to the chosen period, with t
 
 ![Statistics of a plant](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/detail-en.jpg)
 
-Next to it are overview, log and care. Only the cog opens the settings.
+Next to it are log and care. Only the cog opens the settings.
 
 ## Watered
 

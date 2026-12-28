@@ -28,7 +28,7 @@ const SHOTS = {
     for (const i of [1, 2]) await f.locator("[data-plant]").nth(i).click();
     await f.locator(".pb-ask").first().evaluate((el) => { el.closest(".pb-db").scrollTop = 0; });
   },
-  detail: async (f) => { await f.locator('[data-key="open"]').first().click(); await f.locator('[data-tab="30"]').click(); await f.locator(".pb-reveal").waitFor({ state: "attached" }); await f.locator(".pb-stats").evaluate(() => new Promise((ok) => { setTimeout(ok, 1200); })); },
+  detail: async (f) => { await f.locator('[data-key="open"]').first().click(); await f.locator('[data-tab="stats"]').click(); await f.locator('[data-tab="30"]').click(); await f.locator(".pb-reveal").waitFor({ state: "attached" }); await f.locator(".pb-stats").evaluate(() => new Promise((ok) => { setTimeout(ok, 1200); })); },
   recipients: async (f) => { await f.locator('[data-key="hub"]').click(); },
   times: async (f) => { await f.locator('[data-key="hub"]').click(); await f.locator('[data-tab="times"]').click(); },
   cards: async (f) => { await f.locator('[data-key="hub"]').click(); await f.locator('[data-tab="cards"]').click(); },

@@ -41,8 +41,7 @@ for (const mobile of devices) {
 
   await card.locator(".pb-open").click();
   const dialog = page.getByRole("dialog");
-  await dialog.locator(".pb-reveal").waitFor({ state: "attached" });
-  await dialog.getByRole("tab", { name: "Übersicht" }).click();
+  await dialog.locator(".pb-read").first().waitFor();
   check("Antippen öffnet das Fenster über dem Dashboard", (await dialog.locator(".pb-read").count()) === 7);
   // Neustart von Home Assistant: Die Integration ist beim Wiederverbinden noch nicht geladen
   await page.evaluate(() => { window.__server.connection.restart(); window.__server.states = { ...window.__server.states, "sensor.topf_1_feuchte": { ...window.__server.states["sensor.topf_1_feuchte"], state: "47" } }; });
@@ -85,8 +84,7 @@ for (const mobile of devices) {
   await tile.locator('[data-key="undo"]').click();
   await tile.locator('[data-key="done"]').waitFor();
   await tile.locator(".pb-open").click();
-  await late.page.locator(".pb-stats").waitFor();
-  await late.page.getByRole("tab", { name: "Übersicht" }).click();
+  await late.page.locator('[data-key="do:water"]').waitFor();
   check("Ohne Rechte: im Fenster nur \"Gegossen\"", (await late.page.locator('[data-key^="do:"]').count()) === 1 && (await late.page.locator('[data-key="do:water"]').count()) === 1);
   check("Keine Fehler ohne Rechte", !late.errors.length, late.errors.join("; "));
   await late.ctx.close();

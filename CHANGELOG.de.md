@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.md)
 
-## [0.10.0] - 2026-12-27
+## [0.10.0] - 2026-12-28
 
 ### Neu
 
@@ -16,6 +16,8 @@
 
 - Die Liste "Nach Zeitplan" zeigt auf einen Blick, was in wie vielen Tagen ansteht und für welche Pflanzen. Änderungen daran werden sofort gespeichert.
 - "So funktioniert die Erkennung" ist kein Knopf mehr, sondern eine unauffällige Zeile zum Aufklappen unter "Früheres Giessen erkennen".
+- Antippen einer Pflanze zeigt zuerst die Übersicht, die Statistik ist der zweite Reiter.
+- In der Übersicht stehen "Gegossen", "Gedüngt" und "Nachtragen" als grosse Tasten unter "Was hast du gemacht?" und sagen, was der Tipp tut. Bisher sahen sie aus wie Filter.
 - Der Knopf sagt, was du getan hast: bei eigenen Aufgaben "Blätter abwischen erledigt" statt nur "Erledigt".
 - Statistik: Das Band im Verlauf zeigt ab 30 Tagen auch kurze Ausschläge, zwei Kreise markieren den tiefsten und den höchsten Wert, und in den Kennzahlen steht ihr Datum. Bisher standen dort Werte, die in der Linie nicht zu sehen waren.
 

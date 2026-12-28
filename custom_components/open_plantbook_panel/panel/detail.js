@@ -1,4 +1,4 @@
-// Fenster einer Pflanze zum Nachsehen: Statistik, Übersicht, Protokoll, Pflege. Für alle Benutzer; ausser "Gegossen" sehen die Knöpfe nur Administratoren.
+// Fenster einer Pflanze zum Nachsehen: Übersicht (zuerst, Wunsch des Nutzers), Statistik, Protokoll, Pflege. Für alle Benutzer; ausser "Gegossen" sehen die Knöpfe nur Administratoren.
 const V = new URL(import.meta.url).search;
 const [{ h, icon, button, iconButton, badge, chips, field, tabs, openDialog, confirm, toast }, { METRICS, NAMES, TASKS, same, verdict }, { bar, batteryIcon, covers, doneText, forgetDone, lastDone, markDone, paintFace, undoButton, watchDone }, { picture }, { statsPane }, { info, line }, { careRows, credit }, { openFind }] = await Promise.all(
   ["ui", "metrics", "tiles", "pictures", "stats", "parts", "species", "past"].map((name) => import(`./${name}.js${V}`)));
@@ -51,7 +51,7 @@ function openEarlier(ctx, plant, onDone = () => {}) {
     footer: [button(t("cancel"), { onclick: () => dialog.close() }), save] });
 }
 
-export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } = {}) {
+export async function openDetail(ctx, id, { tab = "now", onClose = () => {} } = {}) {
   const { t, root } = ctx;
   const live = () => ctx.data().plants.find((x) => x.id === id);
   if (!live()) { toast(root, t("err_unknown_plant"), true); return null; }
@@ -71,11 +71,15 @@ export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } 
       const state = verdict(ctx, plant);
       image = picture(ctx, plant, image);
       const last = lastDone(plant);
-      const act = (kind) => (covers(last, kind) ? undoButton(ctx, plant, last, `undo:${kind}`) : button(t(`done_${kind}`), { iconName: TASKS[kind][0], primary: state.act === kind, "data-key": `do:${kind}`, onclick: (e) => markDone(ctx, plant, kind, null, e.currentTarget) }));
+      // Als Pillen sahen sie aus wie Filter (Rückmeldung des Nutzers): grosse Tasten mit farbigem Symbol, und die zweite Zeile sagt, was der Tipp tut
+      const face = (sign, name, what) => [sign, h("b", {}, name), h("small", {}, what)];
+      const act = (kind) => (covers(last, kind) ? undoButton(ctx, plant, last, `undo:${kind}`, "pb-act pb-undo", face(badge("restore", "#64748b"), t("undo"), last.text))
+        : h("button", { type: "button", class: `pb-act${state.act === kind ? " pb-due" : ""}`, "data-key": `do:${kind}`, onclick: (e) => markDone(ctx, plant, kind, null, e.currentTarget) }, face(badge(TASKS[kind][0], TASKS[kind][1]), t(`done_${kind}`), t("actNow"))));
       const reads = NAMES.filter((k) => plant.readings[k]);
       return h("div", { class: `pb-hero2 pb-s-${state.tone}` },
         h("div", { class: "pb-lefty" }, image, plant.picture.from === "opb" && plant.picture.url === plant.species?.image && credit(plant.species), h("div", { class: "pb-verdict" }, icon(state.icon, 22), h("span", {}, state.text)), h("span", { class: "pb-sub" }, plant.watered ? t("lastWatered", { when: ctx.ago(plant.watered) }) : t("neverWatered")),
-          h("div", { class: "pb-actions" }, mayDo(ctx, "water") && act("water"), admin() && [act("feed"), button(t("earlier"), { iconName: "calendar", "data-key": "earlier", onclick: () => openEarlier(ctx, live()) })])),
+          mayDo(ctx, "water") && h("div", { class: "pb-acts", role: "group", "aria-label": t("actTitle") }, h("h3", {}, t("actTitle")), h("div", {}, act("water"),
+            admin() && [act("feed"), h("button", { type: "button", class: "pb-act", "data-key": "earlier", onclick: () => openEarlier(ctx, live()) }, face(badge("calendar", "#64748b"), t("earlierShort"), t("earlierPick")))]))),
         h("div", {}, h("div", { class: "pb-reads" },
           reads.map((k) => { const r = plant.readings[k]; return h("button", { type: "button", class: "pb-read", "data-key": `read:${k}`, onclick: () => { choice.metric = k; bars.querySelector('[data-tab="stats"]').click(); } }, icon(METRICS[k].icon, 22), h("span", { class: "pb-tx" }, h("b", {}, ctx.metric(k)), h("span", { class: "pb-sub" }, `${t(`is_${r.is}`)} (${ctx.range(k, [r.min, r.max])})`), h("span", { class: "pb-sub" }, source(r.entity))), h("span", { class: `pb-now pb-${r.is}` }, ctx.value(k, r.value)), bar(k, r)); }),
           plant.battery.map((b) => h("div", { class: "pb-read" }, icon(batteryIcon(b.value), 22), h("span", { class: "pb-tx" }, h("b", {}, t("battery")), h("span", { class: "pb-sub" }, source(b.entity))), h("span", { class: "pb-now" }, b.value === null ? "–" : `${ctx.number(b.value, 0)}\u00a0%`)))),
@@ -161,7 +165,7 @@ export async function openDetail(ctx, id, { tab = "stats", onClose = () => {} } 
   };
   const stops = [ctx.onData(follow), watchDone(follow)];
   const gear = iconButton("cog", t("settingsOf", { name: live().name }), () => ctx.busy(gear, async () => (await import(`./settings-dialog.js${V}`)).openSettings(ctx, id)), { title: t("settings"), "data-key": "gear" });
-  const bars = tabs([["stats", "chart", "tabStats"], ["now", "leaf", "tabNow"], ["log", "history", "tabLog"], ["care", "info", "tabCare"]].map(([key, iconName, label]) => ({ id: key, iconName, label: t(label) })), tab, (next) => show(next));
+  const bars = tabs([["now", "leaf", "tabNow"], ["stats", "chart", "tabStats"], ["log", "history", "tabLog"], ["care", "info", "tabCare"]].map(([key, iconName, label]) => ({ id: key, iconName, label: t(label) })), tab, (next) => show(next));
   const dialog = openDialog(root, t, { title: live().name, look: { color: live().show.color, symbol: "leaf", where: "" }, tools: gear, bar: h("div", { class: "pb-tabs" }, bars), body: pane, onClose: () => { for (const stop of stops) stop(); onClose(); } });
   head();
   show(tab);

@@ -9,8 +9,10 @@ for (const mobile of devices) {
   const id = await page.evaluate(() => window.ID.monstera);
   await frame.getByRole("button", { name: /Monstera.*öffnen/ }).click();
   await dialog.waitFor();
-  // Ein Tipp auf die Pflanze zeigt die Statistik, nicht die Einstellungen
-  check("Öffnet mit der Statistik", (await tab("Statistik").getAttribute("aria-selected")) === "true" && (await dialog.getByRole("radio", { name: "Bodenfeuchte" }).getAttribute("aria-checked")) === "true");
+  // Ein Tipp auf die Pflanze zeigt zuerst die Übersicht (Wunsch des Nutzers)
+  check("Übersicht steht links und öffnet sich zuerst", (await dialog.getByRole("tab").allTextContents()).join() === "Übersicht,Statistik,Protokoll,Pflege" && (await tab("Übersicht").getAttribute("aria-selected")) === "true" && (await dialog.locator("button.pb-read").count()) === 5);
+  await tab("Statistik").click();
+  check("Statistik beginnt mit der Bodenfeuchte", (await tab("Statistik").getAttribute("aria-selected")) === "true" && (await dialog.getByRole("radio", { name: "Bodenfeuchte" }).getAttribute("aria-checked")) === "true");
   const reveal = dialog.locator(".pb-reveal");
   await reveal.waitFor({ state: "attached" });
   const wide = () => reveal.evaluate((el) => Number(el.getAttribute("width")));
@@ -131,6 +133,12 @@ for (const mobile of devices) {
   await page.evaluate((key) => { window.__server.logs[key] = window.__server.logs[key].filter((e) => !e.id.startsWith("h")); window.__server.publish(); }, id);
 
   await tab("Übersicht").click();
+  // Die Aktionen sahen aus wie Filter (Rückmeldung des Nutzers): eigener Block mit Überschrift, und jede Taste sagt, was sie tut
+  const acts = dialog.getByRole("group", { name: "Was hast du gemacht?" }).getByRole("button");
+  check("Aktionen sagen, was der Tipp tut", (await acts.evaluateAll((all) => all.map((el) => [...el.querySelectorAll("b, small")].map((x) => x.textContent).join(": ")))).join(", ") === "Gegossen: jetzt eintragen, Gedüngt: jetzt eintragen, Nachtragen: Datum wählen", (await acts.allTextContents()).join("|"));
+  const spots = await acts.evaluateAll((all, mobileView) => all.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(mobileView ? r.top : r.left), Math.round(r.width), Math.round(r.height)].join(); }), mobile);
+  check("Aktionen gleich gross, am Telefon nebeneinander, in der schmalen Spalte untereinander", new Set(spots).size === 1, spots.join(" "));
+  check("Kein Wort bricht mitten durch", (await acts.locator("b, small").evaluateAll((all) => all.filter((el) => el.getClientRects().length && el.offsetHeight > 24).length)) === 0);
   check("Fünf Messwerte und zwei Akkus", (await dialog.locator("button.pb-read").count()) === 5 && (await dialog.locator("div.pb-read").count()) === 2);
   check("Woher ein Wert kommt", /Raumklima Temperatur/.test(await dialog.locator('[data-key="read:temperature"]').textContent()));
   check("Aufgabe mit Termin", /Düngen/.test(await dialog.textContent()) && /in 18 Tagen/.test(await dialog.textContent()));
@@ -140,6 +148,9 @@ for (const mobile of devices) {
   await dialog.locator('[data-key="do:feed"]').click();
   await page.waitForFunction(() => window.__server.calls.some((c) => c.type.endsWith("/done")));
   check("Gedüngt", (await calls(page, "done"))[0].kind === "feed");
+  await dialog.locator('[data-key="undo:feed"]').waitFor();
+  check("Die Taste wird zu Rückgängig und nennt, was", (await acts.nth(1).locator("b").textContent()) === "Rückgängig" && (await acts.nth(1).locator("small").textContent()) === "Gedüngt");
+  await page.screenshot({ path: `${outDir}detail-undo-${mobile ? "mobile" : "desktop"}.png` });
   await dialog.locator('[data-key="earlier"]').click();
   const small = frame.getByRole("dialog").last();
   await small.locator('[data-key="when"]').fill("2001-01-01T08:00");
@@ -258,6 +269,7 @@ for (const mobile of devices) {
   await reader.frame.getByRole("button", { name: /Monstera.*öffnen/ }).click();
   const seen = reader.frame.getByRole("dialog");
   await seen.waitFor();
+  await seen.getByRole("tab", { name: "Statistik" }).click();
   await seen.locator(".pb-reveal").waitFor({ state: "attached" });
   await seen.locator('[data-id="water"]').click();
   await seen.locator(".pb-col").first().waitFor();
@@ -287,6 +299,7 @@ for (const mobile of devices) {
   const where = async () => {
     const window7 = pour.frame.getByRole("dialog");
     await pour.frame.getByRole("button", { name: /Monstera.*öffnen/ }).click();
+    await window7.getByRole("tab", { name: "Statistik" }).click();
     await window7.locator(".pb-pour.pb-in").last().waitFor({ state: "attached" });
     await pour.page.waitForTimeout(1500);
     const found = await window7.locator(".pb-chartbox").first().evaluate((el) => {
@@ -318,6 +331,7 @@ for (const mobile of devices) {
   // Die Grafiken zeichnen sich auch, wenn das Gerät Bewegung reduziert (Entscheid des Nutzers)
   const calm = await open(browser, { mobile, calm: true });
   await calm.frame.getByRole("button", { name: /Monstera.*öffnen/ }).click();
+  await calm.frame.getByRole("dialog").getByRole("tab", { name: "Statistik" }).click();
   const curve = calm.frame.getByRole("dialog").locator(".pb-reveal");
   await curve.waitFor({ state: "attached" });
   const drawn = [];

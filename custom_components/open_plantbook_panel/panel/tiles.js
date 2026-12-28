@@ -107,11 +107,11 @@ export async function takeBack(ctx, plant, last, el) {
   forgetDone(last.entry);
   toast(ctx.root, ctx.t("undoneToast", { name: plant.name, what: last.text }));
 }
-export const undoButton = (ctx, plant, last, key = "undo") => h("button", {
-  type: "button", class: "pb-btn pb-do pb-undo", "data-key": key, "aria-label": ctx.t("undoNamed", { what: last.text }), title: ctx.t("undoNamed", { what: last.text }),
+export const undoButton = (ctx, plant, last, key = "undo", look = "pb-btn pb-do pb-undo", face = [icon("restore", 18), h("span", {}, ctx.t("undo"))]) => h("button", {
+  type: "button", class: look, "data-key": key, "aria-label": ctx.t("undoNamed", { what: last.text }), title: ctx.t("undoNamed", { what: last.text }),
   // Springt einmal hoch. Zeichnet sich die Kachel dabei neu, geht die Bewegung dort weiter, wo sie war
   style: `animation-delay:${last.since - Date.now()}ms`, onclick: (e) => takeBack(ctx, plant, last, e.currentTarget),
-}, icon("restore", 18), h("span", {}, ctx.t("undo")));
+}, face);
 
 const onRing = (part) => { const a = part * 2 * Math.PI - Math.PI / 2; return [68 + 62 * Math.cos(a), 68 + 62 * Math.sin(a)]; };
 const arc = (from, to, cls) => (to - from < 0.002 ? "" : `<path class="${cls}" d="M${onRing(from).join(" ")}A62 62 0 ${to - from > 0.5 ? 1 : 0} 1 ${onRing(Math.min(to, from + 0.9999)).join(" ")}"/>`);

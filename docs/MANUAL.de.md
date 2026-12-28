@@ -79,9 +79,13 @@ Farbe und Zusatzwerte gehören immer zur einzelnen Pflanze. Karten im Dashboard 
 
 Der Knopf mit den Pfeilen oben im Panel schaltet das Ordnen ein. Am Griff verschiebst du Pflanzen innerhalb ihres Bereichs und ganze Bereiche, mit dem Finger, der Maus oder den Pfeiltasten. Die Bereiche von Home Assistant bleiben, wie sie sind.
 
+## Übersicht einer Pflanze
+
+Antippen einer Pflanze öffnet ihr Fenster, für alle Benutzer. Zuerst kommt die Übersicht mit Zustand, Messwerten und Aufgaben. Unter "Was hast du gemacht?" trägst du ein: "Gegossen" und "Gedüngt" gelten sofort, bei "Nachtragen" wählst du zuerst das Datum. Was fällig ist, ist farbig ausgefüllt. Ein Tipp auf einen Messwert zeigt dessen Statistik.
+
 ## Statistik
 
-Antippen einer Pflanze öffnet ihre Statistik, für alle Benutzer. Oben wählst du den Messwert oder "Giessen", darunter den Zeitraum, von 24 Stunden über 30 Tage, 3 und 6 Monate bis zu einem Jahr. Bis 6 Monate zeigt der Verlauf ein Mittel je Stunde, soweit Home Assistant es hat, beim Jahr eines je Tag. Die Grafiken bauen sich bei jeder Auswahl neu auf:
+Der zweite Reiter im Fenster. Oben wählst du den Messwert oder "Giessen", darunter den Zeitraum, von 24 Stunden über 30 Tage, 3 und 6 Monate bis zu einem Jahr. Bis 6 Monate zeigt der Verlauf ein Mittel je Stunde, soweit Home Assistant es hat, beim Jahr eines je Tag. Die Grafiken bauen sich bei jeder Auswahl neu auf:
 
 - **Verlauf** mit dem guten Bereich. Bei der Bodenfeuchte zeigt ein Tropfen, wann gegossen wurde. Er steht an der Spitze des Anstiegs, auch wenn "Gegossen" erst Stunden später gedrückt wurde; im Protokoll bleibt die Zeit des Eintrags.
 - **Im guten Bereich:** Anteil der Zeit, gemessen an den heutigen Grenzwerten. Bei der Helligkeit fehlt er, weil es nachts immer dunkel ist.
@@ -92,7 +96,7 @@ Tiefster Wert, Durchschnitt und höchster Wert unter dem Verlauf gelten für den
 
 ![Statistik einer Pflanze](https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/detail-de.jpg)
 
-Daneben stehen Übersicht, Protokoll und Pflege. Die Einstellungen öffnet nur das Zahnrad.
+Daneben stehen Protokoll und Pflege. Die Einstellungen öffnet nur das Zahnrad.
 
 ## Gegossen
 

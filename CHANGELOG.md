@@ -2,7 +2,7 @@
 
 [Deutsch](CHANGELOG.de.md)
 
-## [0.10.0] - 2026-12-27
+## [0.10.0] - 2026-12-28
 
 ### Added
 
@@ -16,6 +16,8 @@
 
 - The list "On schedule" shows at a glance what is coming up in how many days and for which plants. Changes to it are saved at once.
 - "How the detection works" is no longer a button but a quiet line to unfold below "Detect past watering".
+- Tapping a plant shows the overview first, the statistics are the second tab.
+- In the overview, "Watered", "Fertilized" and "Add earlier" are large keys under "What did you do?" that say what a tap does. Until now they looked like filters.
 - The button says what you did: "Wipe leaves: done" for your own tasks instead of just "Done".
 - Statistics: from 30 days on, the band in the history also shows short spikes, two circles mark the lowest and the highest value, and the figures below show their date. Until now they showed values that could not be seen in the line.
 

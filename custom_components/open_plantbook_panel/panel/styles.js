@@ -326,6 +326,28 @@ section + .pb-frame { margin-top: 18px; }
 .pb-do > span { min-width: 0; overflow-wrap: anywhere; }
 .pb-pair { position: relative; margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
 .pb-pair > .pb-btn { flex: 1 1 130px; }
+/* Aktionen im Fenster: Tasten, die sich abheben und nachgeben, keine Pillen wie die Filter */
+.pb-acts { container-type: inline-size; margin-top: 14px; padding: 12px; border: 1px solid var(--pb-line); border-radius: 20px; background: var(--pb-soft); }
+.pb-acts > h3 { margin: 0 2px 10px; font-size: 15px; }
+.pb-acts > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.pb-act { min-width: 0; min-height: 96px; padding: 10px 4px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px solid var(--pb-line); border-radius: 14px; background: var(--pb-card); color: var(--pb-text); text-align: center; line-height: 1.25; box-shadow: 0 2px 0 color-mix(in srgb, var(--pb-text) 18%, transparent), 0 4px 10px rgba(0, 0, 0, .12); transition: transform .12s, box-shadow .12s; }
+.pb-act:active { transform: translateY(2px); box-shadow: none; }
+.pb-act .pb-badge { margin-bottom: 5px; }
+.pb-act :is(b, small) { max-width: 100%; overflow-wrap: anywhere; }
+.pb-act b { font-size: 15px; font-weight: 600; }
+.pb-act small { font-size: 13px; color: var(--pb-muted); }
+/* Zu schmal für drei nebeneinander, etwa neben den Messwerten am Desktop: untereinander, Symbol links */
+@container (max-width: 305px) {
+  .pb-acts > div { grid-auto-flow: row; }
+  .pb-act { min-height: 56px; padding: 8px 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; text-align: left; }
+  .pb-act .pb-badge { grid-row: span 2; margin: 0; }
+  .pb-act b { align-self: end; }
+  .pb-act small { align-self: start; }
+}
+.pb-act.pb-due { background: var(--pb-accent); border-color: transparent; color: var(--pb-on-accent); }
+.pb-act.pb-due small { color: inherit; }
+.pb-act.pb-due .pb-badge { background: color-mix(in srgb, var(--pb-on-accent) 18%, transparent); color: inherit; }
+.pb-act.pb-undo { box-shadow: none; }
 /* Der verwandelte Knopf: ruhiger als der, der ruft, und springt einmal hoch */
 .pb-undo { border-style: dashed; background: color-mix(in srgb, var(--pb-text) 5%, var(--pb-card)); }
 @media (prefers-reduced-motion: no-preference) {
@@ -490,7 +512,7 @@ div:has(> .pb-blockcard) + div > .pb-blockcard:first-child, .pb-blockcard + .pb-
   .pb-art > div > .pb-pic { max-width: 220px; }
   .pb-hero2 > .pb-lefty { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 0 16px; align-items: center; }
   .pb-hero2 > .pb-lefty > .pb-pic { grid-row: span 3; }
-  .pb-hero2 > .pb-lefty > .pb-actions { grid-column: 1 / -1; }
+  .pb-hero2 > .pb-lefty > .pb-acts { grid-column: 1 / -1; }
   .pb-verdict { margin: 0; }
   .pb-duo { grid-template-columns: minmax(0, 1fr); }
   .pb-limits { grid-template-columns: 74px minmax(0, 1fr) 74px; gap: 0 8px; }
