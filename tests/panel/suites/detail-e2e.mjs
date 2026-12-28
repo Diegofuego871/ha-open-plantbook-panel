@@ -136,9 +136,24 @@ for (const mobile of devices) {
   // Die Aktionen sahen aus wie Filter (Rückmeldung des Nutzers): eigener Block mit Überschrift, und jede Taste sagt, was sie tut
   const acts = dialog.getByRole("group", { name: "Was hast du gemacht?" }).getByRole("button");
   check("Aktionen sagen, was der Tipp tut", (await acts.evaluateAll((all) => all.map((el) => [...el.querySelectorAll("b, small")].map((x) => x.textContent).join(": ")))).join(", ") === "Gegossen: jetzt eintragen, Gedüngt: jetzt eintragen, Nachtragen: Datum wählen", (await acts.allTextContents()).join("|"));
-  const spots = await acts.evaluateAll((all, mobileView) => all.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(mobileView ? r.top : r.left), Math.round(r.width), Math.round(r.height)].join(); }), mobile);
-  check("Aktionen gleich gross, am Telefon nebeneinander, in der schmalen Spalte untereinander", new Set(spots).size === 1, spots.join(" "));
-  check("Kein Wort bricht mitten durch", (await acts.locator("b, small").evaluateAll((all) => all.filter((el) => el.getClientRects().length && el.offsetHeight > 24).length)) === 0);
+  const spots = await acts.evaluateAll((all, mobileView) => all.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(mobileView ? r.top : r.left), mobileView ? 0 : Math.round(r.width), Math.round(r.height)].join(); }), mobile);
+  check("Aktionen gleich hoch, am Telefon nebeneinander, in der schmalen Spalte untereinander", new Set(spots).size === 1, spots.join(" "));
+  // Auch mit breiter Schrift und auf schmaleren Telefonen (375, 365, 360 und 320 Pixel): welche in Home Assistant gewählt ist, weiss niemand. Zwischen zwei Wörtern darf es umbrechen
+  for (const font of ["", "DejaVu Sans, Verdana, sans-serif"]) for (const width of ["", "343px", "333px", "328px", "288px"]) {
+    const broken = await dialog.locator(".pb-acts").evaluate((el, [name, size]) => {
+      el.style.cssText = `font-family: ${name}; width: ${size}`;
+      const bad = [];
+      const range = document.createRange();
+      for (const line of el.querySelectorAll("b, small")) for (const word of line.textContent.matchAll(/\S+/g)) {
+        range.setStart(line.firstChild, word.index); range.setEnd(line.firstChild, word.index + word[0].length);
+        if (range.getClientRects().length > 1) bad.push(word[0]);
+      }
+      for (const key of el.querySelectorAll(".pb-act")) if (key.scrollWidth > key.clientWidth || key.getBoundingClientRect().right > el.getBoundingClientRect().right) bad.push(`breit: ${key.textContent}`);
+      el.style.cssText = "";
+      return bad;
+    }, [font, width]);
+    check(`Kein Wort bricht mitten durch, nichts ragt hinaus (${font || "Schrift des Geräts"}, ${width || "ganze Breite"})`, !broken.length, broken.join(", "));
+  }
   check("Fünf Messwerte und zwei Akkus", (await dialog.locator("button.pb-read").count()) === 5 && (await dialog.locator("div.pb-read").count()) === 2);
   check("Woher ein Wert kommt", /Raumklima Temperatur/.test(await dialog.locator('[data-key="read:temperature"]').textContent()));
   check("Aufgabe mit Termin", /Düngen/.test(await dialog.textContent()) && /in 18 Tagen/.test(await dialog.textContent()));

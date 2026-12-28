@@ -329,16 +329,16 @@ section + .pb-frame { margin-top: 18px; }
 /* Aktionen im Fenster: Tasten, die sich abheben und nachgeben, keine Pillen wie die Filter */
 .pb-acts { container-type: inline-size; margin-top: 14px; padding: 12px; border: 1px solid var(--pb-line); border-radius: 20px; background: var(--pb-soft); }
 .pb-acts > h3 { margin: 0 2px 10px; font-size: 15px; }
-.pb-acts > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.pb-acts > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); gap: 8px; }
 .pb-act { min-width: 0; min-height: 96px; padding: 10px 4px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px solid var(--pb-line); border-radius: 14px; background: var(--pb-card); color: var(--pb-text); text-align: center; line-height: 1.25; box-shadow: 0 2px 0 color-mix(in srgb, var(--pb-text) 18%, transparent), 0 4px 10px rgba(0, 0, 0, .12); transition: transform .12s, box-shadow .12s; }
 .pb-act:active { transform: translateY(2px); box-shadow: none; }
 .pb-act .pb-badge { margin-bottom: 5px; }
-.pb-act :is(b, small) { max-width: 100%; overflow-wrap: anywhere; }
+.pb-act :is(b, small) { max-width: 100%; overflow-wrap: break-word; }
 .pb-act b { font-size: 15px; font-weight: 600; }
 .pb-act small { font-size: 13px; color: var(--pb-muted); }
 /* Zu schmal für drei nebeneinander, etwa neben den Messwerten am Desktop: untereinander, Symbol links */
 @container (max-width: 305px) {
-  .pb-acts > div { grid-auto-flow: row; }
+  .pb-acts > div { grid-auto-flow: row; grid-auto-columns: minmax(0, 1fr); }
   .pb-act { min-height: 56px; padding: 8px 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; text-align: left; }
   .pb-act .pb-badge { grid-row: span 2; margin: 0; }
   .pb-act b { align-self: end; }
