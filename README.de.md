@@ -4,15 +4,22 @@
 
 <p align="center"><b>Open Plantbook Panel</b> überwacht deine Pflanzen in Home Assistant: Sensoren, Grenzwerte, ein eigenes Panel, eine Dashboard-Karte und Mitteilungen an jene, die giessen. Eine Installation, ganz ohne YAML.</p>
 
+<p align="center"><a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=Diegofuego871&repository=ha-open-plantbook-panel&category=integration"><img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Repository im Marketplace öffnen"></a></p>
+
+<p align="center"><a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/docs/MANUAL.de.md"><img src="https://img.shields.io/badge/%F0%9F%93%96%20Handbuch-2E8B57?style=for-the-badge" alt="Handbuch" height="36"></a></p>
+
 <p align="center">
-<img src="https://img.shields.io/badge/Integration-Custom-41BDF5.svg" alt="Custom integration">
+<a href="https://hacs.xyz/"><img src="https://img.shields.io/badge/Marketplace-Default-41BDF5.svg" alt="Marketplace Default"></a>
+<a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/releases"><img src="https://img.shields.io/github/v/release/Diegofuego871/ha-open-plantbook-panel?label=Release" alt="Neuste Version"></a>
 <img src="https://img.shields.io/badge/Home%20Assistant-2026.12.1%2B-41BDF5.svg" alt="Home Assistant 2026.12.1+">
 <a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Diegofuego871/ha-open-plantbook-panel?label=Lizenz" alt="Lizenz: MIT"></a>
-<a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-open-plantbook-panel/tests.yml?branch=main&label=tests" alt="Tests"></a>
-<a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-open-plantbook-panel/validate.yml?branch=main&label=HACS%20%2F%20hassfest" alt="HACS / hassfest"></a>
+<a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-open-plantbook-panel/tests.yml?branch=main&label=Tests" alt="Tests"></a>
+<a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-open-plantbook-panel/validate.yml?branch=main&label=Marketplace%20%2F%20hassfest" alt="Marketplace / hassfest"></a>
 </p>
 
-<p align="center"><a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/README.md">English</a> · <b>Deutsch</b> · <a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/docs/MANUAL.de.md">Handbuch</a></p>
+<p align="center"><a href="https://www.buymeacoffee.com/Diego871" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60"></a></p>
+
+<p align="center"><a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/README.md">English</a> · <b>Deutsch</b></p>
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/overview-de.jpg" alt="Kacheln von fünf Pflanzen nach Bereichen, mit Ring für die Bodenfeuchte, Messwerten und dem Knopf Gegossen" width="100%" loading="lazy"></p>
 
@@ -25,7 +32,9 @@
 - **Mitteilungen, die helfen.** An Telefone, eigene Gruppen oder Notify-Gruppen, für jede Person zu ihren Uhrzeiten, mit Ruhezeit und einer Sammelmeldung, wenn mehrere Pflanzen Durst haben.
 - **Giessen wird bemerkt.** Steigt die Bodenfeuchte deutlich und bleibt oben, endet die Erinnerung und die Meldung verschwindet von den Telefonen.
 - **Tage bis zum Giessen.** Geschätzt aus dem Abfall der Bodenfeuchte, laufend angepasst an das Wetter der letzten Tage.
-- **Geht auch ohne Sensoren.** Ein Zeitplan erinnert ans Giessen, Düngen oder Umtopfen.
+- **Eintragen mit einem Tipp.** "Gegossen" geht für alle im Haushalt, und derselbe Knopf nimmt einen Fehltipp gleich zurück.
+- **Statistik bis zu einem Jahr.** Verlauf mit tiefstem und höchstem Wert, Zeit im guten Bereich und Tage zwischen dem Giessen.
+- **Geht auch ohne Sensoren.** Ein Zeitplan erinnert ans Giessen, Düngen oder Umtopfen, für mehrere Pflanzen zugleich und auf Wunsch mit Winterpause.
 - **Alles als Entitäten.** Status, Grund, Grenzwerte, Knöpfe und eine Aufgabenliste für deine Automationen.
 
 ## Sag es auf deine Art
@@ -38,7 +47,7 @@
 
 ## In drei Schritten bereit
 
-1. **Installieren.** Der erste Knopf öffnet das Repository im Marketplace von Home Assistant. Hinzufügen, auf "Installieren" tippen und Home Assistant neu starten. Von Hand: Einstellungen → Marketplace → "Über Link hinzufügen" → `https://github.com/Diegofuego871/ha-open-plantbook-panel`. Dafür braucht es Administratorrechte und ein verbundenes GitHub-Konto; fehlt die Verbindung, bietet Home Assistant "GitHub verbinden" an.
+1. **Installieren.** Open Plantbook Panel steht im Standardkatalog: Der erste Knopf öffnet es im Marketplace von Home Assistant. Auf "Installieren" tippen und Home Assistant neu starten. Von Hand: Einstellungen → Marketplace → nach "Open Plantbook Panel" suchen. Dafür braucht es Administratorrechte.
 2. **Integration hinzufügen** mit dem zweiten Knopf. Ein Assistent erklärt, wie du dich mit OpenPlantbook verbindest. Du kannst auch ohne Konto beginnen.
 3. **"Pflanzen" in der Seitenleiste öffnen** und die erste Pflanze hinzufügen.
 

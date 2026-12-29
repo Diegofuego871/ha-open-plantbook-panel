@@ -10,11 +10,11 @@
 
 ## Installation
 
-1. Einstellungen > Marketplace öffnen, auf "Über Link hinzufügen" tippen und `https://github.com/Diegofuego871/ha-open-plantbook-panel` eingeben.
+1. Einstellungen > Marketplace öffnen und nach "Open Plantbook Panel" suchen.
 2. Auf der Seite von "Open Plantbook Panel" auf "Installieren" tippen, dann Home Assistant neu starten.
 3. Unter Einstellungen > Geräte & Dienste "Open Plantbook Panel" hinzufügen. Der Assistent führt durch den Rest.
 
-Installieren können nur Administratoren. Zum Hinzufügen über einen Link braucht der Marketplace ausserdem ein verbundenes GitHub-Konto; fehlt die Verbindung, bietet er "GitHub verbinden" an.
+Installieren können nur Administratoren. Findet die Suche nichts, hilft "Über Link hinzufügen" mit `https://github.com/Diegofuego871/ha-open-plantbook-panel`. Nur dieser Weg braucht ein verbundenes GitHub-Konto; fehlt die Verbindung, bietet der Marketplace "GitHub verbinden" an.
 
 ## Mit OpenPlantbook verbinden
 
@@ -287,5 +287,5 @@ Beide Integrationen laufen nebeneinander, diese ändert nichts an fremden Entit�
 - Im Panel dürfen alle Benutzer ansehen und "Gegossen" eintragen oder zurücknehmen, alles andere nur Administratoren. Das prüft der Server bei jedem Befehl. Empfänger, Gruppen und Namen von Personen bekommen andere gar nicht zu sehen.
 - Die Entitäten folgen den Rechten von Home Assistant: Auch normale Benutzer können dort die Grenzwerte ändern, Aufgaben in der Aufgabenliste abhaken und die Knöpfe "Gegossen" und "Gedüngt" drücken.
 - Die Zugangsdaten zu OpenPlantbook stehen nur im Eintrag der Integration, dort im Klartext wie bei jeder Integration. Sie erscheinen nie im Panel, in Zuständen oder im Log.
-- Eigene Bilder gibt es nur mit Anmeldung oder über eine signierte Adresse. In Mitteilungen gilt sie 24 Stunden.
+- Eigene Bilder gibt es nur mit Anmeldung oder über eine signierte, kurz gültige Adresse. Für Mitteilungen lädt sie die App von Home Assistant mit der Anmeldung des Telefons.
 - An OpenPlantbook gehen nur deine Suche und die gewählte Art, keine Messwerte. Beim Laden der Bilder sieht der Dienst die IP-Adresse des Geräts, das sie anzeigt.

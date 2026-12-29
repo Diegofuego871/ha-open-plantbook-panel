@@ -4,15 +4,22 @@
 
 <p align="center"><b>Open Plantbook Panel</b> watches your plants in Home Assistant: sensors, limits, a panel of its own, a dashboard card, and notifications to the people who water. One installation, no YAML.</p>
 
+<p align="center"><a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=Diegofuego871&repository=ha-open-plantbook-panel&category=integration"><img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Open the repository in the Marketplace"></a></p>
+
+<p align="center"><a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/docs/MANUAL.md"><img src="https://img.shields.io/badge/%F0%9F%93%96%20Manual-2E8B57?style=for-the-badge" alt="Manual" height="36"></a></p>
+
 <p align="center">
-<img src="https://img.shields.io/badge/Integration-Custom-41BDF5.svg" alt="Custom integration">
+<a href="https://hacs.xyz/"><img src="https://img.shields.io/badge/Marketplace-Default-41BDF5.svg" alt="Marketplace Default"></a>
+<a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/releases"><img src="https://img.shields.io/github/v/release/Diegofuego871/ha-open-plantbook-panel?label=Release" alt="Latest release"></a>
 <img src="https://img.shields.io/badge/Home%20Assistant-2026.12.1%2B-41BDF5.svg" alt="Home Assistant 2026.12.1+">
-<a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Diegofuego871/ha-open-plantbook-panel?label=licence" alt="licence: MIT"></a>
-<a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-open-plantbook-panel/tests.yml?branch=main&label=tests" alt="Tests"></a>
-<a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-open-plantbook-panel/validate.yml?branch=main&label=HACS%20%2F%20hassfest" alt="HACS / hassfest"></a>
+<a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Diegofuego871/ha-open-plantbook-panel?label=Licence" alt="Licence: MIT"></a>
+<a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-open-plantbook-panel/tests.yml?branch=main&label=Tests" alt="Tests"></a>
+<a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/Diegofuego871/ha-open-plantbook-panel/validate.yml?branch=main&label=Marketplace%20%2F%20hassfest" alt="Marketplace / hassfest"></a>
 </p>
 
-<p align="center"><b>English</b> · <a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/README.de.md">Deutsch</a> · <a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/docs/MANUAL.md">Manual</a></p>
+<p align="center"><a href="https://www.buymeacoffee.com/Diego871" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" width="217" height="60"></a></p>
+
+<p align="center"><b>English</b> · <a href="https://github.com/Diegofuego871/ha-open-plantbook-panel/blob/main/README.de.md">Deutsch</a></p>
 
 <p align="center"><img src="https://raw.githubusercontent.com/Diegofuego871/ha-open-plantbook-panel/main/docs/images/overview-en.jpg" alt="Tiles of five plants, grouped by area, with moisture ring, readings and the button Watered" width="100%" loading="lazy"></p>
 
@@ -25,7 +32,9 @@
 - **Notifications that help.** To phones, own groups or notify groups, at each person's own times, with quiet hours, and one combined message when several plants are thirsty.
 - **Watering is noticed.** When the soil moisture rises clearly and stays up, the reminder ends and the message disappears from the phones.
 - **Days until watering.** Estimated from the fall of the soil moisture and adjusted to the weather of the last days.
-- **Works without sensors too.** A schedule reminds you to water, fertilize or repot.
+- **One tap to log it.** "Watered" is there for everyone at home, and the same button takes a slip back at once.
+- **Statistics for up to a year.** History with lowest and highest value, time in the good range and days between watering.
+- **Works without sensors too.** A schedule reminds you to water, fertilize or repot, for several plants at once and with a winter break if you like.
 - **Everything as entities.** Status, reason, limits, buttons and a to-do list for your automations.
 
 ## Say it your way
@@ -38,7 +47,7 @@
 
 ## Up and running in three steps
 
-1. **Install.** The first button opens the repository in the Marketplace of Home Assistant. Add it, tap "Install" and restart Home Assistant. By hand: Settings → Marketplace → "Add from link" → `https://github.com/Diegofuego871/ha-open-plantbook-panel`. This takes administrator rights and a connected GitHub account; Home Assistant offers "Connect GitHub" if the connection is missing.
+1. **Install.** Open Plantbook Panel is in the default catalog: the first button opens it in the Marketplace of Home Assistant. Tap "Install" and restart Home Assistant. By hand: Settings → Marketplace → search for "Open Plantbook Panel". This takes administrator rights.
 2. **Add the integration** with the second button. A wizard explains how to connect to OpenPlantbook. You can also start without an account.
 3. **Open "Plants" in the sidebar** and add your first plant.
 

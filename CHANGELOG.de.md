@@ -2,6 +2,15 @@
 
 [English](CHANGELOG.md)
 
+## [0.11.1] - 2026-12-29
+
+### Geändert
+
+- Open Plantbook Panel steht jetzt im Standardkatalog. README und Handbuch erklären die Installation über die Suche im Marketplace, ein Link und ein GitHub-Konto sind nicht mehr nötig.
+- README mit neuem Kopf: Installation, Handbuch und neuste Version auf einen Blick.
+
+An der Integration selbst ändert sich nichts.
+
 ## [0.11.0] - 2026-12-28
 
 ### Neu

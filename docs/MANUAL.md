@@ -10,11 +10,11 @@
 
 ## Installation
 
-1. Open Settings > Marketplace, tap "Add from link" and enter `https://github.com/Diegofuego871/ha-open-plantbook-panel`.
+1. Open Settings > Marketplace and search for "Open Plantbook Panel".
 2. On the page of "Open Plantbook Panel" tap "Install", then restart Home Assistant.
 3. Add "Open Plantbook Panel" under Settings > Devices & services. The wizard guides you through the rest.
 
-Only administrators can install. The Marketplace also needs a connected GitHub account to add from a link; if the connection is missing, it offers "Connect GitHub".
+Only administrators can install. If the search finds nothing, use "Add from link" with `https://github.com/Diegofuego871/ha-open-plantbook-panel`. Only this way needs a connected GitHub account; if the connection is missing, the Marketplace offers "Connect GitHub".
 
 ## Connect to OpenPlantbook
 
@@ -287,5 +287,5 @@ Both integrations run side by side; this one changes nothing on other entities. 
 - In the panel all users may look and enter or undo "Watered"; everything else is for administrators only. The server checks this for every command. Others never receive recipients, groups or names of persons.
 - The entities follow the permissions of Home Assistant: normal users can also change the limits there, tick off tasks in the to-do list and press the buttons "Watered" and "Fertilized".
 - The OpenPlantbook credentials are only stored in the entry of the integration, in plain text like for any integration. They never appear in the panel, in states or in the log.
-- Own pictures require a sign-in or a signed address. In notifications it is valid for 24 hours.
+- Own pictures require a sign-in or a signed address that is valid for a short time. For notifications the Home Assistant app loads them with the sign-in of the phone.
 - OpenPlantbook only receives your search and the chosen species, no readings. When pictures load, the service sees the IP address of the device showing them.
