@@ -2,6 +2,14 @@
 
 [English](CHANGELOG.md)
 
+## [0.11.2] - 2026-12-29
+
+### Neu
+
+- README zeigt die Zahl der aktiven Installationen aus der Statistik von Home Assistant, alle sechs Stunden nachgeführt.
+
+An der Integration selbst ändert sich nichts.
+
 ## [0.11.1] - 2026-12-29
 
 ### Geändert

@@ -2,6 +2,14 @@
 
 [Deutsch](CHANGELOG.de.md)
 
+## [0.11.2] - 2026-12-29
+
+### Added
+
+- README shows the number of active installs from the Home Assistant analytics, updated every six hours.
+
+The integration itself does not change.
+
 ## [0.11.1] - 2026-12-29
 
 ### Changed
